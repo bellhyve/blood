@@ -1,4 +1,4 @@
-# `bench/ui` — headless UI benchmark suite
+# ui
 
 Headless benchmark driver over `pkg/ui` (links `ui` with `allow_ffi: true` for the package boundary; the headless workloads make no FFI calls). Every workload runs headless through
 `ui.Window.headless` (and `ui.FakeShell` for projection parity) with `ui.OutlineText`, requiring no
@@ -10,7 +10,7 @@ Checked at the start of every run (and standalone via `--check-sizes`; exits `3`
 
 | Type | Size (bytes) | Align (bytes) |
 | --- | ---: | ---: |
-| `ui.Box` | 44 | 4 |
+| `ui.Box` | 64 | 4 |
 | `ui.StyleId` | 4 | 4 |
 | `ui.Insets` | 20 | 4 |
 | `ui.Rect` | 16 | 4 |
