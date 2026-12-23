@@ -119,14 +119,15 @@ test "TARGET_SPECS matches the declarative fixture for all 21 supported targets"
     assert !(errno_provider(target_spec(TargetId.Wasm32Unknown).runtime) is ErrnoProvider.Host(_))
 }
 
-test "target_id_from_parsed agrees with triple_env_matches across all 108 target/env pairs" {
-    let envs: [ParsedEnv; 6] = [
+test "target_id_from_parsed agrees with triple_env_matches across all 133 target/env pairs" {
+    let envs: [ParsedEnv; 7] = [
         ParsedEnv.Darwin,
         ParsedEnv.Gnu,
         ParsedEnv.Msvc,
         ParsedEnv.Wasm,
         ParsedEnv.Musl,
         ParsedEnv.Android,
+        ParsedEnv.FreeBsd,
     ]
     let valid_count: u64 = 0u64
     for p in TARGET_PROFILES {

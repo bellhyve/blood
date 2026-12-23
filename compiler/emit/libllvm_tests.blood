@@ -1884,7 +1884,7 @@ test "libLLVM emits .llvm_addrsig on ELF objects (keeping empty asm barriers, sk
         let wasm_o = ObjOptions { triple: "wasm32-unknown-unknown", cpu: "generic", elf: false, level: 2 }
         let wasm_ir = "target triple = \"wasm32-unknown-unknown\"\ndefine i32 @f(i32 %x) { ret i32 %x }\n"
         assert !libllvm_has(libllvm_compile_one(l, wasm_ir, "addrsig_wasm", wasm_o)?, "llvm_addrsig")
-        if !std.os.linux() {
+        if !(std.os.target() is .Linux | .FreeBsd) {
             assert !libllvm_has(obj, "llvm_addrsig")
             return
         }

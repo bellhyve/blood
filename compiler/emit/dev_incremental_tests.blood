@@ -3217,7 +3217,7 @@ test "dev_delta_fits, dev_bind_symbols, and dev_sym_hash_insert preserve semanti
 }
 
 priv extern service DiPosixCwd {
-    @target(os = "linux", os = "macos") fn chdir(dir: str) -> i32 fails { std.os.Errno } = "chdir";
+    @target(os = "linux", os = "macos", os = "freebsd") fn chdir(dir: str) -> i32 fails { std.os.Errno } = "chdir";
 }
 
 test "dev_canonical_output_path, dev_stream_for, and selection_snapshot preserve arm64 hot seals across relative output spellings" {

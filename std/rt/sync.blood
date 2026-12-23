@@ -45,9 +45,9 @@ priv shareable extern service ThreadSys {
 }
 
 /// The CPU clock of a thread, which any thread of the process may read ([[thread_look]]).
-@target(os = "linux", os = "macos")
+@target(os = "linux", os = "macos", os = "freebsd")
 priv shareable extern service ThreadClockSys {
-    @target(os = "linux") fn clock_id(thread: u64, mut id: i32) -> i32 = "pthread_getcpuclockid";
+    @target(os = "linux", os = "freebsd") fn clock_id(thread: u64, mut id: i32) -> i32 = "pthread_getcpuclockid";
     @target(os = "macos") fn thread_right() -> u32 = "mach_thread_self";
     @target(os = "macos") fn task_right() -> u32 = "task_self_trap";
     @target(os = "macos") fn drop_right(task: u32, right: u32) -> i32 = "mach_port_deallocate";
@@ -2743,7 +2743,7 @@ priv fn pool_exit_reap_unlock(page: u64) {
 @overflow(wrap)
 priv fn pool_exit_push_self(page: u64, wh: u64) -> bool {
     let os: u8 = std.os.target_os();
-    if os < 2 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         let h: u64 = provide { ThreadSys } { ThreadSys.self_id() };
         pool_retired_push_or_make_room(page, h)
     } else if os == 2 {
@@ -3237,12 +3237,12 @@ priv fn pool_stats_completed_total(page: u64) -> u64 {
 }
 
 /// The calling thread's CPU clock, by which any thread may look at it ([[thread_look]]): a clock id on
-/// Linux, `0` where there is none. On macOS it is a right to the thread's Mach port. The port's name
+/// Linux and FreeBSD, `0` where there is none. On macOS it is a right to the thread's Mach port. The port's name
 /// cannot pass to something else, even after the thread is gone, until [[thread_clock_drop]].
 @overflow(wrap)
 priv fn thread_cpu_clock() -> u64 {
     let os: u8 = std.os.target_os();
-    if os == 0u8 {
+    if std.os.target() is .Linux | .FreeBsd {
         let id: i32 = 0;
         let rc: i32 = provide { ThreadSys, ThreadClockSys } { ThreadClockSys.clock_id(ThreadSys.self_id(), mut id) };
         if rc != 0 { 0u64 } else { id.to_u32().to_u64() }
@@ -3267,13 +3267,14 @@ priv fn thread_clock_drop(clock: u64) {
 }
 
 /// The CPU time used so far by the thread with CPU clock `clock`, and whether it is running or waits only
-/// for a CPU, which on Linux only [[linux_thread_ready]] can tell: `false` here. The time is `0` when
+/// for a CPU, which on Linux only [[linux_thread_ready]] can tell and on
+/// FreeBSD nobody does: `false` here. The time is `0` when
 /// nobody can say: the target has no such clock, or the thread is gone.
 @overflow(wrap)
 priv fn thread_look(clock: u64) -> (u64, bool) {
     if clock == 0u64 { return (0u64, false) }
     let os: u8 = std.os.target_os();
-    if os == 0u8 {
+    if std.os.target() is .Linux | .FreeBsd {
         let ts = std.os.Timespec { sec: 0, nsec: 0 };
         let rc: i32 = provide { std.rt.RtSys } { std.rt.RtSys.clock_gettime(clock.to_u32().to_i32(), mut ts) };
         (if rc != 0 { 0u64 } else { ts.sec.to_u64() * 1_000_000_000u64 + ts.nsec.to_u64() }, false)

@@ -2015,7 +2015,9 @@ priv fn verify_dot_leaf_and_trailing_target_parity(root: str) needs { std.sys.Fs
     std.sys.Fs.symlink("file/.", "$root/link_file_dot")?
 
     // P1 #1: trailing `.` requires an existing directory and follows preceding symlink.
-    assert symlink_err_kind(try std.sys.Fs.remove("$root/file/.")) == .Some(.NotDir)
+    // FreeBSD answers `EPERM` then `EINVAL` here when the caller may not search `file`.
+    let dot_of_file = symlink_err_kind(try std.sys.Fs.remove("$root/file/."))
+    assert dot_of_file == .Some(.NotDir) || (std.os.freebsd() && dot_of_file == .Some(.Invalid))
     assert symlink_err_kind(try std.sys.Fs.remove("$root/d/.")) == .Some(.Invalid)
     assert symlink_err_kind(try std.sys.Fs.remove("$root/link/.")) == .Some(.Invalid)
     assert symlink_err_kind(try { let fd = std.sys.Fs.open("$root/file/.", .Truncate)?; std.sys.Fs.close(move fd)? }) == .Some(.NotDir)
