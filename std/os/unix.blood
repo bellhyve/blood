@@ -97,7 +97,9 @@ priv shareable extern service UnixSys {
     @target(os: "macos")
     fn renameatx_unix(from_dirfd: i32, from: str, to_dirfd: i32, to: str, flags: u32) -> i32 fails { std.os.Errno } = "renameatx_np";
     @target(os: "freebsd")
-    fn renameat2_bsd(from_dirfd: i32, from: str, to_dirfd: i32, to: str, flags: u32) -> i32 fails { std.os.Errno } = "renameat2";
+    fn linkat_bsd(from_dirfd: i32, from: str, to_dirfd: i32, to: str, flags: i32) -> i32 fails { std.os.Errno } = "linkat";
+    @target(os: "freebsd")
+    fn unlinkat_bsd(dirfd: i32, name: str, flags: i32) -> i32 fails { std.os.Errno } = "unlinkat";
     fn geteuid() -> u32 = "geteuid";
     fn getegid() -> u32 = "getegid";
     @target(os: "macos", os: "freebsd")
@@ -225,7 +227,8 @@ priv fn unix_linux_renameat2_nr() -> i64 fails { std.os.Errno } {
 /// Atomically publishes `from` under `from_dirfd` to `to` under `to_dirfd` without replacing an
 /// existing entry or following a trailing symlink (`syscall(SYS_renameat2, ..., RENAME_NOREPLACE)`
 /// on Linux to stay within the `GLIBC_2.27` floor and musl; `renameatx_np(..., RENAME_EXCL)` on
-/// macOS), retrying `EINTR`. Fails `EEXIST` if any entry already stands at `to`.
+/// macOS; `linkat` then `unlinkat` on FreeBSD, whose 14.x has no `renameat2`), retrying `EINTR`.
+/// Fails `EEXIST` if any entry already stands at `to`.
 priv fn unix_publish_noreplace(from_dirfd: i32, from: str, to_dirfd: i32, to: str) needs { std.os.Libc } fails { std.os.Errno } {
     if std.os.target() is .Linux {
         let nr: i64 = unix_linux_renameat2_nr()?
@@ -254,13 +257,14 @@ priv fn unix_publish_noreplace(from_dirfd: i32, from: str, to_dirfd: i32, to: st
     } else if std.os.target() is .FreeBsd {
         loop {
             let got: std.os.Attempt<()> = try {
-                let _ = provide { UnixSys } { UnixSys.renameat2_bsd(from_dirfd, from, to_dirfd, to, 1u32)? }
+                let _ = provide { UnixSys } { UnixSys.linkat_bsd(from_dirfd, from, to_dirfd, to, 0)? }
                 .Done(())
             } catch {
                 std.os.Errno { code } => std.os.interrupted(code),
             }
             if std.os.settle(got)? is .Some(_) { break }
         }
+        let _ = (try { provide { UnixSys } { UnixSys.unlinkat_bsd(from_dirfd, from, 0)? } }).ok()
     } else {
         fail std.os.Errno { code: std.os.ENOSYS }
     }
@@ -560,7 +564,7 @@ pub fn std.os.unix_listen(path: str, backlog: i32) -> std.os.Fd needs { std.os.L
 /// `fchmodat(2)` (with `AT_SYMLINK_NOFOLLOW` on Darwin and pre-bind `fchmod(2)` on Linux), and
 /// `listen(2)` all complete privately before an atomic non-clobbering publish
 /// (`renameat2(dir_fd, "s", parent_fd, leaf, RENAME_NOREPLACE)` on Linux,
-/// `renameatx_np(dir_fd, "s", parent_fd, leaf, RENAME_EXCL)` on macOS). Bits above `0o777` are
+/// `renameatx_np(dir_fd, "s", parent_fd, leaf, RENAME_EXCL)` on macOS, `linkat(2)` on FreeBSD). Bits above `0o777` are
 /// masked off. Existing entries (files, sockets, directories, or symlinks) fail `EADDRINUSE` and
 /// are never overwritten, chmodded, or unlinked; `path` itself is never unlinked on any error path,
 /// and the staging directory is removed via `unlinkat(parent_fd, stage_name, AT_REMOVEDIR)`. Fails
