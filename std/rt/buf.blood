@@ -57,6 +57,13 @@ pub fn item_align(elem_size: u64) -> u64 {
     if low <= 16u64 { 16u64 } else if low >= BUF_BLOCK_ALIGN { BUF_BLOCK_ALIGN } else { low }
 }
 
+/// The size to ask `malloc` for so a `bytes`-byte block is 16-byte aligned: FreeBSD's aligns blocks
+/// under 16 bytes only to 8.
+@inline(always)
+priv fn malloc16_bytes(bytes: u64) -> u64 {
+    if std.os.target() is .FreeBsd && bytes < 16u64 { 16u64 } else { bytes }
+}
+
 /// Allocates a non-slab host block of `bytes` bytes aligned to `align`, or zero on failure.
 /// On Windows every non-slab runtime block routes through `_aligned_malloc`/`_aligned_free` so
 /// CRT heap provenance never mixes; on POSIX/WASM `align <= 16` uses `malloc` (`rt_alloc_host`) and
@@ -70,7 +77,7 @@ priv fn rt_host_alloc_aligned(bytes: u64, align: u64) -> u64 {
         let eff_bytes: u64 = if bytes == 0u64 { 1u64 } else { bytes };
         std.rt.win_opt_ptr_raw(provide { std.rt.WinRtSys } { std.rt.WinRtSys.aligned_malloc(eff_bytes, eff_align) })
     } else if align <= 16u64 {
-        rt_alloc_host(bytes)
+        rt_alloc_host(malloc16_bytes(bytes))
     } else {
         provide { std.rt.RtSys } {
             let mem: u64 = 0u64;
@@ -89,7 +96,7 @@ pub fn rt_alloc(bytes: u64) -> u64 {
         let guarded: u64 = rt_guard_alloc(bytes, 16u64);
         if guarded != 0u64 { return guarded }
     }
-    rt_alloc_host(bytes)
+    rt_alloc_host(malloc16_bytes(bytes))
 }
 
 /// Frees a block [[rt_alloc]] returned: one the page-guarded vault handed out goes back to the vault

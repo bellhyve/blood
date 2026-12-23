@@ -727,7 +727,7 @@ priv fn ftruncate_raw(raw: i32, len: i64) fails { std.os.Errno } {
 /// validation, and a failed `ftruncate` trims best-effort back to `cur`). Leaves `fd`'s cursor
 /// unchanged and never shrinks a file already at least `len` bytes long. A `len` of zero still
 /// validates `fd` without extending the file. Filesystems without space reservation (such as
-/// ZFS on FreeBSD) return the native error. Fails `EBADF` on a negative, invalid, or non-writable
+/// ZFS on FreeBSD) return the native error, with 14.x's `EINVAL` read as `ENOTSUP`. Fails `EBADF` on a negative, invalid, or non-writable
 /// descriptor, `EINVAL` on a non-regular file or when `len` exceeds `std.sys.MAX_FILE_LEN`, and
 /// `ENOSYS` on Windows and WASM.
 pub fn std.os.preallocate(fd: std.os.Fd, len: u64) needs { std.os.Libc } fails { std.os.Errno } {
@@ -765,6 +765,8 @@ pub fn std.os.preallocate(fd: std.os.Fd, len: u64) needs { std.os.Libc } fails {
                 break
             } else if rc == std.os.EINTR {
                 continue
+            } else if std.os.target() is .FreeBsd && rc == std.os.EINVAL {
+                fail std.os.Errno { code: std.os.ENOTSUP }
             } else {
                 fail std.os.Errno { code: rc }
             }
