@@ -171,6 +171,9 @@ pub fn std.os.open(path: str, flags: i32, mode: u32) -> std.os.Fd needs { std.os
         return std.os.from_raw(std.rt.win_open(path, flags, mode)?)
     };
     let open_flags: i32 = flags | std.os.O_CLOEXEC;
+    if std.os.target() is .FreeBsd {
+        if freebsd_open_parked(path, open_flags) is Option.Some(raw) { return std.os.from_raw(raw) }
+    };
     loop {
         let got: std.os.Attempt<i32> = try {
             std.os.Attempt.Done { value: std.os.Libc.open(path, open_flags, mode)? }

@@ -2732,6 +2732,39 @@ priv fn range_fork_probe(path: str, sibling: i32) -> i32 needs { RangeForkSys, s
     (st.value >> 8i32) & 255i32
 }
 
+test "SystemFs byte-range locks: opening and closing a file beside a held range leaks no descriptor and starts each open afresh" {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
+        provide { std.os.Libc, std.sys.SystemFs, FsPipeSys } {
+            let dir: str = std.os.temp_dir("/tmp", "b2_range_churn")?
+            defer { let _ = (try std.os.remove_all(dir.clone())).ok() }
+            let path: str = std.path.join(dir, "churn.db-shm")
+            std.sys.Fs.write(path.clone(), [97u8, 98u8, 99u8, 100u8])?
+            let held: std.os.Fd = std.sys.Fs.open(path.clone(), .ReadWrite)?
+            defer std.sys.close_quiet(move held)
+            std.sys.Fs.lock(held, .RangeShared { start: 128, len: 1 })?
+            let first: i32 = held.borrow().raw_fd()
+            for i in 0u64..400u64 {
+                let how: std.sys.OpenHow = if i % 2u64 == 0u64 { .ReadWrite } else { .Read }
+                let a: std.os.Fd = std.sys.Fs.open(path.clone(), how)?
+                defer std.sys.close_quiet(move a)
+                let b: std.os.Fd = std.sys.Fs.open(path.clone(), .ReadWrite)?
+                defer std.sys.close_quiet(move b)
+                assert a.borrow().raw_fd() < first + 16i32 && b.borrow().raw_fd() < first + 16i32
+                assert a.borrow().raw_fd() != b.borrow().raw_fd()
+                let got: std.bytes.Bytes = std.bytes.Bytes.new()
+                let _ = std.sys.Fs.read_some(a, mut got)?
+                assert got.to_str()? == "abcd"
+                if i % 2u64 == 1u64 {
+                    assert try { std.sys.Fs.write_all(a, b"x")?; false } catch { std.sys.IoError { .. } => true }
+                }
+                assert !range_refused(b, .RangeShared { start: 128, len: 1 }) && range_refused(b, .RangeExclusive { start: 128, len: 1 })
+                assert !range_refused(b, .RangeExclusive { start: 120, len: 1 }) && range_refused(a, .RangeShared { start: 120, len: 1 })
+            }
+            assert !range_refused(held, .RangeExclusive { start: 120, len: 1 })
+        }
+    }
+}
+
 test "SystemFs byte-range locks: a fork child holds none of its parent's, is refused them, and its closes leave them held" {
     if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { RangeForkSys, std.os.Libc, std.sys.SystemFs } {
