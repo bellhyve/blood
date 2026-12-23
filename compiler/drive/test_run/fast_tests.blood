@@ -1584,12 +1584,12 @@ test "K2 fast reach: exported const on empty bucket fails closed while plain con
             let eid = exp_id ?? fail NotFound {}
             let tid = plain_test_id ?? fail NotFound {}
 
-            // Confirm `@export` const actually carries zero semantic candidate buckets.
+            // Confirm `@export` const carries only its `PubMember` name-index bucket (no dispatch bucket).
             let cell = owner.fetch_input(owner.owner(), blood.store_v2.member(eid, .Form))?
             let raw = cell.bytes ?? fail NotFound {}
             let body = blood_core.unpacked<blood_core.DefContent>(raw) ?? fail NotFound {}
             let (_, buckets) = blood.store_v2.form_buckets(body.form.view_of())?
-            assert buckets.len() == 0u64
+            assert buckets == [blood.query.CandidateBucket.id(.PubMember { full: "app.EXP_VAL" })]
 
             let rq = k2_reach_request(q)
             let exp_seeds = Set.new<blood_core.DefId>()
@@ -2884,12 +2884,12 @@ test "K2 P1 dirty ws-reach: durable cert reuses across base advances, allows ung
     }
 }
 
-test "K2 P1 dirty ws-reach: uncalled std probing non-durable signature via shared trait impl reuses cert and fails closed on edit" {
+test "K2 P1 dirty ws-reach: uncalled std under StdOnly probes non-durable binding via shared bucket, stays incremental on edit, and fails closed on bucket change" {
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let dir = std.os.temp_dir(sse_tmp(), "k2-p1-extra-in")?
         defer { std.os.remove_all(dir) ?? () }
         // Field-projected receiver `h.inner.tag()` triggers an `OpenDot { op: "tag" }` lookup in
-        // uncalled `std.unused_probe`, probing cached `app.LocalTag.Signature` without emitting an edge.
+        // uncalled `std.unused_probe`, reading only `app.LocalTag.Binding` under `QtScope.StdOnly` without emitting an edge.
         // Mount `std` upstream with `lib.frozen = true` so it stays durable without `StdPrefix`.
         assert qv2_std_source(dir, "${KF_ASSERTS_SHIM}pub trait Tag { fn tag(x: Self) -> u64 }\npub struct StdBox { v: u64 }\npub struct Holder { inner: StdBox }\nimpl Tag for StdBox { fn tag(x: StdBox) -> u64 { x.v } }\npub fn unused_probe(h: Holder) -> u64 { h.inner.tag() }\npub fn unused_other() -> u64 { 2u64 }\n")? == 0u8
         let root = "$dir/app"
@@ -2936,9 +2936,9 @@ test "K2 P1 dirty ws-reach: uncalled std probing non-durable signature via share
         let .Incremental(chk2) = f2.reach else { fail NotFound {} }
         assert chk2 < chk1
 
-        // 3a. Editing `app.LocalTag` in place leaves the `OpenDot { op: "tag" }` candidate bucket
-        //     intact while touching its probed `.Form` -> fails closed via `durable_extra_inputs`
-        //     and matches the cold oracle.
+        // 3a. Under `QtScope.StdOnly`, `std.unused_probe` reads `app.LocalTag`'s `.Binding` (not
+        //     `.Form`), so editing `app.LocalTag` in place leaves `OpenDot { op: "tag" }` and
+        //     `durable_extra_inputs` intact: ws-durable stays incremental and matches the cold oracle.
         std.sys.Fs.write("$root/src/model.blood", std.bytes.of_str("namespace app;\npub trait LocalTag { fn tag(x: Self, k: u64) -> u64 }\npub struct LocalItem { n: u64 }\nimpl LocalTag for LocalItem { fn tag(x: LocalItem, k: u64) -> u64 { x.n + k } }\n"))?
         std.sys.Fs.write("$root/src/a_tests.blood", std.bytes.of_str("namespace app;\ntest \"hit\" { assert leaf(1u64) == 2u64 }\ntest \"model_ok\" { let m = LocalItem { n: 3u64 }; assert m.tag(0u64) == 3u64 }\n"))?
         let req_m = TestRequest { targets: ["src/model.blood"], all_reaching: true }
@@ -2948,7 +2948,7 @@ test "K2 P1 dirty ws-reach: uncalled std probing non-durable signature via share
         let f3a = k2_select_cached(mut o3a, .Some(p3a), d3a.clone(), q3a.clone(), req_m.clone(), a3a.clone(), "$dir/s3a-f", .Read(reach_dir.clone()), .None, false)?
         let c3a = k2_select(mut o3ac, .Some(p3ac), d3a, blood.query.QueryRequest { mode: .Cold, ..q3a }, req_m.clone(), a3a, "$dir/s3a-c", false)?
         assert f3a.plan == c3a.plan && kp_names(f3a.plan) == ["app.model_ok"]
-        assert !(f3a.reach is .Incremental(_))
+        assert f3a.reach is .Incremental(_)
 
         // 3b. Adding a new trait declaring `tag` mutates the shared `OpenDot { op: "tag" }`
         //     candidate bucket -> fails closed via `durable_cands` and matches the cold oracle.
@@ -3402,4 +3402,135 @@ test "test_run: merging missing import sites preserves mounted and local origin"
     assert dst.names.get_view(local_name) is .Some(l) && l.origin == .Local && l.path == "src/app.blood" && dst.payloads[l.text.to_u64()] == [3] && dst.payloads[l.map.to_u64()] == [4]
     assert dst.names.get_view(existing_name) is .Some(e) && e.origin == .Local && e.path == "src/local.blood" && e.text == 0
     assert dst.names.get_view(skipped_name) is .None
+}
+
+priv const KF_INLINED_TRAP_LOC_SUITE: str = """
+namespace app
+
+fn f(a: u8, b: u8) -> u8 {
+    let c = a + b
+    c
+}
+
+fn leaf_c(a: u8, b: u8) -> u8 {
+    a + b
+}
+
+fn mid_b(a: u8, b: u8) -> u8 {
+    let r = leaf_c(a, b)
+    r + 10
+}
+
+test "f overflows" {
+    assert f(200, 100) == 0
+}
+
+test "nested C overflows" {
+    assert mid_b(200, 100) == 0
+}
+
+test "nested B overflows after C" {
+    assert mid_b(200, 50) == 0
+}
+
+test "direct test overflows" {
+    let x: u8 = 200
+    let y: u8 = 100
+    assert x + y == 0
+}
+"""
+
+priv fn verify_kf_inlined_trap_loc_native(r: K2Receipt) fails { NotFound } {
+    assert !r.ok && r.executed == 4 && r.passed == 0 && r.failed == 4 && r.refused == 0 && r.choices.len() == 4
+    for c in r.choices {
+        let obs = c.observation ?? fail NotFound {}
+        assert obs.stop is .Failed
+        if c.name == "app.f overflows" {
+            assert obs.detail.contains("blood trap: integer_overflow in app:app.f at main.blood:4")
+            assert !obs.detail.contains("in app:app.f overflows")
+        } else if c.name == "app.nested C overflows" {
+            assert obs.detail.contains("blood trap: integer_overflow in app:app.leaf_c at main.blood:9")
+            assert !obs.detail.contains("in app:app.mid_b")
+            assert !obs.detail.contains("in app:app.nested C overflows")
+        } else if c.name == "app.nested B overflows after C" {
+            assert obs.detail.contains("blood trap: integer_overflow in app:app.mid_b at main.blood:14")
+            assert !obs.detail.contains("in app:app.leaf_c")
+            assert !obs.detail.contains("in app:app.nested B overflows after C")
+        } else if c.name == "app.direct test overflows" {
+            assert obs.detail.contains("blood trap: integer_overflow in app:app.direct test overflows at main.blood:32")
+        } else {
+            assert false
+        }
+    }
+}
+
+test "K2 inlined small callee traps report callee name and line across default, native, release, and vm" {
+    provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
+        let saved_env = bp_save_env([
+            "BLOOD_RT_SCRUB", "BLOOD_RT_NOCACHE", "BLOOD_RT_GUARD", "BLOOD_RT_GUARD_UNDERFLOW",
+            "BLOOD_NO_VERDICT_CACHE", "BLOOD_TEST_VM", "BLOOD_DEV_BACKEND", "BLOOD_OBJ_CACHE",
+        ])
+        defer { bp_restore_env(saved_env) }
+        for k in [
+            "BLOOD_RT_SCRUB", "BLOOD_RT_NOCACHE", "BLOOD_RT_GUARD", "BLOOD_RT_GUARD_UNDERFLOW",
+            "BLOOD_TEST_VM", "BLOOD_DEV_BACKEND",
+        ] { bp_unsetenv(k) }
+        blood.drive_core.host_setenv("BLOOD_NO_VERDICT_CACHE", "1")
+        blood.drive_core.host_setenv("BLOOD_OBJ_CACHE", "0")
+
+        let dir = std.os.temp_dir(sse_tmp(), "k2-inlined-trap-loc")?
+        defer { std.os.remove_all(dir) ?? () }
+        let std_src = "${KF_ASSERTS_SHIM}namespace std.rt;\npub fn buf_flush() {}\n"
+        assert qv2_std_source(dir, std_src)? == 0
+        let root = "$dir/app"
+        std.os.mkdir_all(root)?
+        std.sys.Fs.write("$root/package.blood", std.bytes.of_str("Package { name: \"app\" }\n"))?
+        std.sys.Fs.write("$root/main.blood", std.bytes.of_str(KF_INLINED_TRAP_LOC_SUITE))?
+
+        let disk = blood.drive_core.system_disk()
+        let id = blood.emit.BinaryIdentity.from_hash(blood.query.cd_hash(1729), "")?
+
+        let req_def = TestRequest {}
+        let inv_def = CliInvocation { db: "$dir/db-def", branch: "main", format: .Compact, cmd: .Test { req: req_def.clone() } }
+        let lib_def = kf_open_std(mut disk, dir, id)?
+        let prof_def = blood.drive_core.RunProfile.off()
+        let r_def = k2_test_checkout(mut disk, inv_def, req_def, root, root, mut lib_def, id, mut prof_def)?
+        verify_kf_inlined_trap_loc_native(r_def)?
+
+        let req_nat = TestRequest { engine: .Native }
+        let inv_nat = CliInvocation { db: "$dir/db-nat", branch: "main", format: .Compact, cmd: .Test { req: req_nat.clone() } }
+        let lib_nat = kf_open_std(mut disk, dir, id)?
+        let prof_nat = blood.drive_core.RunProfile.off()
+        let r_nat = k2_test_checkout(mut disk, inv_nat, req_nat, root, root, mut lib_nat, id, mut prof_nat)?
+        verify_kf_inlined_trap_loc_native(r_nat)?
+
+        let req_rel = TestRequest { release: true }
+        let inv_rel = CliInvocation { db: "$dir/db-rel", branch: "main", format: .Compact, cmd: .Test { req: req_rel.clone() } }
+        let lib_rel = kf_open_std(mut disk, dir, id)?
+        let prof_rel = blood.drive_core.RunProfile.off()
+        let r_rel = k2_test_checkout(mut disk, inv_rel, req_rel, root, root, mut lib_rel, id, mut prof_rel)?
+        verify_kf_inlined_trap_loc_native(r_rel)?
+
+        let req_vm = TestRequest { engine: .Vm }
+        let inv_vm = CliInvocation { db: "$dir/db-vm", branch: "main", format: .Compact, cmd: .Test { req: req_vm.clone() } }
+        let lib_vm = kf_open_std(mut disk, dir, id)?
+        let prof_vm = blood.drive_core.RunProfile.off()
+        let r_vm = k2_test_checkout(mut disk, inv_vm, req_vm, root, root, mut lib_vm, id, mut prof_vm)?
+        assert !r_vm.ok && r_vm.executed == 4 && r_vm.passed == 0 && r_vm.failed == 4 && r_vm.refused == 0 && r_vm.choices.len() == 4
+        for c in r_vm.choices {
+            let obs = c.observation ?? fail NotFound {}
+            assert obs.engine is .Vm && obs.stop is .Failed && obs.detail == "integer_overflow" && obs.frames.len() >= 2
+            if c.name == "app.f overflows" {
+                assert obs.frames[0].symbol == "app:app.f" && obs.frames[1].symbol == "app:app.f overflows"
+            } else if c.name == "app.nested C overflows" {
+                assert obs.frames[0].symbol == "app:app.leaf_c" && obs.frames[1].symbol == "app:app.mid_b"
+            } else if c.name == "app.nested B overflows after C" {
+                assert obs.frames[0].symbol == "app:app.mid_b" && obs.frames[1].symbol == "app:app.nested B overflows after C"
+            } else if c.name == "app.direct test overflows" {
+                assert obs.frames[0].symbol == "app:app.direct test overflows"
+            } else {
+                assert false
+            }
+        }
+    }
 }

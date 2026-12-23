@@ -615,12 +615,12 @@ test "malformed inputs: dictionary OOB, corrupt lz4/zstd, invalid schema types" 
 
     // Invalid Decimal128 precision rejected
     let bad_dec: DataType = DataType.Decimal128 { precision: 0u8, scale: 2i8 }
-    let r_dec: Result<bool, Error> = try { bad_dec.validate(0u64)?; Result.Ok(true) } catch { e => Result.Err(e) }
+    let r_dec = try bad_dec.validate()
     assert r_dec is .Err(.InvalidSchema)
 
     // Invalid Time32 unit (Nanosecond) rejected
     let bad_t32: DataType = DataType.Time32 { unit: TimeUnit.Nanosecond }
-    let r_t32: Result<bool, Error> = try { bad_t32.validate(0u64)?; Result.Ok(true) } catch { e => Result.Err(e) }
+    let r_t32 = try bad_t32.validate()
     assert r_t32 is .Err(.InvalidSchema)
 
     // Corrupt LZ4 frame magic inside valid IPC stream fails cleanly with CompressionFailed
@@ -1164,10 +1164,16 @@ test "security bounds: schema vector OOM counts, DAG node budget, and bounded de
     fake_body.push_u64_le(2_000_000u64)
     fake_body.push_byte(0xffu8)
     for comp in [IpcCompression.Lz4Frame, IpcCompression.Zstd] {
+        let budget: u64 = opts.max_decompressed_bytes
         let cb0: u64 = std.perf.heap_bytes()
-        let rc: Result<Buffer, Error> = try {
-            Result.Ok(materialize_ipc_buffer(fake_body.view_of(), 0u64, 9u64, comp, opts, mut scratch)?)
-        } catch { e => Result.Err(e) }
+        let rc: Result<Buffer, Error> = try materialize_ipc_buffer(
+            fake_body.view_of(),
+            0u64,
+            9u64,
+            comp,
+            mut scratch,
+            mut budget,
+        )
         let c_delta: u64 = std.perf.heap_bytes() - cb0
         assert rc is .Err(.CompressionFailed)
         assert c_delta < 16_384u64
@@ -1191,24 +1197,31 @@ priv fn mk_test_fsb0_array(len: u64, move nulls: NullBuffer) -> Array fails { Er
     Array.FixedSizeBinary(FixedSizeBinaryArray.from_parts(0i32, Buffer.empty(), move nulls, 0u64, len)?)
 }
 
-priv fn mk_test_ipc_file_with_dict_blocks(
+priv fn push_test_file_blocks_into(blocks: [FileBlock], mut out: std.bytes.Bytes) {
+    for blk in blocks {
+        out.push_u64_le(blk.offset)
+        out.push_u32_le(blk.meta_len.to_u32())
+        out.push_u32_le(0u32)
+        out.push_u64_le(blk.body_len)
+    }
+}
+
+priv fn mk_test_ipc_file_with_blocks(
     data: std.bytes.Bytes,
     schema: Schema,
-    blocks: [FileBlock]
+    dict_blocks: [FileBlock],
+    record_blocks: [FileBlock]
 ) -> std.bytes.Bytes fails { Error } {
     let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(data.len() + 512u64)
     out.push_bytes(data.view_of())
     let fb: FbBuilder = FbBuilder.with_capacity(512u64)
     let s_off: u32 = encode_schema_fb(mut fb, schema, false)?
-    let iblk: std.bytes.Bytes = std.bytes.Bytes.with_capacity(blocks.len() * 24u64)
-    for i in 0u64..blocks.len() {
-        iblk.push_u64_le(blocks[i].offset)
-        iblk.push_u32_le(blocks[i].meta_len.to_u32())
-        iblk.push_u32_le(0u32)
-        iblk.push_u64_le(blocks[i].body_len)
-    }
-    let d_vec: u32 = fb.create_struct_vector(iblk.view_of(), blocks.len(), 8u64)
-    let r_vec: u32 = fb.create_struct_vector(iblk.view_range(0u64, 0u64), 0u64, 8u64)
+    let d_raw: std.bytes.Bytes = std.bytes.Bytes.with_capacity(dict_blocks.len() * 24u64)
+    push_test_file_blocks_into(dict_blocks, mut d_raw)
+    let r_raw: std.bytes.Bytes = std.bytes.Bytes.with_capacity(record_blocks.len() * 24u64)
+    push_test_file_blocks_into(record_blocks, mut r_raw)
+    let d_vec: u32 = fb.create_struct_vector(d_raw.view_of(), dict_blocks.len(), 8u64)
+    let r_vec: u32 = fb.create_struct_vector(r_raw.view_of(), record_blocks.len(), 8u64)
     fb.start_table(4u64)
     fb.add_i16(0u64, 4i16)
     fb.add_uoffset(1u64, s_off)
@@ -1220,6 +1233,15 @@ priv fn mk_test_ipc_file_with_dict_blocks(
     out.push_u32_le(footer_bytes.len().to_u32())
     out.push_bytes(ARROW_FILE_MAGIC)
     out
+}
+
+priv fn mk_test_ipc_file_with_dict_blocks(
+    data: std.bytes.Bytes,
+    schema: Schema,
+    blocks: [FileBlock]
+) -> std.bytes.Bytes fails { Error } {
+    let empty_records: [FileBlock] = []
+    mk_test_ipc_file_with_blocks(data, schema, blocks, empty_records)?
 }
 
 test "security bounds: delta FixedSizeBinary(0) concat and FileReader dictionary block rules" {
@@ -5377,12 +5399,11 @@ test "IPC dictionary decoding enforces metadata and pre-copy budgets and resolve
     push_pair_into(0u64, 0u64, mut budget_bufs)
     push_pair_into(0u64, 0u64, mut budget_bufs)
     push_pair_into(0u64, 4u64, mut budget_bufs)
-    push_pair_into(0u64, 0u64, mut budget_bufs)
-    push_pair_into(0u64, 4u64, mut budget_bufs)
-    push_pair_into(0u64, 0u64, mut budget_bufs)
-    push_pair_into(4u64, 2u64, mut budget_bufs)
-    let budget_body: std.bytes.Bytes = std.bytes.Bytes.with_capacity(8u64)
-    budget_body.push_u64_le(0u64)
+    push_pair_into(4u64, 0u64, mut budget_bufs)
+    push_pair_into(4u64, 4u64, mut budget_bufs)
+    push_pair_into(8u64, 0u64, mut budget_bufs)
+    push_pair_into(8u64, 2u64, mut budget_bufs)
+    let budget_body: std.bytes.Bytes = std.bytes.Bytes.zeroed(16u64)
     let budget_bytes: std.bytes.Bytes = mk_test_dict_batch_bytes(1i64, 1u64, budget_nodes.view_of(), budget_bufs.view_of())
     let budget_tbl: FbTable = FbTable.root(budget_bytes.view_of())?
     let budget_scratch_tight: IpcDecompressScratch = IpcDecompressScratch.new()
@@ -5840,4 +5861,514 @@ test "IPC dictionary messages normalize binary values and concatenate fixed-size
             assert bool_vals.get(3u64) == .Some(false)
         } else { assert false }
     } else { assert false }
+}
+
+test "Binary and list array slice rebases offsets and trims unused data" {
+    let large_arr: Array = mk_test_utf8_array(.LargeUtf8, [0u64, 1u64, 3u64, 6u64, 10u64], "abbcccdddd", 4u64)?
+    let large_bin: BinaryArray = match large_arr {
+        .Binary(x) => move x
+        _ => { assert false; return }
+    }
+    let large_window: BinaryArray = large_bin.into_slice(1u64, 3u64)?
+    assert large_window.offset() == 1u64
+    let large_rebased: BinaryArray = large_window.slice(1u64, 2u64)?
+    assert large_rebased.len() == 2u64
+    assert large_rebased.offset() == 0u64
+    let large_offs: [u8] = large_rebased.offsets_bytes()
+    assert large_offs.len() == 24u64
+    assert std.bytes.load_i64_le(large_offs, 0u64) == 0i64
+    assert std.bytes.load_i64_le(large_offs, 8u64) == 3i64
+    assert std.bytes.load_i64_le(large_offs, 16u64) == 7i64
+    assert large_rebased.get_str(0u64)? == .Some("ccc")
+    assert large_rebased.get_str(1u64)? == .Some("dddd")
+    assert large_rebased.data_bytes().len() == 7u64
+
+    let large_empty: BinaryArray = large_window.slice(2u64, 0u64)?
+    assert large_empty.len() == 0u64
+    let large_empty_offs: [u8] = large_empty.offsets_bytes()
+    assert large_empty_offs.len() == 8u64
+    assert std.bytes.load_i64_le(large_empty_offs, 0u64) == 0i64
+    assert large_empty.data_bytes().len() == 0u64
+
+    let empty_offs: [u64] = []
+    let utf8_arr: Array = mk_test_utf8_array(.Utf8, empty_offs, "", 0u64)?
+    let utf8_bin: BinaryArray = match utf8_arr {
+        .Binary(x) => move x
+        _ => { assert false; return }
+    }
+    let utf8_empty: BinaryArray = utf8_bin.slice(0u64, 0u64)?
+    assert utf8_empty.len() == 0u64
+    let utf8_offs: [u8] = utf8_empty.offsets_bytes()
+    assert utf8_offs.len() == 4u64
+    assert std.bytes.load_i32_le(utf8_offs, 0u64) == 0i32
+
+    let item_field: Field = Field.new("item", .Int32, false)
+    let small_offs: std.bytes.Bytes = std.bytes.Bytes.with_capacity(20u64)
+    let small_off_vals: [u64] = [0u64, 1u64, 3u64, 6u64, 7u64]
+    for off_v in small_off_vals {
+        small_offs.push_u32_le(off_v.to_u32())
+    }
+    let small_list: ListArray = ListArray.from_parts(
+        item_field.clone(),
+        false,
+        Buffer.from_bytes(move small_offs),
+        Array.from_i32s([10i32, 20i32, 30i32, 40i32, 50i32, 60i32, 70i32]),
+        NullBuffer.none(4u64),
+        0u64,
+        4u64,
+    )?
+    let small_window: ListArray = small_list.into_slice(1u64, 3u64)?
+    let small_slice: ListArray = small_window.slice(1u64, 2u64)?
+    assert small_slice.len() == 2u64
+    assert small_slice.value_range(0u64) == (0u64, 3u64)
+    assert small_slice.value_range(1u64) == (3u64, 4u64)
+    let small_slice_offs: [u8] = small_slice.offsets_bytes()
+    assert small_slice_offs.len() == 12u64
+    assert small_slice.values().len() == 4u64
+    if small_slice.values() is .Primitive(child_view) {
+        assert child_view.i32_at(0u64) == 40i32
+        assert child_view.i32_at(2u64) == 60i32
+        assert child_view.i32_at(3u64) == 70i32
+    } else { assert false }
+    let small_empty: ListArray = small_window.slice(1u64, 0u64)?
+    assert small_empty.len() == 0u64
+    let small_empty_offs: [u8] = small_empty.offsets_bytes()
+    assert small_empty_offs.len() == 4u64
+    assert std.bytes.load_i32_le(small_empty_offs, 0u64) == 0i32
+    assert small_empty.values().len() == 0u64
+
+    let large_list_offs: std.bytes.Bytes = std.bytes.Bytes.with_capacity(40u64)
+    for off_v in small_off_vals {
+        large_list_offs.push_u64_le(off_v)
+    }
+    let large_list: ListArray = ListArray.from_parts(
+        move item_field,
+        true,
+        Buffer.from_bytes(move large_list_offs),
+        Array.from_i32s([10i32, 20i32, 30i32, 40i32, 50i32, 60i32, 70i32]),
+        NullBuffer.none(4u64),
+        0u64,
+        4u64,
+    )?
+    let large_list_slice: ListArray = large_list.slice(2u64, 2u64)?
+    assert large_list_slice.len() == 2u64
+    assert large_list_slice.value_range(0u64) == (0u64, 3u64)
+    assert large_list_slice.value_range(1u64) == (3u64, 4u64)
+    let large_list_slice_offs: [u8] = large_list_slice.offsets_bytes()
+    assert large_list_slice_offs.len() == 24u64
+    assert large_list_slice.values().len() == 4u64
+    if large_list_slice.values() is .Primitive(large_child_view) {
+        assert large_child_view.i32_at(0u64) == 40i32
+        assert large_child_view.i32_at(3u64) == 70i32
+    } else { assert false }
+    let large_list_empty: ListArray = large_list.slice(0u64, 0u64)?
+    assert large_list_empty.len() == 0u64
+    let large_list_empty_offs: [u8] = large_list_empty.offsets_bytes()
+    assert large_list_empty_offs.len() == 8u64
+    assert std.bytes.load_i64_le(large_list_empty_offs, 0u64) == 0i64
+    assert large_list_empty.values().len() == 0u64
+}
+
+test "Null buffer AND and nullable filter mask across SIMD and scalar tails" {
+    let nb_a: NullBuilder = NullBuilder.with_capacity(300u64)
+    let nb_b: NullBuilder = NullBuilder.with_capacity(300u64)
+    for i in 0u64..300u64 {
+        if i % 2u64 != 0u64 { nb_a.append_valid() } else { nb_a.append_null() }
+        if i % 3u64 != 0u64 { nb_b.append_valid() } else { nb_b.append_null() }
+    }
+    let nb_and: NullBuffer = NullBuffer.and(nb_a.finish(), nb_b.finish())?
+    assert nb_and.len() == 300u64
+    let expected_nulls: u64 = 0u64
+    for i in 0u64..300u64 {
+        let want_valid: bool = i % 2u64 != 0u64 && i % 3u64 != 0u64
+        assert nb_and.is_valid(i) == want_valid
+        if !want_valid { expected_nulls += 1u64 }
+    }
+    assert nb_and.null_count() == expected_nulls
+
+    let prim_b: Int64Builder = Int64Builder.with_capacity(300u64)
+    for i in 0u64..300u64 { prim_b.append(i.to_i64()) }
+    let prim300: PrimitiveArray = test_unwrap_prim(prim_b.finish())?
+    let val_b: BitmapBuilder = BitmapBuilder.with_capacity(301u64)
+    let null_b: NullBuilder = NullBuilder.with_capacity(301u64)
+    for i in 0u64..301u64 {
+        val_b.append(i % 2u64 == 1u64)
+        if i % 5u64 == 0u64 { null_b.append_null() } else { null_b.append_valid() }
+    }
+    let mask_bool: BooleanArray = BooleanArray.from_parts(val_b.finish_buffer(), null_b.finish(), 0u64, 301u64)?
+    let mask_0: BoolView = mask_bool.view().slice(0u64, 300u64)?
+    assert mask_0.bit_offset() == 0u64
+    assert mask_0.null_count() > 0u64 && mask_0.nulls().bit_offset() == 0u64
+    let filtered_0: PrimitiveArray = filter_primitive(prim300, mask_0)?
+    let pos_0: u64 = 0u64
+    for i in 0u64..300u64 {
+        if i % 5u64 != 0u64 && i % 2u64 == 1u64 {
+            assert filtered_0.i64_at(pos_0) == i.to_i64()
+            pos_0 += 1u64
+        }
+    }
+    assert pos_0 == 120u64
+    assert filtered_0.len() == pos_0
+
+    let mask_1: BoolView = mask_bool.view().slice(1u64, 300u64)?
+    assert mask_1.bit_offset() == 1u64
+    let filtered_1: PrimitiveArray = filter_primitive(prim300, mask_1)?
+    let pos_1: u64 = 0u64
+    for i in 0u64..300u64 {
+        let shifted: u64 = i + 1u64
+        if shifted % 5u64 != 0u64 && shifted % 2u64 == 1u64 {
+            assert filtered_1.i64_at(pos_1) == i.to_i64()
+            pos_1 += 1u64
+        }
+    }
+    assert pos_1 == 120u64
+    assert filtered_1.len() == pos_1
+}
+
+test "Checked u64 helpers match exact boundaries and report overflow" {
+    assert checked_add_u64(0u64, 0u64)? == 0u64
+    assert checked_add_u64(std.u64.MAX - 1u64, 1u64)? == std.u64.MAX
+    let add_hi: Result<u64, Error> = try { .Ok(checked_add_u64(std.u64.MAX, 1u64)?) } catch { e => .Err(e) }
+    assert add_hi is .Err(.IntegerOverflow)
+    let add_hi_swapped: Result<u64, Error> = try { .Ok(checked_add_u64(1u64, std.u64.MAX)?) } catch { e => .Err(e) }
+    assert add_hi_swapped is .Err(.IntegerOverflow)
+    assert checked_mul_u64(0u64, std.u64.MAX)? == 0u64
+    assert checked_mul_u64(std.u64.MAX, 0u64)? == 0u64
+    assert checked_mul_u64(std.u64.MAX, 1u64)? == std.u64.MAX
+    assert checked_mul_u64(4_294_967_295u64, 4_294_967_297u64)? == std.u64.MAX
+    let mul_hi: Result<u64, Error> = try { .Ok(checked_mul_u64(4_294_967_296u64, 4_294_967_296u64)?) } catch { e => .Err(e) }
+    assert mul_hi is .Err(.IntegerOverflow)
+    let mul_hi_max: Result<u64, Error> = try { .Ok(checked_mul_u64(std.u64.MAX, 2u64)?) } catch { e => .Err(e) }
+    assert mul_hi_max is .Err(.IntegerOverflow)
+}
+
+priv fn mk_test_pair_bytes(pairs: [(u64, u64)]) -> std.bytes.Bytes {
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(pairs.len() * 16u64)
+    for (first, second) in pairs { push_pair_into(first, second, mut out) }
+    out
+}
+
+priv fn mk_test_i64_pair_batch(schema: Schema) -> RecordBatch fails { Error } {
+    RecordBatch.new(schema.clone(), [
+        Array.from_i64s([1i64, 2i64, 3i64, 4i64]),
+        Array.from_i64s([5i64, 6i64, 7i64, 8i64]),
+    ])?
+}
+
+test "IPC RecordBatch decode rejects overlapping non-empty buffers and allows aliased empty buffers" {
+    let schema: Schema = Schema.new([
+        Field.new("a", .Int64, false),
+        Field.new("b", .Int64, false),
+    ])
+    let nodes: std.bytes.Bytes = mk_test_pair_bytes([(1u64, 0u64), (1u64, 0u64)])
+    let body: std.bytes.Bytes = std.bytes.Bytes.with_capacity(16u64)
+    body.push_u64_le(11u64)
+    body.push_u64_le(22u64)
+    let scratch: IpcDecompressScratch = IpcDecompressScratch.new()
+    let no_dicts: Vec<DictEntry> = []
+    let bad_cases: [[(u64, u64)]] = [
+        [(0u64, 0u64), (0u64, 8u64), (0u64, 0u64), (4u64, 8u64)],
+        [(0u64, 0u64), (0u64, 8u64), (0u64, 0u64), (0u64, 8u64)],
+        [(0u64, 0u64), (0u64, 16u64), (0u64, 0u64), (4u64, 8u64)],
+        [(0u64, 0u64), (4u64, 8u64), (0u64, 0u64), (0u64, 16u64)],
+        [(0u64, 0u64), (0u64, 8u64), (0u64, 0u64), (16u64, 8u64)],
+        [(0u64, 0u64), (0u64, 8u64), (0u64, 0u64), (17u64, 0u64)],
+        [(0u64, 0u64), (8u64, 8u64), (0u64, 0u64), (0u64, 8u64), (16u64, 8u64)],
+        [(0u64, 0u64), (8u64, 8u64), (0u64, 0u64), (0u64, 8u64), (20u64, 0u64)],
+    ]
+    for bad in bad_cases {
+        let bufs: std.bytes.Bytes = mk_test_pair_bytes(bad)
+        let raw: std.bytes.Bytes = mk_test_rb_bytes(1u64, nodes.view_of(), bufs.view_of())
+        let tbl: FbTable = FbTable.root(raw.view_of())?
+        let r_owned: Result<RecordBatch, Error> = try decode_record_batch_ipc(
+            schema,
+            tbl,
+            body.view_of(),
+            IpcReadOptions {},
+            mut scratch,
+            no_dicts.view_of(),
+        )
+        assert r_owned is .Err(.InvalidBuffer)
+        let r_layout: Result<BatchLayout, Error> = try decode_batch_layout_ipc(
+            schema,
+            tbl,
+            body.view_of(),
+            0u64,
+            16u64,
+        )
+        assert r_layout is .Err(.InvalidBuffer)
+    }
+    let overlap_bufs: std.bytes.Bytes = mk_test_pair_bytes(bad_cases[0])
+    let lz4_body: std.bytes.Bytes = std.bytes.Bytes.with_capacity(16u64)
+    lz4_body.push_u64_le(1_000_000u64)
+    lz4_body.push_u64_le(0u64)
+    let lz4_fb: FbBuilder = FbBuilder.with_capacity(256u64)
+    let lz4_off: u32 = build_record_batch_fb(mut lz4_fb, 1u64, nodes.view_of(), overlap_bufs.view_of(), .Lz4Frame)
+    let lz4_raw: [u8] = lz4_fb.finish(lz4_off)
+    let lz4_tbl: FbTable = FbTable.root(lz4_raw)?
+    let r_lz4_overlap: Result<RecordBatch, Error> = try decode_record_batch_ipc(
+        schema,
+        lz4_tbl,
+        lz4_body.view_of(),
+        IpcReadOptions { max_decompressed_bytes: 16u64 },
+        mut scratch,
+        no_dicts.view_of(),
+    )
+    assert r_lz4_overlap is .Err(.InvalidBuffer)
+    let good_cases: [([(u64, u64)], i64, i64); 3] = [
+        ([(0u64, 0u64), (0u64, 8u64), (0u64, 0u64), (8u64, 8u64)], 11i64, 22i64),
+        ([(4u64, 0u64), (0u64, 8u64), (4u64, 0u64), (8u64, 8u64)], 11i64, 22i64),
+        ([(0u64, 0u64), (8u64, 8u64), (0u64, 0u64), (0u64, 8u64)], 22i64, 11i64),
+    ]
+    for good in good_cases {
+        let (pairs, expect_a, expect_b) = good
+        let bufs: std.bytes.Bytes = mk_test_pair_bytes(pairs)
+        let raw: std.bytes.Bytes = mk_test_rb_bytes(1u64, nodes.view_of(), bufs.view_of())
+        let tbl: FbTable = FbTable.root(raw.view_of())?
+        let batch: RecordBatch = decode_record_batch_ipc(
+            schema,
+            tbl,
+            body.view_of(),
+            IpcReadOptions {},
+            mut scratch,
+            no_dicts.view_of(),
+        )?
+        assert batch.num_rows() == 1u64
+        assert batch.num_columns() == 2u64
+        assert batch.column(0u64) is .Primitive(pa) && pa.i64_at(0u64) == expect_a
+        assert batch.column(1u64) is .Primitive(pb) && pb.i64_at(0u64) == expect_b
+        let layout: BatchLayout = decode_batch_layout_ipc(
+            schema,
+            tbl,
+            body.view_of(),
+            0u64,
+            16u64,
+        )?
+        assert layout.num_rows() == 1u64
+        assert layout.primitive_view(body.view_of(), 0u64)?.i64_at(0u64) == expect_a
+        assert layout.primitive_view(body.view_of(), 1u64)?.i64_at(0u64) == expect_b
+    }
+}
+
+test "IPC FileReader rejects overlapping record blocks and zero-length record metadata" {
+    let dict_schema: Schema = Schema.new([
+        Field.new_dict("d", mk_test_dict_type(.Int32, .Utf8), true, 0i64),
+    ])
+    let opts_w: IpcWriteOptions = IpcWriteOptions {}
+    let scratch_w: IpcCompressScratch = IpcCompressScratch.new()
+    let tpl: std.bytes.Bytes = std.bytes.Bytes.with_capacity(2_048u64)
+    tpl.push_bytes(ARROW_FILE_MAGIC)
+    tpl.push_bytes([0u8, 0u8])
+    let _ = write_schema_message(mut tpl, dict_schema, opts_w)?
+    let dict_off: u64 = tpl.len()
+    let (dict_meta, dict_body): (u64, u64) = write_dictionary_message(
+        mut tpl,
+        0i64,
+        Array.from_strs(["a", "b"])?,
+        false,
+        opts_w,
+        mut scratch_w,
+    )?
+    let dict_blk: FileBlock = FileBlock { offset: dict_off, meta_len: dict_meta, body_len: dict_body }
+    let first_batch: RecordBatch = RecordBatch.new(dict_schema.clone(), [mk_test_dict([0i32], ["a", "b"])?])?
+    let first_off: u64 = tpl.len()
+    let (first_meta, first_body): (u64, u64) = write_record_batch_message(mut tpl, first_batch, opts_w, mut scratch_w)?
+    let first_blk: FileBlock = FileBlock { offset: first_off, meta_len: first_meta, body_len: first_body }
+    let second_batch: RecordBatch = RecordBatch.new(dict_schema.clone(), [mk_test_dict([1i32], ["a", "b"])?])?
+    let second_off: u64 = tpl.len()
+    let (second_meta, second_body): (u64, u64) = write_record_batch_message(mut tpl, second_batch, opts_w, mut scratch_w)?
+    let second_blk: FileBlock = FileBlock { offset: second_off, meta_len: second_meta, body_len: second_body }
+    let shifted_blk: FileBlock = FileBlock {
+        offset: first_blk.offset + 4u64,
+        meta_len: first_blk.meta_len,
+        body_len: first_blk.body_len,
+    }
+    let zero_meta_rec: FileBlock = FileBlock { offset: first_blk.offset, meta_len: 0u64, body_len: 8u64 }
+    let bad_block_cases: [([FileBlock], [FileBlock]); 4] = [
+        ([dict_blk], [first_blk, first_blk]),
+        ([dict_blk], [first_blk, shifted_blk]),
+        ([dict_blk], [dict_blk]),
+        ([dict_blk], [zero_meta_rec]),
+    ]
+    for (dict_blocks, record_blocks) in bad_block_cases {
+        let wire: std.bytes.Bytes = mk_test_ipc_file_with_blocks(tpl, dict_schema, dict_blocks, record_blocks)?
+        let r: Result<FileReader, Error> = try FileReader.with_options(wire.view_of(), IpcReadOptions {})
+        assert r is .Err(.InvalidHeader)
+    }
+    let reversed_wire: std.bytes.Bytes = mk_test_ipc_file_with_blocks(tpl, dict_schema, [dict_blk], [second_blk, first_blk])?
+    let reader: FileReader = FileReader.with_options(reversed_wire.view_of(), IpcReadOptions {})?
+    assert reader.num_batches() == 2u64
+    let first_read: RecordBatch = reader.read_batch(reversed_wire.view_of(), 0u64)?
+    let second_read: RecordBatch = reader.read_batch(reversed_wire.view_of(), 1u64)?
+    assert first_read.column(0u64) is .Dictionary(first_dict) && first_dict.keys().i32_at(0u64) == 1i32
+    assert second_read.column(0u64) is .Dictionary(second_dict) && second_dict.keys().i32_at(0u64) == 0i32
+}
+
+test "IPC decoders enforce max_decompressed_bytes per batch and across read helpers" {
+    let plain_schema: Schema = Schema.new([
+        Field.new("a", .Int64, false),
+        Field.new("b", .Int64, false),
+    ])
+    let opts_w: IpcWriteOptions = IpcWriteOptions {}
+    let raw_msg: std.bytes.Bytes = std.bytes.Bytes.with_capacity(1_024u64)
+    let scratch_w: IpcCompressScratch = IpcCompressScratch.new()
+    let _ = write_record_batch_message(mut raw_msg, mk_test_i64_pair_batch(plain_schema)?, opts_w, mut scratch_w)?
+    let .Some(msg) = parse_encapsulated_message(raw_msg.view_of(), 0u64, IpcReadOptions {})? else { assert false; return }
+    let root: FbTable = FbTable.root(raw_msg.view_range(msg.fb_start, msg.fb_start + msg.fb_len))?
+    let .Some(rb_tbl) = root.get_table(8u64)? else { assert false; return }
+    let body: [u8] = raw_msg.view_range(msg.body_start, msg.body_start + msg.body_len)
+    let scratch: IpcDecompressScratch = IpcDecompressScratch.new()
+    let no_dicts: Vec<DictEntry> = []
+    let r_direct_63: Result<RecordBatch, Error> = try decode_record_batch_ipc(
+        plain_schema,
+        rb_tbl,
+        body,
+        IpcReadOptions { max_decompressed_bytes: 63u64 },
+        mut scratch,
+        no_dicts.view_of(),
+    )
+    assert r_direct_63 is .Err(.SizeLimit)
+    let direct_64: RecordBatch = decode_record_batch_ipc(
+        plain_schema,
+        rb_tbl,
+        body,
+        IpcReadOptions { max_decompressed_bytes: 64u64 },
+        mut scratch,
+        no_dicts.view_of(),
+    )?
+    assert direct_64.num_rows() == 4u64
+    let pair: Vec<RecordBatch> = [mk_test_i64_pair_batch(plain_schema)?, mk_test_i64_pair_batch(plain_schema)?]
+    for comp in [IpcCompression.None, .Lz4Frame] {
+        let wopts: IpcWriteOptions = IpcWriteOptions { compression: comp }
+        let stream_wire: std.bytes.Bytes = write_stream_with(
+            plain_schema,
+            pair.view_of(),
+            wopts,
+        )?
+        let file_wire: std.bytes.Bytes = write_file_with(
+            plain_schema,
+            pair.view_of(),
+            wopts,
+        )?
+        let opt_63: IpcReadOptions = IpcReadOptions { max_decompressed_bytes: 63u64 }
+        let sr_tight: StreamReader = StreamReader.with_options(stream_wire.view_of(), opt_63)?
+        let r_sr_tight: Result<Option<RecordBatch>, Error> = try sr_tight.next_batch(stream_wire.view_of())
+        assert r_sr_tight is .Err(.SizeLimit)
+        let fr_tight: FileReader = FileReader.with_options(file_wire.view_of(), opt_63)?
+        let r_fr_tight: Result<RecordBatch, Error> = try fr_tight.read_batch(file_wire.view_of(), 0u64)
+        assert r_fr_tight is .Err(.SizeLimit)
+        let opt_64: IpcReadOptions = IpcReadOptions { max_decompressed_bytes: 64u64 }
+        let sr_ok: StreamReader = StreamReader.with_options(stream_wire.view_of(), opt_64)?
+        let sr_first: Option<RecordBatch> = sr_ok.next_batch(stream_wire.view_of())?
+        let sr_second: Option<RecordBatch> = sr_ok.next_batch(stream_wire.view_of())?
+        assert sr_first is .Some(_)
+        assert sr_second is .Some(_)
+        let fr_ok: FileReader = FileReader.with_options(file_wire.view_of(), opt_64)?
+        let fr_first: RecordBatch = fr_ok.read_batch(file_wire.view_of(), 0u64)?
+        let fr_second: RecordBatch = fr_ok.read_batch(file_wire.view_of(), 1u64)?
+        assert fr_first.num_rows() == 4u64
+        assert fr_second.num_rows() == 4u64
+        let r_stream_64: Result<(Schema, Vec<RecordBatch>), Error> = try read_stream_with(stream_wire.view_of(), opt_64)
+        assert r_stream_64 is .Err(.SizeLimit)
+        let r_file_64: Result<(Schema, Vec<RecordBatch>), Error> = try read_file_with(file_wire.view_of(), opt_64)
+        assert r_file_64 is .Err(.SizeLimit)
+        let opt_127: IpcReadOptions = IpcReadOptions { max_decompressed_bytes: 127u64 }
+        let r_stream_127: Result<(Schema, Vec<RecordBatch>), Error> = try read_stream_with(stream_wire.view_of(), opt_127)
+        assert r_stream_127 is .Err(.SizeLimit)
+        let r_file_127: Result<(Schema, Vec<RecordBatch>), Error> = try read_file_with(file_wire.view_of(), opt_127)
+        assert r_file_127 is .Err(.SizeLimit)
+        let opt_128: IpcReadOptions = IpcReadOptions { max_decompressed_bytes: 128u64 }
+        let (_, stream_batches): (Schema, Vec<RecordBatch>) = read_stream_with(stream_wire.view_of(), opt_128)?
+        assert stream_batches.len() == 2u64
+        let (_, file_batches): (Schema, Vec<RecordBatch>) = read_file_with(file_wire.view_of(), opt_128)?
+        assert file_batches.len() == 2u64
+    }
+}
+
+test "IPC RecordBatch decode enforces budget across compressed columns and shared dictionaries" {
+    let wide_a: Int64Builder = Int64Builder.with_capacity(256u64)
+    let wide_b: Int64Builder = Int64Builder.with_capacity(256u64)
+    for _ in 0u64..256u64 {
+        wide_a.append(0i64)
+        wide_b.append(0i64)
+    }
+    let wide_schema: Schema = Schema.new([
+        Field.new("a", .Int64, false),
+        Field.new("b", .Int64, false),
+    ])
+    let wide_batch: RecordBatch = RecordBatch.new(wide_schema.clone(), [wide_a.finish(), wide_b.finish()])?
+    let lz4_opts: IpcWriteOptions = IpcWriteOptions { compression: .Lz4Frame }
+    let wide_wire: std.bytes.Bytes = write_stream_with(wide_schema, [move wide_batch], lz4_opts)?
+    assert wide_wire.len() < 4096u64
+    let sr_wide_tight: StreamReader = StreamReader.with_options(
+        wide_wire.view_of(),
+        IpcReadOptions { max_decompressed_bytes: 4095u64 },
+    )?
+    let r_wide_tight: Result<Option<RecordBatch>, Error> = try sr_wide_tight.next_batch(wide_wire.view_of())
+    assert r_wide_tight is .Err(.SizeLimit)
+    let sr_wide_exact: StreamReader = StreamReader.with_options(
+        wide_wire.view_of(),
+        IpcReadOptions { max_decompressed_bytes: 4096u64 },
+    )?
+    let wide_got: Option<RecordBatch> = sr_wide_exact.next_batch(wide_wire.view_of())?
+    assert wide_got is .Some(_)
+    let shared_schema: Schema = Schema.new([
+        Field.new_dict("d0", mk_test_dict_type(.Int32, .Utf8), false, 0i64),
+        Field.new_dict("d1", mk_test_dict_type(.Int32, .Utf8), false, 0i64),
+    ])
+    let dict_text: str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    assert dict_text.len() == 64u64
+    let dict_sz: u64 = 72u64
+    assert array_dict_bytes(Array.from_strs([dict_text.clone()])?)? == dict_sz
+    let shared_threshold: u64 = 2u64 * (4u64 + dict_sz)
+    assert shared_threshold == 152u64
+    let shared_pair: Vec<RecordBatch> = [
+        RecordBatch.new(shared_schema.clone(), [
+            mk_test_dict([0i32], [dict_text.clone()])?,
+            mk_test_dict([0i32], [dict_text.clone()])?,
+        ])?,
+        RecordBatch.new(shared_schema.clone(), [
+            mk_test_dict([0i32], [dict_text.clone()])?,
+            mk_test_dict([0i32], [dict_text])?,
+        ])?,
+    ]
+    let shared_stream: std.bytes.Bytes = write_stream(shared_schema, shared_pair.view_of())?
+    let shared_file: std.bytes.Bytes = write_file(shared_schema, shared_pair.view_of())?
+    let sr_dict_tight: StreamReader = StreamReader.with_options(
+        shared_stream.view_of(),
+        IpcReadOptions { max_decompressed_bytes: shared_threshold - 1u64 },
+    )?
+    let r_dict_tight: Result<Option<RecordBatch>, Error> = try sr_dict_tight.next_batch(shared_stream.view_of())
+    assert r_dict_tight is .Err(.SizeLimit)
+    let sr_dict_exact: StreamReader = StreamReader.with_options(
+        shared_stream.view_of(),
+        IpcReadOptions { max_decompressed_bytes: shared_threshold },
+    )?
+    let dict_first: Option<RecordBatch> = sr_dict_exact.next_batch(shared_stream.view_of())?
+    let dict_second: Option<RecordBatch> = sr_dict_exact.next_batch(shared_stream.view_of())?
+    assert dict_first is .Some(_)
+    assert dict_second is .Some(_)
+    let fr_dict_tight: FileReader = FileReader.with_options(
+        shared_file.view_of(),
+        IpcReadOptions { max_decompressed_bytes: shared_threshold - 1u64 },
+    )?
+    let r_fr_dict_tight: Result<RecordBatch, Error> = try fr_dict_tight.read_batch(shared_file.view_of(), 0u64)
+    assert r_fr_dict_tight is .Err(.SizeLimit)
+    let fr_dict_exact: FileReader = FileReader.with_options(
+        shared_file.view_of(),
+        IpcReadOptions { max_decompressed_bytes: shared_threshold },
+    )?
+    let dict_file_batch: RecordBatch = fr_dict_exact.read_batch(shared_file.view_of(), 0u64)?
+    assert dict_file_batch.num_rows() == 1u64
+    assert dict_file_batch.num_columns() == 2u64
+    let r_file_tight: Result<(Schema, Vec<RecordBatch>), Error> = try read_file_with(
+        shared_file.view_of(),
+        IpcReadOptions { max_decompressed_bytes: 2u64 * shared_threshold - 1u64 },
+    )
+    assert r_file_tight is .Err(.SizeLimit)
+    let (_, shared_batches): (Schema, Vec<RecordBatch>) = read_file_with(
+        shared_file.view_of(),
+        IpcReadOptions { max_decompressed_bytes: 2u64 * shared_threshold },
+    )?
+    assert shared_batches.len() == 2u64
 }
