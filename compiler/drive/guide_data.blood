@@ -783,7 +783,7 @@ priv const GUIDE_DOC_FFI: str = r#"# FFI, C ABI and WebAssembly
 
 `extern service`, `@export`/`@c_fn` and `std.os.Libc` need `ffi: Ffi { symbols: [...] }` (exact or trailing `*`). Include Objective-C selectors and classes, `"_Block_copy"` for `@objc_block`, and `"@indirect"`, which no `*` covers. `std.os.Libc` alone: `Ffi {}`. External deps using FFI directly or indirectly need `Dep { allow_ffi: true }` or a root `Grant { via, allow_ffi: true }`; list callbacks in `allow_callbacks`. With `allow_ffi`, `main` or tests can `provide` a direct dep's service without `ffi`.
 
-C build: `Ffi` fields `common`, `macos`, `linux`, `windows` and `freebsd`, each a `Link` with `c_sources`, `include_dirs`, `c_flags`, `libs`, `lib_dirs`, `frameworks` or `ld_flags`.
+C build: `Ffi` fields `common`, `macos`, `linux`, `windows`, `freebsd`, each a `Link`: `c_sources`, `include_dirs`, `c_flags`, `libs`, `lib_dirs`, `frameworks`, `ld_flags`.
 
 ## Imports: `extern service`
 

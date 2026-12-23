@@ -4966,7 +4966,7 @@ int main(void) {
 "##)
         std.sys.write_text(cpath, src)?
         let argv: Vec<str> = [cc_bin(), "-std=c23", "-Wall", "-Wextra", "-Wshadow", "-Werror", "-I.", "-Ipkg/ui", "-Ipkg/ui/mac", cpath, "-o", bpath.clone()]
-        if std.os.target_os() == 0u8 { argv.push("-lm") }
+        if std.os.target_os() == 0u8 || std.os.freebsd() { argv.push("-lm") }
         let built = run(argv)?
         assert built.status is std.sys.Exit.Code { code: 0 }
         let ran = run([bpath])?

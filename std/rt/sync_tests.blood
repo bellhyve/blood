@@ -11506,7 +11506,7 @@ test "pool_exit_push_self pushes self_id on POSIX, creation handle on Windows, a
     let page = r5_zero_buf(POOL_PAGE_BYTES)
     defer rt_free(page)
     let os: u8 = std.os.target_os()
-    if os < 2u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         let me: u64 = provide { ThreadSys } { ThreadSys.self_id() }
         assert pool_exit_push_self(page, 0x1234u64)
         assert pool_retired_count_on(page) == 1u64

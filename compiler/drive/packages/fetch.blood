@@ -349,7 +349,7 @@ priv fn pkg_cache_restage_nested(cache: str, staged: str, hash: str, mut cleanup
     if !pkg_cache_source_pin_matches(dest, hash) { fail pkg_cache_conflict_fault(dest) }
     pkg_seal_dir_mode(staged)?
     if !(std.os.target() is .Windows | .Wasm) {
-        try { std.os.exchange(staged, dest)? } catch {
+        try { pkg_swap_trees(staged, dest)? } catch {
             std.os.Errno { code } => fail pkg_cache_restage_fault(dest, code)
         }
         if !pkg_cache_source_pin_matches(staged, hash) {

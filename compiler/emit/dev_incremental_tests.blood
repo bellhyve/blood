@@ -3253,6 +3253,8 @@ test "dev_canonical_output_path, dev_stream_for, and selection_snapshot preserve
             assert dev_canonical_output_path(bad) is .None
         }
 
+        // The dev backends do not run on FreeBSD; the path rules above do.
+        if std.os.freebsd() { return }
         let tool = dx_write_tool(root, [1u8])?
         let fake_ld = dx_write_named_tool(root, "ld", [1u8])?
         std.sys.Fs.make_dir_all("$root/ccdir")?

@@ -1193,7 +1193,7 @@ test "profile_alloc: standalone project with sealed std-store resolves std DWARF
             "Package {",
             "    name: \"user_app\"",
             "    batches: [Batch { name: \"src\", include: [\"src/*.blood\"] }]",
-            "    ffi: Ffi { symbols: [\"putchar\", \"fflush\", \"dup2\", \"backtrace\", \"dladdr\"] }",
+            "    ffi: Ffi { symbols: [\"putchar\", \"fflush\", \"dup2\", \"backtrace\", \"dladdr\"], freebsd: Link { libs: [\"execinfo\"] } }",
             "}",
             "",
         ], "\n"))

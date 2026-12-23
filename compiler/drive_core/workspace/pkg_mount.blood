@@ -930,11 +930,30 @@ priv fn pkg_mount_abort(tmp: str, why: str) -> PkgFault needs { std.os.Libc } {
     PkgFault { why: why.clone() }
 }
 
+/// Puts directory `a` at `b` and what stood at `b` at `a`: atomically where the host can. FreeBSD
+/// has no exchange, so there `b` steps aside to `$a.displaced` first and is put back if `a` cannot
+/// take its place; `b` is missing for that moment, and an interrupted swap leaves both trees whole.
+priv fn pkg_swap_trees(a: str, b: str) needs { std.os.Libc } fails { std.os.Errno } {
+    if !(std.os.target() is .FreeBsd) {
+        std.os.exchange(a, b)?
+        return
+    }
+    let aside = "$a.displaced"
+    std.os.rename(b, aside)?
+    try { std.os.rename(a, b)? } catch {
+        std.os.Errno { code } => {
+            std.os.rename(aside, b)?
+            fail std.os.Errno { code }
+        }
+    }
+    std.os.rename(aside, a)?
+}
+
 /// `tmp` holds the sealed replacement. After exchange it holds the displaced
 /// tree, which a concurrent save may have changed while we copied the cache.
 /// Never delete it on a conflict, or swap unverified bytes back into place.
 priv fn pkg_exchange_mount(tmp: str, dest: str, hash: str) needs { std.os.Libc } fails { PkgFault } {
-    try { std.os.exchange(tmp, dest)? } catch {
+    try { pkg_swap_trees(tmp, dest)? } catch {
         std.os.Errno { code } => fail pkg_mount_abort(tmp, "cannot replace package mount $dest: errno $code")
     }
     if !pkg_mount_pins_intact(tmp, dest, hash) {
