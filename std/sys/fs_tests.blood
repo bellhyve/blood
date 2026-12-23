@@ -2761,6 +2761,31 @@ test "SystemFs byte-range locks: opening and closing a file beside a held range 
                 assert !range_refused(b, .RangeExclusive { start: 120, len: 1 }) && range_refused(a, .RangeShared { start: 120, len: 1 })
             }
             assert !range_refused(held, .RangeExclusive { start: 120, len: 1 })
+            // A closed descriptor whose `dup` lives on, or whose file no longer lets us in, stays closed.
+            let alias: i32 = {
+                let c: std.os.Fd = std.sys.Fs.open(path.clone(), .ReadWrite)?
+                defer std.sys.close_quiet(move c)
+                let head: std.bytes.Bytes = std.bytes.Bytes.new()
+                let _ = std.sys.Fs.read_some(c, mut head)?
+                FsPipeSys.dup(c.borrow().raw_fd())?
+            }
+            let twin: std.os.Fd = std.os.from_raw(alias)
+            defer std.sys.close_quiet(move twin)
+            {
+                // One more than the read-write descriptors closed above.
+                let d: std.os.Fd = std.sys.Fs.open(path.clone(), .ReadWrite)?
+                defer std.sys.close_quiet(move d)
+                let e: std.os.Fd = std.sys.Fs.open(path.clone(), .ReadWrite)?
+                defer std.sys.close_quiet(move e)
+                let f: std.os.Fd = std.sys.Fs.open(path.clone(), .ReadWrite)?
+                defer std.sys.close_quiet(move f)
+                let rest: std.bytes.Bytes = std.bytes.Bytes.new()
+                assert std.sys.Fs.read_some(twin, mut rest)? == 0u64
+            }
+            let _ = test_chmod(path.clone(), 0u32)?
+            if std.os.current_euid() != .Some(0u32) {
+                assert try { let e: std.os.Fd = std.sys.Fs.open(path.clone(), .ReadWrite)?; std.sys.close_quiet(move e); false } catch { std.sys.IoError { .. } => true }
+            }
         }
     }
 }

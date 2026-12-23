@@ -15,7 +15,8 @@
 ///   `std.os.close` asks, so no close in the process can drop a sibling's ranges.
 /// - `std.os.open` of a file with a parked descriptor of the same access mode hands that one back
 ///   (as SQLite's `findReusableFd` does), so opening and closing a file beside a long-held range
-///   parks no more descriptors than were ever open on it at once.
+///   parks no more descriptors than were ever open on it at once. One whose open file description
+///   is shared (a `dup`, or a `fork` child still running) is never handed back.
 ///
 /// The table is one anonymous mapping the kernel zeroes in a `fork` child (`INHERIT_ZERO`): the
 /// child holds none of its parent's process-owned ranges, so it starts with no records, no held
@@ -302,20 +303,22 @@ priv fn frl_take_range(tbl: u64, fd: u64, dev: u64, ino: u64) -> Option<(u64, u6
     Option.None
 }
 
-/// Removes one descriptor parked on `(dev, ino)`, with status flags `flags` if given, and answers it.
-priv fn frl_take_parked(tbl: u64, dev: u64, ino: u64, flags: Option<u64>) -> Option<i32> {
+/// The first record from `from` on of a descriptor parked on `(dev, ino)`, with status flags
+/// `flags` if given.
+priv fn frl_find_parked(tbl: u64, dev: u64, ino: u64, flags: Option<u64>, from: u64) -> Option<u64> {
     let n: u64 = frl_get(tbl + FRL_LEN);
-    for i in 0u64..n {
+    for i in from..n {
         let r: u64 = frl_rec(tbl, i);
         if frl_get(r + FRL_KIND) == FRL_PARKED && frl_get(r + FRL_DEV) == dev && frl_get(r + FRL_INO) == ino &&
             (flags is Option.None || flags == Option.Some(frl_get(r + FRL_START))) {
-            let fd: i32 = frl_get(r + FRL_FD).to_i32();
-            frl_swap_remove(tbl, i);
-            return Option.Some(fd)
+            return Option.Some(i)
         }
     };
     Option.None
 }
+
+/// The descriptor of record `i`.
+priv fn frl_fd_at(tbl: u64, i: u64) -> i32 { frl_get(frl_rec(tbl, i) + FRL_FD).to_i32() }
 
 namespace std;
 
@@ -323,7 +326,7 @@ namespace std;
 @target(os: "freebsd")
 priv shareable extern service FreebsdCloseSys {
     fn close(fd: i32) -> i32 fails { std.os.Errno } = "close";
-    fn eaccess(path: str, mode: i32) -> i32 fails { std.os.Errno } = "eaccess";
+    fn faccessat(dirfd: i32, path: str, mode: i32, flags: i32) -> i32 fails { std.os.Errno } = "faccessat";
 }
 
 priv fn freebsd_close_now(raw: i32) fails { std.os.Errno } {
@@ -364,45 +367,83 @@ priv fn freebsd_range_release(tbl: u64, raw: i32, dev: u64, ino: u64, start: u64
 /// Closes every descriptor parked on `(dev, ino)`, once no range is held on it.
 priv fn freebsd_range_unpark(tbl: u64, dev: u64, ino: u64) {
     loop {
-        let Option.Some(fd) = std.rt.frl_take_parked(tbl, dev, ino, Option.None) else { break };
+        let Option.Some(i) = std.rt.frl_find_parked(tbl, dev, ino, Option.None, 0u64) else { break };
+        let fd: i32 = std.rt.frl_fd_at(tbl, i);
+        std.rt.frl_swap_remove(tbl, i);
         let _ = try freebsd_close_now(fd);
     }
 }
 
+/// The `(st_dev, st_ino)` of the regular file at `path`, or `None`.
+priv fn freebsd_path_file(path: str) -> Option<(u64, u64)> {
+    if std.os.target() is .FreeBsd {
+        try {
+            let st: std.sys.CStat = std.sys.zero_stat();
+            provide { std.os.FdAtSys } { let _ = std.os.FdAtSys.stat(path, mut st)?; };
+            let meta: std.sys.Stat = std.sys.stat_meta(st);
+            if meta.kind is std.sys.FileKind.File { Option.Some((meta.dev, meta.inode)) } else { Option.None }
+        } catch { std.os.Errno { .. } => Option.None }
+    } else {
+        Option.None
+    }
+}
+
+/// Makes parked descriptor `raw`, known to be open on the file at the caller's path, what a fresh
+/// open with access mode `mode` would be: offset 0, close-on-exec. `false` leaves it parked: the
+/// caller may not open the file that way now, its status flags changed, or its open file
+/// description has another holder (`F_KINFO` counts the descriptor and the call itself).
+priv fn freebsd_parked_renew(raw: i32, mode: i32) -> bool needs { std.os.Libc } {
+    if std.os.target() is .FreeBsd {
+        let want: i32 = if mode == std.os.O_RDONLY { 4i32 } else if mode == std.os.O_WRONLY { 2i32 } else { 6i32 };
+        try {
+            // `struct kinfo_file` (`<sys/user.h>`): `kf_structsize` in, `kf_ref_count` at byte 12.
+            let info: [u64; 174] = [0u64; 174];
+            info[0] = 1392u64;
+            let ptr: u64 = flock_u64_mut_slice_ptr(mut info);
+            let _ = std.os.Libc.fcntl_ptr(raw, 22i32, ptr)?;
+            if (info[1] >> 32u64) != 2u64 || std.os.Libc.fcntl(raw, std.os.F_GETFL, 0i32)? != mode { return false };
+            provide { FreebsdCloseSys } { let _ = FreebsdCloseSys.faccessat(raw, "", want, std.os.AT_EACCESS | std.os.AT_EMPTY_PATH)?; };
+            provide { std.os.FdAtSys } { let _ = std.os.FdAtSys.lseek(raw, 0i64, std.os.SEEK_SET)?; };
+            let _ = std.os.Libc.fcntl(raw, std.os.F_SETFD, std.os.FD_CLOEXEC)?;
+            true
+        } catch { std.os.Errno { .. } => false }
+    } else {
+        false
+    }
+}
+
 /// A descriptor parked on the regular file at `path` for `std.os.open` to hand back in place of a
-/// new one, or `None` to open as usual: `flags` asks for more than an access mode, the caller may
-/// not open the file that way now, or none is parked with that access mode. It comes back at
-/// offset 0, close-on-exec.
+/// new one, or `None` to open as usual: `flags` asks for more than an access mode, or no parked
+/// descriptor can pass for a fresh one ([[freebsd_parked_renew]]).
 priv fn freebsd_open_parked(path: str, flags: i32) -> Option<i32> needs { std.os.Libc } {
     if std.os.target() is .FreeBsd {
         if !std.rt.frl_any_parked() { return Option.None };
         let mode: i32 = flags & 3i32;
         if (flags & ~(3i32 | std.os.O_CREAT | std.os.O_CLOEXEC)) != 0i32 || mode == 3i32 { return Option.None };
-        let want: i32 = if mode == std.os.O_RDONLY { 4i32 } else if mode == std.os.O_WRONLY { 2i32 } else { 6i32 };
-        let file: Option<(u64, u64)> = try {
-            provide { FreebsdCloseSys } { let _ = FreebsdCloseSys.eaccess(path, want)?; };
-            let st: std.sys.CStat = std.sys.zero_stat();
-            provide { std.os.FdAtSys } { let _ = std.os.FdAtSys.stat(path, mut st)?; };
-            let meta: std.sys.Stat = std.sys.stat_meta(st);
-            if meta.kind is std.sys.FileKind.File { Option.Some((meta.dev, meta.inode)) } else { Option.None }
-        } catch { std.os.Errno { .. } => Option.None };
-        let Option.Some((dev, ino)) = file else { return Option.None };
+        let Option.Some((dev, ino)) = freebsd_path_file(path) else { return Option.None };
         let tbl: u64 = std.rt.frl_table();
         if tbl == 0u64 { return Option.None };
         std.rt.frl_lock(tbl);
         defer std.rt.frl_unlock(tbl);
+        let from: u64 = 0u64;
         loop {
-            let Option.Some(raw) = std.rt.frl_take_parked(tbl, dev, ino, Option.Some(mode.to_u64())) else { return Option.None };
-            let ready: bool = try {
-                let same: bool = freebsd_range_file(raw)? == Option.Some((dev, ino));
-                if same {
-                    provide { std.os.FdAtSys } { let _ = std.os.FdAtSys.lseek(raw, 0i64, std.os.SEEK_SET)?; };
-                    let _ = std.os.Libc.fcntl(raw, std.os.F_SETFD, std.os.FD_CLOEXEC)?;
-                };
-                same
-            } catch { std.os.Errno { .. } => false };
-            // Not that file any more: the number was closed past `std.os.close`.
-            if ready { return Option.Some(raw) }
+            let Option.Some(i) = std.rt.frl_find_parked(tbl, dev, ino, Option.Some(mode.to_u64()), from) else { return Option.None };
+            let raw: i32 = std.rt.frl_fd_at(tbl, i);
+            // `None` when the kernel cannot say, which proves nothing about the descriptor.
+            let same: Option<bool> = try { Option.Some(freebsd_range_file(raw)? == Option.Some((dev, ino))) } catch {
+                std.os.Errno { code } => if code == std.os.EBADF { Option.Some(false) } else { Option.None },
+            };
+            if same == Option.Some(false) {
+                // The number was closed past `std.os.close`; whatever it names now is not ours.
+                std.rt.frl_swap_remove(tbl, i);
+                continue
+            };
+            // The descriptor keeps its inode from being reused, so the path still names this file.
+            if same == Option.Some(true) && freebsd_path_file(path) == Option.Some((dev, ino)) && freebsd_parked_renew(raw, mode) {
+                std.rt.frl_swap_remove(tbl, i);
+                return Option.Some(raw)
+            };
+            from = i + 1u64
         }
     } else {
         Option.None
@@ -410,8 +451,8 @@ priv fn freebsd_open_parked(path: str, flags: i32) -> Option<i32> needs { std.os
 }
 
 /// [[posix_range_lock]] on FreeBSD, with the range owned by descriptor `raw` rather than by the
-/// process (`std/os/range_lock.blood`). A full table fails `ENOMEM` before anything changes, though never
-/// an unlock that leaves no range in two pieces.
+/// process (`std/os/range_lock.blood`). A full table fails `ENOMEM` before anything changes, though
+/// never an unlock that leaves no range in two pieces.
 priv fn freebsd_range_lock(raw: i32, start: u64, len: u64, kind: u8) needs { std.os.Libc } fails { std.os.Errno } {
     if start > std.sys.MAX_FILE_LEN || len == 0u64 || len > std.sys.MAX_FILE_LEN - start {
         fail std.os.Errno { code: std.os.EINVAL }
