@@ -117,6 +117,16 @@ test "posix tls roots prefers Android APEX cacerts over legacy dir and falls thr
     }
 }
 
+test "posix tls roots reads FreeBSD's certctl directory only on FreeBSD, after any bundle" {
+    provide { std.sys.MemFs } {
+        tls_test_put("/etc/ssl/certs", "/etc/ssl/certs/002c0b4f.0", "certctl")?
+        tls_test_put("/system/etc/security/cacerts", "/system/etc/security/cacerts/0.0", "android")?
+        assert tls_test_read_text()? == (if std.os.freebsd() { "certctl" } else { "android" })
+        tls_test_put("/etc/ssl", "/etc/ssl/cert.pem", "bundle")?
+        assert tls_test_read_text()? == "bundle"
+    }
+}
+
 test "posix tls roots skips subdirs, empty files, dir symlinks, and dangling symlinks" {
     provide { std.sys.MemFs } {
         let dir: str = "/system/etc/security/cacerts"

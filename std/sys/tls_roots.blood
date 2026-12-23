@@ -56,6 +56,9 @@ priv const POSIX_TLS_ROOT_DIRS: [str; 2] = [
     "/system/etc/security/cacerts",
 ];
 
+/// Where FreeBSD's `certctl` keeps one file per trusted certificate; 14.x has no bundle in base.
+priv const FREEBSD_TLS_ROOT_DIR: str = "/etc/ssl/certs";
+
 /// Maximum candidate certificate entries accepted from one POSIX CA directory before failing
 /// closed with `IoKind.Invalid`.
 priv const MAX_TLS_ROOT_DIR_FILES: u64 = 4096u64;
@@ -144,7 +147,7 @@ priv fn posix_tls_roots_dir(dir: str, mut pem: std.bytes.Bytes) -> bool needs { 
 }
 
 /// Probes `POSIX_TLS_ROOT_PATHS` in order through `std.sys.Fs` and returns the first readable PEM
-/// bundle, then falls back to `POSIX_TLS_ROOT_DIRS` (reading up to `MAX_TLS_ROOT_DIR_FILES`
+/// bundle, then falls back to `FREEBSD_TLS_ROOT_DIR` on FreeBSD and `POSIX_TLS_ROOT_DIRS` (reading up to `MAX_TLS_ROOT_DIR_FILES`
 /// entries and `MAX_TLS_ROOT_DIR_BYTES` total bytes per directory in sorted name order). If every
 /// Fails closed immediately on any non-absence error while reading a candidate directory so a
 /// failing higher-priority directory (such as Android 14+ Conscrypt APEX) cannot downgrade to a
@@ -173,10 +176,13 @@ priv fn posix_tls_roots() -> std.bytes.Bytes needs { std.sys.Fs } fails { std.sy
         }
         if ok { return pem }
     }
-    for i in 0u64..POSIX_TLS_ROOT_DIRS.len {
+    let dirs: Vec<str> = Vec.new<str>()
+    if std.os.target() is .FreeBsd { dirs.push(FREEBSD_TLS_ROOT_DIR.clone()) }
+    for i in 0u64..POSIX_TLS_ROOT_DIRS.len { dirs.push(POSIX_TLS_ROOT_DIRS[i].clone()) }
+    for dir in dirs {
         pem.clear()
         let ok: bool = try {
-            posix_tls_roots_dir(POSIX_TLS_ROOT_DIRS[i], mut pem)?
+            posix_tls_roots_dir(dir, mut pem)?
         } catch {
             std.sys.IoError { kind, path } => {
                 // Fail closed on non-absence directory errors so Android 14+ Conscrypt APEX
