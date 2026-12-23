@@ -26,7 +26,7 @@ priv fn w14_copy_tree(src: str, dst: str) needs { std.sys.Fs } fails { std.sys.I
 }
 
 priv fn w14_set_mtime(dir: str, name: str, sec: i64, nsec: i64) needs { std.os.Libc } fails { std.os.Errno } {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let dfd = std.os.DirFd.open_dir(dir)?
     defer std.os.DirFd.close_quiet(move dfd)
     let t = std.os.Timespec { sec, nsec }
@@ -34,7 +34,7 @@ priv fn w14_set_mtime(dir: str, name: str, sec: i64, nsec: i64) needs { std.os.L
 }
 
 priv fn w14_shift_tree_mtime(dir: str, sec: i64, nsec: i64) needs { std.os.Libc, std.sys.Fs } fails { std.sys.IoError, std.os.Errno } {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let entries = std.sys.Fs.list(dir)?
     for e in entries {
         let full = std.path.join(dir, e.name)
@@ -186,7 +186,7 @@ test "content-digest check_image survives cp -r without -p and fails closed on 1
         let orig_st = std.sys.Fs.lstat(std.path.join(orig, "memo.pack"))?
         let copy_st = std.sys.Fs.lstat(std.path.join(copy, "memo.pack"))?
         assert copy_st.len == orig_st.len
-        if std.os.target_os() < 2u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             assert copy_st.inode != orig_st.inode
             assert copy_st.modified.ns != orig_st.modified.ns
         }
@@ -462,7 +462,7 @@ test "layered borrow mounts foreign base read-only, avoids copying, collapses ch
         check_image(dir_c, seal_c.image)?
 
         // Symlinked base.ref or foreign memo.pack rejected on POSIX.
-        if std.os.target_os() < 2u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             let link_target = std.path.join(root, "ref_elsewhere")
             std.sys.Fs.write_atomic(link_target, saved_ref.view_of())?
             std.sys.Fs.remove(ref_path)?
@@ -1052,7 +1052,7 @@ test "relative default-CLI paths, mixed/escaping resolution, and symlink/alias g
         }
 
         // 7. POSIX symlinked parent alias self-borrow rejected by file_id(), and symlinked foreign base dir rejected.
-        if std.os.target_os() < 2u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             let real_parent = std.path.join(root, "real_parent")
             let real_ws = std.path.join(real_parent, "ws")
             let real_ref = std.path.join(real_parent, "ws_ref")

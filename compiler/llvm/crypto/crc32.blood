@@ -89,7 +89,7 @@ priv fn crc32_tail_mode(target: LlvmTarget, isa: SimdIsa) -> CrcTailMode {
         return if isa is SimdIsa.NeonCrypto { CrcTailMode.ArmTbl } else { CrcTailMode.Shift128 }
     }
     match target {
-        LlvmTarget.X86_64Linux | LlvmTarget.X86_64MacOs | LlvmTarget.X86_64Windows => match isa {
+        LlvmTarget.X86_64Linux | LlvmTarget.X86_64MacOs | LlvmTarget.X86_64Windows | LlvmTarget.X86_64FreeBsd => match isa {
             SimdIsa.X86Ssse3 | SimdIsa.X86Avx2 | SimdIsa.X86Avx512Bw => CrcTailMode.X86Pshufb
             _ => CrcTailMode.Shift128
         }
@@ -391,7 +391,7 @@ priv fn push_crc32_ieee_helpers(target: LlvmTarget, isa: SimdIsa, attrs: TargetC
         return "@__blood_crc32_ieee_sw"
     }
     match target {
-        LlvmTarget.X86_64Linux | LlvmTarget.X86_64MacOs | LlvmTarget.X86_64Windows => {
+        LlvmTarget.X86_64Linux | LlvmTarget.X86_64MacOs | LlvmTarget.X86_64Windows | LlvmTarget.X86_64FreeBsd => {
             traps.allocs.push(text_def_row("@__blood_crc32_ieee_sw", crc32_sw_ir(), true))
             traps.sites.push(c_decl("llvm.x86.pclmulqdq", "declare <2 x i64> @llvm.x86.pclmulqdq(<2 x i64>, <2 x i64>, i8 immarg) nounwind readnone"))
             traps.sites.push(target_feature_attr_row("#3", "+pclmul", attrs))

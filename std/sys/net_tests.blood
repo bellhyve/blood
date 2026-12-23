@@ -447,7 +447,7 @@ test "Net.Live connect_start and connect_finish connect on loopback, set TCP_NOD
             assert (flags & std.os.O_NONBLOCK) != 0
         }
         assert std.os.get_option(client, std.os.IPPROTO_TCP, std.os.TCP_NODELAY)? != 0
-        if std.os.target() is .MacOs {
+        if std.os.target() is .MacOs | .FreeBsd {
             assert std.os.get_option(client, std.os.SOL_SOCKET, std.os.SO_NOSIGPIPE)? != 0
         }
 
@@ -1045,7 +1045,7 @@ test "Net.listen supports ListenOptions and rest forwarding wrappers on IPv4 and
                     defer std.sys.Net.close_quiet(move l0)
                     assert std.sys.Net.local_port(l0)? > 0u16
                 },
-                .Linux | .MacOs => {
+                .Linux | .MacOs | .FreeBsd => {
                     let l_def: std.os.Fd = std.sys.Net.listen(v4_0, std.sys.ListenOptions {})?
                     defer std.sys.Net.close_quiet(move l_def)
                     assert std.sys.Net.local_port(l_def)? > 0u16
@@ -1191,7 +1191,7 @@ test "Net.Live set_mark sets Linux SO_MARK or fails Denied and reports unsupport
                 defer { let _ = std.os.into_raw(move bad) }
                 assert set_mark_err_kind(bad, 0x1234u32) == .Some(std.sys.io_of(std.os.EBADF, "").kind)
             },
-            .MacOs | .Windows => {
+            .MacOs | .Windows | .FreeBsd => {
                 assert std.os.SO_MARK == 0i32
                 let want_noopt: Option<std.sys.IoKind> = .Some(std.sys.io_of(std.os.ENOPROTOOPT, "").kind)
                 let udp: std.os.Fd = std.sys.Net.socket(.V4, std.sys.SockKind.Datagram)?
@@ -1258,7 +1258,7 @@ test "Net set_mark defaults to ENOTSUP without touching Net.Live and supports ov
                     defer { let _ = std.os.into_raw(move bad) }
                     assert set_mark_err_kind(bad, 1u32) == .Some(std.sys.io_of(std.os.EBADF, "").kind)
                 },
-                .MacOs | .Windows => {
+                .MacOs | .Windows | .FreeBsd => {
                     let bad: std.os.Fd = std.os.from_raw(-1i32)
                     defer { let _ = std.os.into_raw(move bad) }
                     assert set_mark_err_kind(bad, 1u32) == .Some(std.sys.io_of(std.os.ENOPROTOOPT, "").kind)
@@ -1282,7 +1282,7 @@ priv fn v6_io_errno(e: std.sys.IoError) -> i32 {
     }
 }
 
-test "sockaddr_in6_for and sockaddr_in6_decode_for encode and validate Linux, macOS, and Windows layouts" {
+test "sockaddr_in6_for and sockaddr_in6_decode_for encode and validate Linux, BSD, and Windows layouts" {
     let addr: std.sys.Ipv6Addr = std.sys.Ipv6Addr.from_octets([
         0x20u8, 0x01u8, 0x0du8, 0xb8u8, 0u8, 0u8, 0u8, 0u8,
         0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0x07u8,
@@ -1298,6 +1298,8 @@ test "sockaddr_in6_for and sockaddr_in6_decode_for encode and validate Linux, ma
 
     let darwin_sa: std.os.SockAddrIn = std.os.sockaddr_in6_for(1u8, port_be, oct, scope)
     assert darwin_sa.len == 28u8 && darwin_sa.family == 30u8 && darwin_sa.port == port_be && darwin_sa.addr == 0u32
+    let freebsd_sa: std.os.SockAddrIn = std.os.sockaddr_in6_for(4u8, port_be, oct, scope)
+    assert freebsd_sa.len == 28u8 && freebsd_sa.family == 28u8 && freebsd_sa.port == port_be && freebsd_sa.addr == 0u32
 
     let win_sa: std.os.SockAddrIn = std.os.sockaddr_in6_for(2u8, port_be, oct, scope)
     assert win_sa.len == 23u8 && win_sa.family == 0u8 && win_sa.port == port_be && win_sa.addr == 0u32
@@ -1307,9 +1309,11 @@ test "sockaddr_in6_for and sockaddr_in6_decode_for encode and validate Linux, ma
     assert std.os.sockaddr_in6_decode_for(0u8, linux_sa, 128u32)? == want
     assert std.os.sockaddr_in6_decode_for(1u8, darwin_sa, 28u32)? == want
     assert std.os.sockaddr_in6_decode_for(2u8, win_sa, 28u32)? == want
+    assert std.os.sockaddr_in6_decode_for(4u8, freebsd_sa, 28u32)? == want
     assert std.os.sockaddr_decode_for(0u8, linux_sa, 28u32)? == want
     assert std.os.sockaddr_decode_for(1u8, darwin_sa, 28u32)? == want
     assert std.os.sockaddr_decode_for(2u8, win_sa, 28u32)? == want
+    assert std.os.sockaddr_decode_for(4u8, freebsd_sa, 28u32)? == want
 
     let cur_sa: std.os.SockAddrIn = std.os.sockaddr_in6(port_be, oct, scope)
     assert std.os.sockaddr_decode(cur_sa, 28u32)? == want
@@ -1940,7 +1944,7 @@ test "Net.Live and std.os IPv6 connect_start loopback, ECONNREFUSED, custom-laye
             assert (fd_fl & std.os.FD_CLOEXEC) != 0
         }
         assert std.os.get_option(client, std.os.IPPROTO_TCP, std.os.TCP_NODELAY)? != 0
-        if std.os.target() is .MacOs {
+        if std.os.target() is .MacOs | .FreeBsd {
             assert std.os.get_option(client, std.os.SOL_SOCKET, std.os.SO_NOSIGPIPE)? != 0
         }
 
@@ -2372,7 +2376,7 @@ test "Net.Live accept_nonblocking on blocking listener and blocking recv_upto en
 }
 
 priv shareable extern service NetTestSockOptSys {
-    @target(os: "linux", os: "macos")
+    @target(os: "linux", os: "macos", os: "freebsd")
     fn setsockopt(fd: i32, level: i32, name: i32, val: std.os.SockValue, len: u32) -> i32 fails { std.os.Errno } = "setsockopt";
 }
 
@@ -2461,7 +2465,7 @@ test "Net.Live net_sock_timeout_end_ns parses SO_RCVTIMEO and net_poll_wait_slic
 }
 
 priv shareable extern service NetTestPipeSys {
-    @target(os: "linux", os: "macos")
+    @target(os: "linux", os: "macos", os: "freebsd")
     fn pipe(mut fds: std.sys.PipePair) -> i32 fails { std.os.Errno } = "pipe";
 }
 
@@ -2498,6 +2502,8 @@ test "Net.Live POSIX connected TCPv4 is not waitable, connect_fd_at preserves no
             let fl_after: i32 = std.os.Libc.fcntl(client_raw, std.os.F_GETFL, 0)?;
             assert (fl_after & std.os.O_NONBLOCK) != 0
         }
+        // FreeBSD pipes carry data both ways, so reading the write end waits instead of failing.
+        if std.os.freebsd() { return }
         let fds: std.sys.PipePair = std.sys.PipePair { read: -1, write: -1 };
         let _ = provide { NetTestPipeSys } { NetTestPipeSys.pipe(mut fds)? };
         let pipe_read: std.os.Fd = std.os.from_raw(fds.read);
@@ -2586,12 +2592,14 @@ priv fn net_b2184_check_preconnected(listener: std.os.Fd, raw: i32, port: u16, n
     }
 }
 
-test "net_wait_slice_deadline skips SO_RCVTIMEO only for macOS accept (b2184)" {
+test "net_wait_slice_deadline skips SO_RCVTIMEO for BSD accept" {
     assert net_wait_slice_deadline(0u8, std.os.Os.MacOs) is SockDeadline.None
+    assert net_wait_slice_deadline(0u8, std.os.Os.FreeBsd) is SockDeadline.None
     assert net_wait_slice_deadline(0u8, std.os.Os.Linux) is SockDeadline.Unchecked
     assert net_wait_slice_deadline(0u8, std.os.Os.Windows) is SockDeadline.Unchecked
     assert net_wait_slice_deadline(0u8, std.os.Os.Wasm) is SockDeadline.Unchecked
     assert net_wait_slice_deadline(5u8, std.os.Os.MacOs) is SockDeadline.Unchecked
+    assert net_wait_slice_deadline(5u8, std.os.Os.FreeBsd) is SockDeadline.Unchecked
     assert net_wait_slice_deadline(5u8, std.os.Os.Linux) is SockDeadline.Unchecked
     assert net_wait_slice_deadline(5u8, std.os.Os.Windows) is SockDeadline.Unchecked
     assert net_wait_slice_deadline(5u8, std.os.Os.Wasm) is SockDeadline.Unchecked

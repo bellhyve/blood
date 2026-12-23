@@ -719,7 +719,7 @@ priv fn sat_drive_k2_poison_memo(cache_dir: str, memo_leaf: str, lib: QueryStd, 
 
 test "verify_k2_tables_at_in caches read-only verified tables and rejects stale, writable, fresh, or verify-mode memos" {
     provide { std.os.Libc, std.sys.SystemFs } {
-        if !(std.os.target() is .Linux | .MacOs) { return }
+        if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
         let dir = std.os.temp_dir(sse_tmp(), "b2-k2-tables-memo")?
         defer { std.os.remove_all(dir) ?? () }
         let saved_env = bp_save_env(["BLOOD_VERIFY"])

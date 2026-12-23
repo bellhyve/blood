@@ -92,7 +92,7 @@ test "profile --bin rejects bad paths, positional ENTRY, and incompatible flags"
 }
 
 test "profile_bin_standalone runs a prebuilt binary without a store and handles errors" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let .Ok(dir) = (try { provide { std.os.Libc } { blood.drive_core.scratch_work_dir("blood-pbt")? } }) else { assert false; return }
     defer { let _ = try { provide { std.os.Libc } { std.os.remove_all(dir.clone())?; true } } catch { std.os.Errno { .. } => false } }
 
@@ -107,7 +107,7 @@ test "profile_bin_standalone runs a prebuilt binary without a store and handles 
     }
     assert is_dir.code != 0u8 && is_dir.text.contains("invalid_request")
 
-    let true_bin = if std.os.target_os() == 1u8 { "/usr/bin/true" } else { "/bin/true" }
+    let true_bin = if std.os.linux() { "/bin/true" } else { "/usr/bin/true" }
 
     // Output paths aliasing the input executable are refused before spawning.
     let alias_save = provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {

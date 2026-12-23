@@ -10,11 +10,12 @@ pub struct EmitIrReport { out_dir: str, shards: u64, native_sources: u64 = 0u64 
 /// it lists, then `blood0` (preserving the last macOS `--target=` flag from `cflags:` so the link
 /// keeps the exported deployment target even when `MACOSX_DEPLOYMENT_TARGET` is unset), with `sh`,
 /// `sed` and `xargs`, so a stale `.ll` the run left behind never reaches the link.
-priv fn emit_ir_bootstrap() -> str {
+priv fn emit_ir_bootstrap(target: str) -> str {
     let out = "#!/bin/sh\n# Rebuild blood0 from these NNNN-<shard>.ll (and native C) files: clang alone, no blood.\nset -eu\n"
+    let thread_lib = if cc_target_or_host(target).is_freebsd() { " -lpthread" } else { "" }
     out.push("cd \"$$(dirname \"$$0\")\"\nCC=$${CC:-$$(sed -n 's/^cc-path: //p' MANIFEST.txt)}\n[ -n \"$$CC\" ] && command -v \"$$CC\" >/dev/null 2>&1 || CC=clang\nexport CC\n")
     out.push("CFLAGS=$$(sed -n 's/^cflags: //p' MANIFEST.txt)\nexport CFLAGS\n")
-    out.push("LINK_TARGET=\"\"\nfor f in $$CFLAGS; do\n    case \"$$f\" in\n        --target=*-apple-macosx[0-9]*) LINK_TARGET=\"$$f\" ;;\n        --target=*) LINK_TARGET=\"\" ;;\n    esac\ndone\n")
+    out.push("LINK_TARGET=\"\"\nfor f in $$CFLAGS; do\n    case \"$$f\" in\n        --target=*-apple-macosx[0-9]*|--target=*-freebsd*) LINK_TARGET=\"$$f\" ;;\n        --target=*) LINK_TARGET=\"\" ;;\n    esac\ndone\n")
     out.push("J=$${JOBS:-$$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}\nrm -rf .obj && mkdir -p .obj\n")
     out.push("sed -n 's/^\\([0-9][0-9][0-9][0-9]-[^ ]*\\.ll\\) [0-9].*/\\1/p' MANIFEST.txt | xargs -P \"$$J\" -I {} sh -c 'exec \"$$CC\" -c $$CFLAGS \"$$1\" -o \".obj/$$1.o\"' _ {}\n")
     out.push("(\n    set -f\n    ni=0\n    cur_flags=\"\"\n    while IFS= read -r line || [ -n \"$$line\" ]; do\n")
@@ -27,7 +28,7 @@ priv fn emit_ir_bootstrap() -> str {
     out.push("                out=$$(printf '.obj/native-%04d.o' \"$$ni\")\n")
     out.push("                \"$$CC\" -c $$cur_flags \"$$c\" -o \"$$out\"\n")
     out.push("                ;;\n        esac\n    done < MANIFEST.txt\n)\n")
-    out.push("\"$$CC\" $${LINK_TARGET:+\"$$LINK_TARGET\"} -o blood0 .obj/*.o -lm\necho \"bootstrap: linked blood0 from $$(ls .obj/*.o | wc -l) objects\"\n")
+    out.push("\"$$CC\" $${LINK_TARGET:+\"$$LINK_TARGET\"} -o blood0 .obj/*.o -lm$thread_lib\necho \"bootstrap: linked blood0 from $$(ls .obj/*.o | wc -l) objects\"\n")
     out
 }
 
@@ -190,7 +191,7 @@ priv fn emit_ir_files(mut disk: blood.drive_core.Disk, out_dir: str, target: str
         man.push("$file ${u.ir.len} ${u.bytes_hex}\n")
     }
     emit_ir_write(mut disk, "$out_dir/MANIFEST.txt", man)?
-    emit_ir_write(mut disk, "$out_dir/bootstrap.sh", emit_ir_bootstrap())?
+    emit_ir_write(mut disk, "$out_dir/bootstrap.sh", emit_ir_bootstrap(target))?
     if cc_target_resolved(target) is .Some(pt) && pt.is_windows() {
         emit_ir_write(mut disk, "$out_dir/bootstrap.ps1", emit_ir_bootstrap_ps1(target))?
     }

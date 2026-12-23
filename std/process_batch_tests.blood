@@ -12,7 +12,7 @@ priv fn sh(script: str) -> std.sys.Command {
 }
 
 test "run_batch runs 16 children four at a time and answers in input order" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let cmds: Vec<std.sys.Command> = Vec.new()
     for i in 0..16 {
         let code: u64 = i % 3
@@ -31,7 +31,7 @@ test "run_batch runs 16 children four at a time and answers in input order" {
 }
 
 test "run_batch runs 16 children at once" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let cmds: Vec<std.sys.Command> = Vec.new()
     for i in 0..16 {
         cmds.push(sh("sleep 0.3; echo $i"))
@@ -45,7 +45,7 @@ test "run_batch runs 16 children at once" {
 }
 
 test "run_batch reports a SIGKILLed child as Exit.Signal, never as success" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let cmds: Vec<std.sys.Command> = Vec.new()
     cmds.push(sh("exit 0"))
     cmds.push(sh("kill -9 $$$$"))
@@ -61,7 +61,7 @@ test "run_batch reports a SIGKILLed child as Exit.Signal, never as success" {
 }
 
 test "run_batch kills a child past its budget and reports the signal" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let slow: std.sys.Command = std.sys.command("/bin/sleep")
     std.sys.arg(mut slow, "30")
     std.sys.timeout(mut slow, 300000000)
@@ -192,7 +192,7 @@ test "run_batch with no commands answers nothing" {
 }
 
 test "run_argvs runs bare argvs with stdout dropped: codes and stderr in order" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let argvs: Vec<Vec<str>> = Vec.new()
     argvs.push(["/bin/sh", "-c", "echo a 1>&2; echo ignored; exit 3"])
     argvs.push(["/bin/sh", "-c", "echo b 1>&2; exit 0"])
@@ -205,7 +205,7 @@ test "run_argvs runs bare argvs with stdout dropped: codes and stderr in order" 
 }
 
 test "run_argvs reports a signaled child as Exit.Signal, never as success" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let argvs: Vec<Vec<str>> = [["/bin/sh", "-c", "kill -9 $$$$"]]
     let outs: Vec<std.sys.Output> = provide { std.sys.SystemProcess } { std.sys.run_argvs(argvs, 1)? }
     match outs[0].status {
@@ -249,7 +249,7 @@ test "os.cpu_count returns a positive core count matching sys.default_width clam
 }
 
 test "run_batch 8-way stress beats serial and preserves order and nonzero codes" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let serial_cmds: Vec<std.sys.Command> = Vec.new()
     for i in 0..4 {
         serial_cmds.push(sh("sleep 0.12; echo s$i"))
@@ -282,7 +282,7 @@ test "run_batch 8-way stress beats serial and preserves order and nonzero codes"
 }
 
 test "run_batch_each invokes the progress callback once per child" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let cmds: Vec<std.sys.Command> = Vec.new()
     for i in 0..8 {
         let code: u64 = i % 2
@@ -336,7 +336,7 @@ test "run_batch_each invokes the progress callback once per child" {
 }
 
 test "run_argvs at width 2 keeps 8 bare argvs in input order" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let argvs: Vec<Vec<str>> = Vec.new()
     for i in 0..8 {
         let code: u64 = i % 3
@@ -349,7 +349,7 @@ test "run_argvs at width 2 keeps 8 bare argvs in input order" {
 }
 
 test "run_batch preserves multi-byte UTF-8 split across 8192-byte pipe chunks" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let cmds: Vec<std.sys.Command> = Vec.new()
     cmds.push(sh("printf '%8190s' '' | tr ' ' a; printf '\\360\\237\\215\\216z'"))
     let outs: Vec<std.sys.Output> = provide { std.sys.SystemProcess } { std.sys.run_batch(cmds, 1)? }
@@ -364,7 +364,7 @@ test "run_batch preserves multi-byte UTF-8 split across 8192-byte pipe chunks" {
 }
 
 test "run_batch timeout kills child promptly even if grandchild holds pipe open" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let slow: std.sys.Command = sh("(sleep 2) & sleep 30")
     std.sys.timeout(mut slow, 250000000)
     let cmds: Vec<std.sys.Command> = Vec.new()
@@ -380,7 +380,7 @@ test "run_batch timeout kills child promptly even if grandchild holds pipe open"
 }
 
 test "8-way load leaks zero file descriptors and zero zombie children" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let fd_before: i32 = probe_lowest_fd()?
         let cmds: Vec<std.sys.Command> = Vec.new()
@@ -431,7 +431,7 @@ test "8-way load leaks zero file descriptors and zero zombie children" {
 }
 
 test "run_batch marks the child it killed for its budget timed_out, and a real kill is not" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let slow: std.sys.Command = std.sys.command("/bin/sleep")
     std.sys.arg(mut slow, "30")
     std.sys.timeout(mut slow, 300000000)

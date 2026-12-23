@@ -156,6 +156,7 @@ priv fn host_cc_run(args: Vec<str>) -> std.sys.Output needs { std.sys.Process } 
         ["clang"]
     }
     for a in args { argv.push(a.clone()) }
+    if std.os.freebsd() && argv.contains("-o") { argv.push("-lm") }
     run(argv)?
 }
 

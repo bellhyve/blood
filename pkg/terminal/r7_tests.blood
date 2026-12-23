@@ -405,7 +405,7 @@ test "r7 Host defers synthetic resize and resume during open control strings and
     }
     assert state_ok
 
-    let pipe_ok: bool = if std.os.target_os() >= 2u8 {
+    let pipe_ok: bool = if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
         true
     } else {
         provide { HostSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys } {
@@ -482,7 +482,7 @@ test "r7 palette_heard refuses to confirm an unsent palette once sends are track
     assert td_color_nearest(mut ec, 0x00ff00u32, false) == 16u8
 
     // 4. End-to-end Host.set_palette: duplicate tail reply is rejected after confirm and after retire.
-    let pipe_ok: bool = if std.os.target_os() >= 2u8 {
+    let pipe_ok: bool = if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
         true
     } else {
         provide { HostSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys, std.mem.Arena } {
@@ -937,7 +937,7 @@ test "r7 Host.sync_input_deadline extends active defer deadline for delayed deco
         let def_before_275: bool = host_defer_report(h)
         host_expire_framing_at(mut h, 275_000_000u64)
         let open_at_275: bool = !host_defer_report(h) && host_frame_deadline(h) == 0u64
-        let inj_at_275: bool = if std.os.target_os() >= 2u8 {
+        let inj_at_275: bool = if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
             h.pending_resize = false
             true
         } else {
@@ -994,7 +994,7 @@ test "r7 Host.sync_input_deadline extends active defer deadline for delayed deco
         assert csi_exp
 
         // 4. On POSIX, Host.read_from holds back a pending resize while extended and emits once expired.
-        if std.os.target_os() < 2u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             let fds: std.sys.PipePair = std.sys.PipePair { read: -1i32, write: -1i32 }
             let made: bool = try { let _ = std.sys.ProcSys.pipe(mut fds)?; true } catch { std.os.Errno { .. } => false }
             let n_def: i64 = -1i64
@@ -1279,7 +1279,7 @@ test "r7 Host defers synthetic reports across incomplete prefixes and keeps deco
         let p_rel: bool = true
         let p_esc: bool = true
         let p_osc: bool = true
-        if std.os.target_os() < 2u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             let fds: std.sys.PipePair = std.sys.PipePair { read: -1i32, write: -1i32 }
             p_made = try { let _ = std.sys.ProcSys.pipe(mut fds)?; true } catch { std.os.Errno { .. } => false }
             if p_made {
@@ -1527,7 +1527,7 @@ test "r7 Host.read_from continues waiting when OscPend or StPend promotes on int
         let p_fin_ok: bool = true
         let p_bel_ok: bool = true
         let p_inf_ok: bool = true
-        if std.os.target_os() < 2u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             let fds: std.sys.PipePair = std.sys.PipePair { read: -1i32, write: -1i32 }
             p_made = try { let _ = std.sys.ProcSys.pipe(mut fds)?; true } catch { std.os.Errno { .. } => false }
             if p_made {
@@ -2187,7 +2187,7 @@ test "r7 Windows expired drain keeps reading past 32 non-text records and Host c
         let p_made: bool = true
         let p_20ms_ok: bool = true
         let p_full_ok: bool = true
-        if std.os.target_os() < 2u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             let fds: std.sys.PipePair = std.sys.PipePair { read: -1i32, write: -1i32 }
             p_made = try { let _ = std.sys.ProcSys.pipe(mut fds)?; true } catch { std.os.Errno { .. } => false }
             if p_made {
@@ -2373,7 +2373,7 @@ test "r7 raw CSI =48 payload stays untrusted while Host synthetic reports flush 
 
         // 4. POSIX real-pipe checks: raw `CSI =48;...t` via `keys_from_host`, genuine synthetic
         //    report flushing `ESC]1` under 10 ms skew, and timeout/short-buf resetting the flag.
-        if std.os.target_os() < 2u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             let fds: std.sys.PipePair = std.sys.PipePair { read: -1i32, write: -1i32 }
             pipe_made = try { let _ = std.sys.ProcSys.pipe(mut fds)?; true } catch { std.os.Errno { .. } => false }
             pipe_raw_flag_ok = false
@@ -2618,7 +2618,7 @@ test "r7 queued Kitty text scalar preserves observed boundary and pending_report
         let _ = Host.close(move h)
 
         // 4. POSIX real-pipe Host: read payload, expire OSC, emit synthetic resize via keys_from_host.
-        if std.os.target_os() < 2u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             let fds: std.sys.PipePair = std.sys.PipePair { read: -1i32, write: -1i32 }
             pipe_made = try { let _ = std.sys.ProcSys.pipe(mut fds)?; true } catch { std.os.Errno { .. } => false }
             pipe_ok = false
@@ -2822,7 +2822,7 @@ test "r7 Host tracks interrupted paste opener ESC[20 ESC[?1u 0~abc via InputStre
         let _ = Host.close(move h)
 
         // 6. POSIX real-pipe check: pending resize is deferred after reading ESC[20 ESC[?1u 0~abc.
-        if std.os.target_os() < 2u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             let fds: std.sys.PipePair = std.sys.PipePair { read: -1i32, write: -1i32 }
             pipe_made = try { let _ = std.sys.ProcSys.pipe(mut fds)?; true } catch { std.os.Errno { .. } => false }
             pipe_ok = false

@@ -287,7 +287,7 @@ test "pool_wait_check_trap returns for untrapped INTERRUPTED/DONE boxes and re-t
     pool_wait_check_trap(live, cell)
     assert std.rt.atomic_load_at<u64>(cell, std.sync.Ordering.Acquire) == TASK_BOX_DONE_MARK
 
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return }
     // Trapped INTERRUPTED | TRAPPED_MARK (12) re-traps (exit 101) instead of returning.
     std.rt.atomic_store_at<u64>(cell, TASK_BOX_INTERRUPTED_MARK | TASK_BOX_TRAPPED_MARK, std.sync.Ordering.Release)
     let st: i32 = provide { std.test.TrapChild } {
@@ -616,7 +616,7 @@ priv fn int_job_ids_mint(n: u64) -> Vec<u64> {
 }
 
 test "job ids and next_unique_id never overlap across PoolTasks workers" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 || !rt_tls_has_ext512() { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 || !rt_tls_has_ext512() { return }
     let all: Vec<u64> = provide { std.tasks.Tasks = std.tasks.PoolTasks } {
         scope {
             let a = fork { int_job_ids_mint(1100u64) }

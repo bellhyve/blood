@@ -57,7 +57,7 @@ test "clang lowers 8-block AVX2 SHA-256 only for X86Avx2/X86Avx512Bw and keeps G
 
 test "clang native @__blood_sha256_avx2 matches scalar across 0..32 distinct blocks and wipes schedule" {
     provide { std.os.Libc } {
-        if !std.os.linux() && !std.os.macos() { return }
+        if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
         let cc = ir_judge_cc()
         assert cc != ""
         let rows: Vec<EmitRow> = Vec.new()

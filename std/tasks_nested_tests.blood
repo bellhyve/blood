@@ -25,7 +25,8 @@ test "nested par_map uses every configured worker and makes progress when satura
     let gate = std.sync.WaitFlag.new()
     defer gate.close()
     provide { PoolTasks } {
-        let width = Tasks.width()
+        // `par_map` never uses more than 64 slots.
+        let width = if Tasks.width() > 64 { 64u64 } else { Tasks.width() }
         let rows: Vec<u64> = [i for i in 0u64..width]
         let runs = par_map(rows.view_of(), |i: u64| -> (u64, u64) {
             if arrived.fetch_add(1, std.sync.Ordering.AcqRel) + 1 == width { gate.notify_all() }

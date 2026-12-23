@@ -123,6 +123,7 @@ priv fn spawn_raise_with_worker_attrs(attrs: std.sys.SpawnAttrs, sig_text: str) 
 }
 
 test "Darwin worker spawn flags and attributes clear inherited signal mask and dispositions" {
+    if std.os.freebsd() { return }
     let flags = blood.dev.worker_spawn_flags(true)
     assert flags == 0x400ei16
     assert (flags & blood.dev.DARWIN_SPAWN_CLOEXEC_DEFAULT) == blood.dev.DARWIN_SPAWN_CLOEXEC_DEFAULT

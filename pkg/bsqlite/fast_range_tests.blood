@@ -458,6 +458,7 @@ priv fn w8_digest_sql(db: u64, sql: [u8], bind_k: Option<i64>, ncols: u32) -> (u
 }
 
 test "IndexInt2 resident resume, multi-leaf, shapes, LIMIT, and NULL/REAL/overflow bail match fast_paths 1/0" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         for fast in [true, false] {
             let path = if fast { "/w8_idx_fast.db" } else { "/w8_idx_slow.db" }
@@ -755,6 +756,7 @@ test "IndexInt2 resident resume, multi-leaf, shapes, LIMIT, and NULL/REAL/overfl
 }
 
 test "IndexInt2 mid-batch DML, sibling lookup, reset, and mixed drain match fast_paths 1/0" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         for fast in [true, false] {
             let path = if fast { "/w8_idx2_fast.db" } else { "/w8_idx2_slow.db" }
@@ -1337,6 +1339,7 @@ priv fn w8_build_4k_300(path: str, fast: bool) -> u64 needs { std.sys.Fs } fails
 }
 
 test "IndexInt2 4096-byte refill, composite binds, REAL affinity, and TEXT bail match fast_paths 1/0" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         assert w8_build_4k_300("/w8_4k_fast.db", true)? == 300u64
         assert w8_build_4k_300("/w8_4k_slow.db", false)? == 300u64
@@ -1707,6 +1710,7 @@ priv fn w8_rs_single_bound_i64(db: u64, sql: str, lo: i64, hi: i64, want: i64) n
 }
 
 test "FastRangeSum resident SUM/COUNT over rowid ranges matches fast_paths 1/0" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         // Seed a 512-byte-page WAL database with varied records, gaps, overflow,
         // mixed v types, NULL runs, tiny records, and an ALTER TABLE default column.
@@ -2147,6 +2151,7 @@ test "FastRangeSum resident SUM/COUNT over rowid ranges matches fast_paths 1/0" 
 }
 
 test "FastRangeSum 3-level tree, resident gates, and corrupt bailout" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         // (a) 3-level (sp >= 2) B-tree: 450 rows with 95-byte pads span two
         // interior levels on 512-byte pages.
@@ -2782,6 +2787,7 @@ test "Int2HdrCache, Int1HdrCache, and fast_page_int_short handle multi-shape, co
 }
 
 test "multi-shape FastRangeSum, FastRange, and IndexInt2 match fast_paths 1/0" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         let seed = w8_open_wal("/w8_hc.db", true)?
         assert api_exec(seed, b"PRAGMA wal_autocheckpoint=0;") == ABI_OK
@@ -2962,6 +2968,7 @@ test "multi-shape FastRangeSum, FastRange, and IndexInt2 match fast_paths 1/0" {
 }
 
 test "Frame.layout_local caches all-local leaf proof for resident COUNT(*)" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         let path = "/w8_rs_lc.db"
         let db = w8_open_wal(path, true)?

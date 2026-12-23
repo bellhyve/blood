@@ -818,7 +818,7 @@ test "opentui host: cursor shape/color register one inverse and replay only late
 }
 
 test "r10 Host.set_inline_rows updates SIGCONT on_bytes replay in place without writing" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let ok: bool = provide { HostSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys, std.mem.Arena } {
         let fds: std.sys.PipePair = std.sys.PipePair { read: -1i32, write: -1i32 }
         if !(try std.sys.ProcSys.pipe(mut fds)).is_ok() {

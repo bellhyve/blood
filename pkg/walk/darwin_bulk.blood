@@ -162,7 +162,7 @@ pub fn bulk_read_dir_chunk(
     let al: DarwinAttrList = bulk_attr_list(want)
     loop {
         let attempt: Result<i32, i32> = try {
-            let n: i32 = if std.os.target_os() == 1u8 {
+            let n: i32 = if std.os.target() is .MacOs {
                 let slice: [u8] = buf.slice_mut(0u64, chunk_bytes)
                 DarwinBulkSys.getattrlistbulk(raw_fd, mut al, mut slice, DARWIN_BULK_OPTS)?
             } else {

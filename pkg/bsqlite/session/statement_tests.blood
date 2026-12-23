@@ -249,6 +249,7 @@ priv fn watch_as_readonly_dir(mut db: Database) needs { std.sys.Fs } fails { Err
 }
 
 test "a live prepared reader keeps its pinned index when the -shm name is replaced or removed" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         let _ = write_test_script(edit_seed(2))?
         let db = Database.open("/db")?
@@ -270,6 +271,7 @@ test "a live prepared reader keeps its pinned index when the -shm name is replac
 }
 
 test "a prepared reader rejects a new WAL index both before and between rows" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         let _ = write_test_script(edit_seed(2))?
         let db = Database.open("/db")?
@@ -301,6 +303,7 @@ test "a prepared reader rejects a new WAL index both before and between rows" {
 }
 
 test "the completion after a point hit or a singleton still observes a new WAL index" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         let _ = write_test_script(edit_seed(2))?
         let db = Database.open("/db")?
@@ -1053,6 +1056,7 @@ test "fast range serves bound and literal rowid ranges with affinity, overflow, 
 }
 
 test "direct point prepare matches general planner across shapes, casing, defaults, and slot spill" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         let _ = write_test_script("PRAGMA journal_mode=WAL; CREATE TABLE p(id INTEGER PRIMARY KEY, a INT, b INT, c INT); INSERT INTO p VALUES(1,10,20,30),(2,40,50,60); CREATE TABLE nr(x INT, y INT); INSERT INTO nr VALUES(7,8); CREATE TABLE dn(id INTEGER PRIMARY KEY, v INT DEFAULT NULL, w INT); INSERT INTO dn VALUES(1,9,11); CREATE TABLE dd(id INTEGER PRIMARY KEY, v INT DEFAULT 5); INSERT INTO dd VALUES(1,6); CREATE TABLE wr(id INT PRIMARY KEY, v INT) WITHOUT ROWID; INSERT INTO wr VALUES(1,99); CREATE TABLE wide(id INTEGER PRIMARY KEY, c1 INT, c2 INT, c3 INT, c4 INT, c5 INT, c6 INT, c7 INT, c8 INT); INSERT INTO wide VALUES(1,1,2,3,4,5,6,7,8); CREATE VIEW pv AS SELECT id, a FROM p;")?
         let db = Database.open("/db")?

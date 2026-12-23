@@ -626,7 +626,7 @@ priv fn l1_drain_huge_decoded(move load: Load, mut scratch: std.bytes.Bytes) -> 
 
 test "L1 lean_read_in_dir does not truncate short-read BOM files or miss split BOMs" {
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
-        if std.os.target_os() >= 2u8 { return }
+        if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
         let root: str = std.os.temp_dir("/tmp", "b2_bgrep_bom_short")?
         defer t_cleanup(root)
         let dir: std.os.DirFd = std.os.DirFd.open_dir(root)?

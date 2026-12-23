@@ -73,6 +73,7 @@ test "rebound rowid misses still finalize aggregates and apply offsets" {
 }
 
 test "a warmed typed point lookup refuses a newly published shared index" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         let _ = write_test_script("PRAGMA journal_mode=WAL; CREATE TABLE t(a INTEGER PRIMARY KEY,c TEXT); INSERT INTO t VALUES(1,'one'),(2,'two'); PRAGMA wal_checkpoint(TRUNCATE)")?
         let db = Database.open("/db")?

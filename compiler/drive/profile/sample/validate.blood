@@ -334,9 +334,13 @@ pub fn prof_sample_fmt_io_error(tool: str, err: std.sys.IoError) -> str {
 }
 
 priv fn psamp_host_atos_arch() -> str {
-    match std.os.host_cpu() {
-        std.os.CpuArch.Aarch64 => "arm64"
-        std.os.CpuArch.X86_64 => "x86_64"
+    if std.os.target() is .FreeBsd {
+        "x86_64"
+    } else {
+        match std.os.host_cpu() {
+            std.os.CpuArch.Aarch64 => "arm64"
+            std.os.CpuArch.X86_64 => "x86_64"
+        }
     }
 }
 

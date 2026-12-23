@@ -200,7 +200,7 @@ test "empty fs has only its roots and refuses every tree mutation" {
     }
 }
 
-@target(os = "linux", os = "macos")
+@target(os = "linux", os = "macos", os = "freebsd")
 priv extern service SparseSeekSys {
     fn ftruncate(fd: i32, length: i64) -> i32 fails { std.os.Errno } = "ftruncate";
     fn lseek(fd: i32, offset: i64, whence: i32) -> i64 fails { std.os.Errno } = "lseek";
@@ -406,7 +406,7 @@ test "mkdir_all and replace_file reject embedded NUL upfront without partial wri
 }
 
 test "mkdir_all fast path accepts existing dirs, dir symlinks, and dangling symlinks, and rejects files" {
-    if !(std.os.target() is .Linux | .MacOs) { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let root: str = provide { std.os.Libc } { std.os.temp_dir("/tmp", "b2_sys_ops_mkdir_all")? }
     defer { let _ = try { provide { std.os.Libc } { std.os.remove_all(root.clone())?; 0i32 } } catch { std.os.Errno { .. } => 0i32 }; }
     provide { std.os.Libc } {

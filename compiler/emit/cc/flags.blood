@@ -47,7 +47,7 @@ priv fn emit_cc_cpu_flag_for(target: str, cpu_override: str) -> Option<str> {
         return Option<str>.None
     }
     if is_wasm { return Option<str>.Some { value: "-msimd128" } }
-    if is_x86_64 && (std.text.contains(t, "linux") || std.text.contains(t, "windows") || std.text.contains(t, "apple")) { return Option<str>.Some { value: "-march=x86-64-v3" } }
+    if is_x86_64 && (std.text.contains(t, "linux") || std.text.contains(t, "windows") || std.text.contains(t, "apple") || std.text.contains(t, "freebsd")) { return Option<str>.Some { value: "-march=x86-64-v3" } }
     if is_arm64 {
         // Select the Linux arm64 baseline by parsed OS so Android triples stay on ARMv8.0-A
         // (matching `arm64-v8a` and avoiding unconditional dotprod/LSE codegen).

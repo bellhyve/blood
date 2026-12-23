@@ -554,9 +554,9 @@ test "a C compile error reaches the build's refusal with clang's own diagnostic"
 }
 
 priv extern service BpPosixEnv {
-    @target(os = "linux", os = "macos") fn unsetenv(name: str) -> i32 = "unsetenv";
-    @target(os = "linux", os = "macos") fn dup(fd: i32) -> i32 = "dup";
-    @target(os = "linux", os = "macos") fn dup2(oldfd: i32, newfd: i32) -> i32 = "dup2";
+    @target(os = "linux", os = "macos", os = "freebsd") fn unsetenv(name: str) -> i32 = "unsetenv";
+    @target(os = "linux", os = "macos", os = "freebsd") fn dup(fd: i32) -> i32 = "dup";
+    @target(os = "linux", os = "macos", os = "freebsd") fn dup2(oldfd: i32, newfd: i32) -> i32 = "dup2";
 }
 
 fn bp_unsetenv(name: str) needs { std.os.Libc } {
@@ -3352,7 +3352,7 @@ test "build_product_closure_push_idx deduplicates paths and records untouched ty
 }
 
 fn bp_capture_stderr_begin(path: str) -> i32 needs { std.os.Libc } fails { std.os.Errno } {
-    if !(std.os.target() is .Linux | .MacOs) { return -1i32 }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return -1i32 }
     let fd: std.os.Fd = std.os.open(path, std.os.O_WRONLY | std.os.O_CREAT | std.os.O_TRUNC, 384u32)?
     let saved = provide { BpPosixEnv } { BpPosixEnv.dup(2) }
     if saved < 0 {
@@ -3369,7 +3369,7 @@ fn bp_capture_stderr_begin(path: str) -> i32 needs { std.os.Libc } fails { std.o
 }
 
 fn bp_capture_stderr_end(saved_fd: i32) needs { std.os.Libc } {
-    if !(std.os.target() is .Linux | .MacOs) || saved_fd < 0 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || saved_fd < 0 { return }
     let _ = provide { BpPosixEnv } { BpPosixEnv.dup2(saved_fd, 2) }
     std.os.close_quiet(std.os.from_raw(saved_fd))
 }
@@ -3402,7 +3402,7 @@ test "build_product persists and replays pgo_report on first- and second-chance 
     assert single.installed is .Some { value: set } && set.pgo_report == "warning: pgo: x\n"
 
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
-        if !(std.os.target() is .Linux | .MacOs) { return }
+        if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
         let dir = std.os.temp_dir(sse_tmp(), "b2-bp-pgo")?
         defer { std.os.remove_all(dir) ?? () }
         let saved = bp_quiet()

@@ -282,7 +282,7 @@ test "a single-child run returns when a grandchild still holds its streams, with
 /// POSIX `F_GETFD` (`1` on both Linux and Darwin) and `umask` for file-descriptor/mode probes.
 priv const TEST_F_GETFD: i32 = 1;
 
-@target(os = "linux", os = "macos")
+@target(os = "linux", os = "macos", os = "freebsd")
 priv extern service UmaskSys {
     fn umask(mask: u32) -> u32 = "umask";
 }
@@ -1147,7 +1147,7 @@ test "PipeChild read_within bounds sibling stderr drain on continuous stderr" {
     }
 }
 
-@target(os = "linux", os = "macos")
+@target(os = "linux", os = "macos", os = "freebsd")
 priv extern service TreeProbeSys {
     fn fork() -> i32 = "fork";
     fn close(fd: i32) -> i32 = "close";
@@ -1234,7 +1234,7 @@ test "a run with the parent's stdin and stdout closed still captures both stream
 
 /// Waits for `pid` to exit, retrying on `EINTR`, and returns `(reaped_pid, raw_status)`.
 priv fn wait_proc_child(pid: i32) -> (i32, i32) needs { std.sys.ProcSys } fails { std.os.Errno } {
-    if std.os.target_os() >= 2u8 { return (0i32, 0i32) };
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return (0i32, 0i32) };
     let st: std.sys.SpawnStatus = std.sys.SpawnStatus { value: 0 };
     loop {
         let got: std.os.Attempt<i32> = try {
@@ -1251,7 +1251,7 @@ priv fn wait_proc_child(pid: i32) -> (i32, i32) needs { std.sys.ProcSys } fails 
 /// Runs `cmd` in memory and maps its outcome to `0` on success, `code` when inside `[lo, hi]`,
 /// `other_code` for any other exit code, `sig_code` on non-code exit, or `io_code` on `IoError`.
 priv fn run_env_check(cmd: std.sys.Command, io_code: i32, sig_code: i32, lo: i32, hi: i32, other_code: i32) -> i32 {
-    if std.os.target_os() >= 2u8 { return 0i32 };
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return 0i32 };
     provide { std.sys.SystemProcess } {
         try {
             let o: std.sys.Output = std.sys.Process.run_status(cmd)?;
@@ -1271,7 +1271,7 @@ priv fn run_env_check(cmd: std.sys.Command, io_code: i32, sig_code: i32, lo: i32
 /// Spawning with `cmd.env = None` drops the three `blood profile` stats-channel variables while
 /// keeping neighboring and multiline keys and leaving explicit `cmd.env = Some(...)` untouched.
 test "cmd.env = None strips profile stats env in one pass while keeping neighbors and explicit env" {
-    if std.os.target_os() >= 2u8 { return };
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return };
     assert is_profile_stats_env("BLOOD_PROFILE_STATS_FD=3");
     assert is_profile_stats_env("BLOOD_PROFILE_STATS_FD=");
     assert is_profile_stats_env("BLOOD_PROFILE_ALLOC_SITES=1");
@@ -2168,11 +2168,12 @@ test "raw_shell_command_for builds POSIX/Windows raw commands, forwards raw_win_
     provide { std.sys.Env.Test } {
         let posix_bytes: [u8] = [0x65u8, 0x63u8, 0x68u8, 0x6fu8, 0x20u8, 0xffu8, 0x80u8]
         let pcmd: std.sys.RawCommand = std.sys.raw_shell_command_for(std.path.PathFlavor.Posix, posix_bytes)?
-        assert pcmd.argv.len() == 4u64
+        let script_at: u64 = if std.os.freebsd() { 2 } else { 3 }
+        assert pcmd.argv.len() == script_at + 1
         assert std.bytes.to_str(pcmd.argv[0u64].view_of())? == "/bin/sh"
         assert std.bytes.to_str(pcmd.argv[1u64].view_of())? == "-c"
-        assert std.bytes.to_str(pcmd.argv[2u64].view_of())? == "--"
-        assert pcmd.argv[3u64].len() == 7u64 && pcmd.argv[3u64].byte(5u64) == 0xffu8 && pcmd.argv[3u64].byte(6u64) == 0x80u8
+        assert std.os.freebsd() || std.bytes.to_str(pcmd.argv[2u64].view_of())? == "--"
+        assert pcmd.argv[script_at].len() == 7u64 && pcmd.argv[script_at].byte(5u64) == 0xffu8 && pcmd.argv[script_at].byte(6u64) == 0x80u8
         assert pcmd.raw_win_args is Option.None
 
         let with_nul: [u8] = [0x61u8, 0x00u8, 0x62u8]
@@ -3439,18 +3440,28 @@ priv fn expect_wait_no_reap_kind(idtype: i32, id: i32, nohang: bool, want: std.s
     }
 }
 
-test "waitid siginfo layout, constants, and Linux/Darwin decoding" {
+test "waitid siginfo layout, native constants, and Linux/BSD decoding" {
     assert std.mem.size_of<std.sys.WaitSigInfo>() == 128u64
     assert std.mem.align_of<std.sys.WaitSigInfo>() == 8u64
-    assert std.sys.P_ALL == 0i32
-    assert std.sys.P_PID == 1i32
+    if std.os.target() is .FreeBsd {
+        assert std.sys.P_ALL == 7i32
+        assert std.sys.P_PID == 0i32
+        assert std.sys.WEXITED == 16i32
+        assert std.sys.WNOWAIT == 8i32
+        assert std.sys.SPAWN_SETSIGDEF == 16i16
+        assert std.sys.SPAWN_SETSIGMASK == 32i16
+        assert std.mem.size_of<std.sys.FreeBsdSigaction>() == 32u64
+    } else {
+        assert std.sys.P_ALL == 0i32
+        assert std.sys.P_PID == 1i32
+        assert std.sys.WEXITED == 4i32
+        assert std.sys.WNOWAIT == (if std.os.linux() { 0x0100_0000i32 } else { 0x0000_0020i32 })
+    }
     assert std.sys.P_PGID == 2i32
     assert std.sys.WNOHANG == 1i32
-    assert std.sys.WEXITED == 4i32
     assert std.sys.CLD_EXITED == 1i32
     assert std.sys.CLD_KILLED == 2i32
     assert std.sys.CLD_DUMPED == 3i32
-    assert std.sys.WNOWAIT == (if std.os.linux() { 0x0100_0000i32 } else { 0x0000_0020i32 })
     check_waitid_decode_for(true)
     check_waitid_decode_for(false)
 }
@@ -3472,13 +3483,13 @@ test "waitid helpers reject invalid pids, pgids, and idtypes with Invalid" {
 }
 
 priv fn waitid_reap_quiet(pid: i32) needs { std.sys.ProcSys } {
-    if !(std.os.target() is .Linux | .MacOs) { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     if pid <= 0i32 { return }
     let _ = try { wait_proc_child(pid)? } catch { std.os.Errno { .. } => (0i32, 0i32) }
 }
 
 test "waitid WNOWAIT pins exited and signaled children unreaped until waitpid" {
-    if !(std.os.target() is .Linux | .MacOs) { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let fds_before: u64 = if std.os.linux() {
         provide { std.sys.FsSys, std.sys.SystemFs } { std.sys.Fs.list("/proc/self/fd")?.len() }
     } else {
@@ -3517,7 +3528,11 @@ test "waitid WNOWAIT pins exited and signaled children unreaped until waitpid" {
             let raw: std.sys.WaitSigInfo = std.sys.WaitSigInfo.zero()
             let opts: i32 = std.sys.WEXITED | std.sys.WNOHANG | std.sys.WNOWAIT
             let rc: i32 = try {
-                std.sys.ProcSys.waitid(std.sys.P_PID, pid.to_u32(), mut raw, opts)?
+                if std.os.target() is .FreeBsd {
+                    std.sys.ProcSys.freebsd_waitid(std.sys.P_PID, pid.to_i64(), mut raw, opts)?
+                } else {
+                    std.sys.ProcSys.waitid(std.sys.P_PID, pid.to_u32(), mut raw, opts)?
+                }
             } catch {
                 std.os.Errno { code } => fail std.sys.io_of(code, "waitid"),
             }
@@ -3655,7 +3670,7 @@ test "env_map_os_words_for preserves POSIX order and deduplicates first-wins on 
 }
 
 test "RawCommand.env applies Some, empty, and None in run_bytes_batch and run_raw_inherit" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.sys.SystemProcess, std.sys.SystemEnv, std.sys.SystemFs, std.os.Libc } {
         let env_some: std.sys.EnvMap = std.sys.EnvMap.from_in(.Exact, [
             ("RC_FOO", "bar"),

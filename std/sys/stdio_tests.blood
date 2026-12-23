@@ -437,10 +437,10 @@ test "Stdio.write_out_or_broken_pipe returns false on a real closed OS pipe and 
     provide { std.sys.Stdio.Null } {
         assert std.sys.Stdio.write_out_or_broken_pipe(raw)?
     }
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.r#test.TrapChild } {
         let status = std.r#test.run_child() {
-            if std.os.target_os() >= 2u8 { return }
+            if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
             let ok = provide { std.os.Libc, std.r#test.TrapChild, std.sys.SystemProcess, std.sys.SystemStdio } {
                 std.sys.Process.ignore_sigpipe()
                 let fds = std.sys.PipePair { read: -1, write: -1 }

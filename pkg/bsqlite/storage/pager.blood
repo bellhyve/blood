@@ -583,10 +583,11 @@ priv fn descriptor_pinned_wal(p: Pager) -> bool {
         (p.lease.guard is .Live || exclusive_wal(p))
 }
 
-/// Whether the current target supports atomic OFD byte-range upgrades and
-/// downgrades on one descriptor (Linux and Darwin), matching `posix_range_lock`.
+/// Whether the current target supports atomic main-lock upgrades and downgrades on
+/// one descriptor: OFD byte ranges on Linux and Darwin (matching `posix_range_lock`),
+/// non-blocking whole-file flock on FreeBSD (matching `guard_lock_mode`).
 priv fn rollback_dynamic_supported() -> bool {
-    std.os.target() is .Linux | .MacOs
+    std.os.target() is .Linux | .MacOs | .FreeBsd
 }
 
 /// Whether this pager manages rollback-mode main locks per statement/transaction.

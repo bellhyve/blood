@@ -3,7 +3,7 @@
 /// with `Fs.native_fd` reaches the OS; a virtual (`MemFs`, `SimFs`, test) descriptor never touches
 /// a host descriptor that happens to share its number.
 ///
-/// - **Linux:** `posix_fadvise(fd, offset, len, advice)`, which returns a positive errno directly
+/// - **Linux and FreeBSD:** `posix_fadvise(fd, offset, len, advice)`, which returns a positive errno directly
 ///   (never `-1` + `errno`).
 /// - **macOS:** `fcntl(F_RDAHEAD)` toggles read-ahead for the whole descriptor (`Sequential` and
 ///   `Normal` enable it, `Random` disables it; the range is ignored). `WillNeed` and `DontNeed` are
@@ -12,7 +12,7 @@
 ///   advisory no-op that validates arguments and returns `()`.
 namespace std;
 
-@target(os: "linux")
+@target(os: "linux", os: "freebsd")
 priv shareable extern service AdviseSys {
     /// Returns `0` on success or a positive POSIX error code directly.
     fn posix_fadvise(fd: i32, offset: i64, len: i64, advice: i32) -> i32 = "posix_fadvise";
@@ -32,7 +32,7 @@ priv const ADVISE_F_RDAHEAD: i32 = 45;
 priv const ADVISE_F_NOCACHE: i32 = 48;
 priv const ADVISE_I64_MAX: u64 = 0x7fff_ffff_ffff_ffffu64;
 
-priv fn advise_linux_flag(advice: std.sys.FileAdvice) -> i32 {
+priv fn advise_posix_flag(advice: std.sys.FileAdvice) -> i32 {
     match advice {
         std.sys.FileAdvice.Normal => 0,
         std.sys.FileAdvice.Random => 1,
@@ -68,7 +68,7 @@ priv fn advise_native_raw(fd: std.os.BorrowedFd) -> std.Option<i32> needs { std.
 }
 
 /// Hints the kernel about expected access to `[offset, offset + len)` of borrowed descriptor `fd`
-/// (`len == 0` means to end of file on Linux). Accepts a non-owning [[std.os.BorrowedFd]] (for
+/// (`len == 0` means to end of file on Linux and FreeBSD). Accepts a non-owning [[std.os.BorrowedFd]] (for
 /// example from [[std.os.Fd.borrow]] or [[std.os.borrow_fd_opt]]) so callers holding
 /// `Option<std.os.Fd>` can advise in place without moving it out. Purely advisory; see the module
 /// docs for per-OS behavior. A descriptor the active `std.sys.Fs` layer does not vouch for with
@@ -87,9 +87,9 @@ pub fn std.sys.advise_file(fd: std.os.BorrowedFd, offset: u64, len: u64, advice:
     if raw < 0 {
         fail std.sys.io_of(std.os.EBADF, "")
     }
-    if std.os.linux() {
+    if std.os.target() is .Linux | .FreeBsd {
         let rc: i32 = provide { AdviseSys } {
-            AdviseSys.posix_fadvise(raw, offset.to_i64(), len.to_i64(), advise_linux_flag(advice))
+            AdviseSys.posix_fadvise(raw, offset.to_i64(), len.to_i64(), advise_posix_flag(advice))
         }
         if rc != 0 {
             fail std.sys.io_of(rc, "")

@@ -309,7 +309,7 @@ priv fn tls_slot_ptr(g: u64, idx: u32) -> u64 {
     g + G_TLS_OFF + (idx.to_u64() << 12u64)
 }
 
-@target(os: "linux")
+@target(os: "linux", os: "freebsd")
 priv shareable extern service LockdepPthreadLinux {
     fn key_create(mut key: u32, dtor: std.ffi.CFn<u64>) -> i32 = "pthread_key_create";
     fn setspecific(key: u32, val: std.Option<ThreadPtr>) -> i32 = "pthread_setspecific";
@@ -321,12 +321,12 @@ priv shareable extern service LockdepPthreadMac {
     fn setspecific(key: u64, val: std.Option<ThreadPtr>) -> i32 = "pthread_setspecific";
 }
 
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv shareable extern service LockdepAtforkSys {
     fn atfork(prepare: std.Option<std.ffi.CFn<u64>>, parent: std.Option<std.ffi.CFn<u64>>, child: std.Option<std.ffi.CFn<u64>>) -> i32 = "pthread_atfork";
 }
 
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv shareable extern service LockdepPosixSyms {
     @c_symbol("blood_rt_lockdep_tls_dtor") fn dtor() -> std.ffi.CFn<u64>;
     @c_symbol("blood_rt_lockdep_atfork_child") fn child() -> std.ffi.CFn<u64>;
@@ -347,7 +347,7 @@ priv shareable extern service LockdepWinTid {
 @inline
 @overflow(wrap)
 priv fn lockdep_os_tid() -> u64 {
-    if std.os.target_os() < 2u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         provide { ThreadSys } { ThreadSys.self_id() }
     } else if std.os.target_os() == 2u8 {
         provide { LockdepWinTid } { LockdepWinTid.current_thread_id().to_u64() }
@@ -363,7 +363,7 @@ priv fn lockdep_os_tid() -> u64 {
 @inline
 @overflow(wrap)
 priv fn lockdep_os_pid() -> u32 {
-    if std.os.target_os() < 2u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         let raw: i32 = provide { RtProfPosix } { RtProfPosix.getpid() };
         let masked: u32 = raw.to_u32() & LD_PID_MASK;
         if masked == 0u32 { 1u32 } else { masked }
@@ -560,7 +560,7 @@ priv fn lockdep_hooks_clear(mask: u32) {
 @overflow(trap)
 priv fn lockdep_write_stderr(ptr: u64, len: u64) {
     if len == 0u64 || ptr == 0u64 { return () }
-    if std.os.target_os() < 2u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         let _ = prof_write_all(2i32, ptr, len);
     } else if std.os.target_os() == 2u8 {
         blood_rt_diag_write(ptr, len)

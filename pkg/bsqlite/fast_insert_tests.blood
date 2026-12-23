@@ -342,6 +342,7 @@ priv fn fi_wal_seed(path: str) needs { std.sys.Fs } fails { Error } {
 }
 
 test "fast INSERT on WAL writers sees the other connection's commits" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         fi_wal_seed("/db")?
         let a = Database.open_writer("/db", "/")?
@@ -587,6 +588,7 @@ test "fast INSERT leaves an IdleLocked index lease to ordinary DML" {
 }
 
 test "fast INSERT keeps 8-byte lazy header mark across WAL autocommits and invalidates on rollback or peer write" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         fi_wal_seed("/db")?
         let a = Database.open_writer("/db", "/")?

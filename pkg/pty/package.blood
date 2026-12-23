@@ -1,5 +1,5 @@
 /// `pty`: native cross-platform pseudo-terminal support (`namespace pty`).
-/// On macOS and Linux, `pty.c` handles async-signal-safe PTY allocation, `fork`/`exec`,
+/// On macOS, Linux and FreeBSD, `pty.c` handles async-signal-safe PTY allocation, `fork`/`exec`,
 /// `TIOCSWINSZ`, session signaling, non-blocking waits, and bounded session reaping while
 /// `pty.blood` owns the linear `Pty` handle, typed options/status/signal API, validation, and
 /// blocking/timed I/O over `std.os.Libc`. On Windows, `win_conpty.blood` drives ConPTY
@@ -60,6 +60,10 @@ Package {
             c_flags: ["-std=c11", "-Wall", "-Wextra"]
         }
         linux: Link {
+            c_sources: ["pty.c"]
+            c_flags: ["-std=c11", "-Wall", "-Wextra"]
+        }
+        freebsd: Link {
             c_sources: ["pty.c"]
             c_flags: ["-std=c11", "-Wall", "-Wextra"]
         }

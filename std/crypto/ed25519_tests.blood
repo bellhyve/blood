@@ -260,7 +260,7 @@ test "ed25519_create_key_file writes 32 synced bytes with mode 0600" {
         defer { let _ = try { std.os.remove_all(root)?; true } catch { std.os.Errno { .. } => false } }
         let key_path: str = std.path.join(root, "seed.key")
         let pub_k = ed25519_create_key_file(key_path)?
-        if std.os.target_os() < 2u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             let st: std.sys.CStat = std.sys.zero_stat()
             provide { std.sys.FsSys } { let _ = std.sys.FsSys.lstat(key_path, mut st)? }
             assert (std.sys.stat_mode(st) & 511u16) == 384u16

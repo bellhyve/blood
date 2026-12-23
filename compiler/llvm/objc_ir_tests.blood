@@ -672,7 +672,7 @@ test "Objective-C block units merge cleanly into a shared shard without record c
 }
 
 test "Live Darwin Zero-RC ObjC Blocks: dispatch_sync BlockView, dispatch_async OnceBlock move str + cancel + double-call trap, and NSNotificationCenter ObjcBlock" {
-    if std.os.linux() { return }
+    if std.os.target() is .Linux | .FreeBsd { return }
     let wire = objc_block_live_wire("aarch64-apple-darwin")
     let assembly = ShardAssembly { rows: Map.new(), definitions: Set.new(), debug_units: Vec.new(), debug_flag: Option.None }
     let shard_glue: Set<str> = Set.new()
@@ -981,7 +981,7 @@ test "Clang compiles and executes emitted @objc_msgSendSuper2 IR against a live 
             shard_test_write("$dir/t.ll", ir)?
             let out = shard_test_command(["-c", "$cc -x ir -Wno-override-module -target \"$$1\" -c \"$$2/t.ll\" -o \"$$2/t.o\" && echo OK", "sh", triple.clone(), dir.clone()])?
             assert out.contains("OK")
-            if !std.os.linux() && tgt is LlvmTarget.Aarch64MacOs {
+            if std.os.macos() && tgt is LlvmTarget.Aarch64MacOs {
                 let harness: str = "#import <Foundation/Foundation.h>\n#include <stdint.h>\n#include <stdlib.h>\n"
                 harness.push("typedef struct { double x, y, w, h; } MyRect;\n")
                 harness.push("typedef struct { uint64_t a, b, c, d, e, f; } Big48;\n")
@@ -1914,7 +1914,7 @@ test "every blood_objc_try guard and objc_exception_throw are Darwin-only objc b
 
 test "the Darwin blood_objc_try guards compile under real clang, hidden except in a host-export runtime" {
     provide { std.os.Libc } {
-        if std.os.linux() { return }
+        if std.os.target() is .Linux | .FreeBsd { return }
         let cc = ir_judge_cc()
         assert cc != ""
         let dir = std.os.temp_dir("/tmp", "blood-objc-try-rt")?
@@ -1946,7 +1946,7 @@ test "the Darwin blood_objc_try guards compile under real clang, hidden except i
 /// `tail call void @cb(ptr %ctx); ret i32 0`, so a thrown `NSException` aborted the process.
 test "clang -O2 keeps blood_objc_try's invoke, landing pad and export restore around a sending body" {
     provide { std.os.Libc } {
-        if std.os.linux() { return }
+        if std.os.target() is .Linux | .FreeBsd { return }
         let cc = ir_judge_cc()
         assert cc != ""
         let dir = std.os.temp_dir("/tmp", "blood-objc-try-o2")?
@@ -2313,7 +2313,7 @@ test "Darwin callback trampolines and ObjC block invokes unwind export frames an
 
 test "live Darwin embedded @export wrappers unwind held mutexes per frame before sp rewinds" {
     provide { std.os.Libc } {
-        if std.os.linux() { return }
+        if std.os.target() is .Linux | .FreeBsd { return }
         let cc = ir_judge_cc()
         assert cc != ""
         let triple: str = match std.os.host_cpu() {

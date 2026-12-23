@@ -798,6 +798,7 @@ test "drain_range_batch: bounded proven leaf preserves walk.last on same-connect
 }
 
 test "drain_range_batch & drain_index_batch: WAL mode with uncheckpointed committed frames" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         let path = "/dbt_wal_unckpt.db"
         let wal_path = "/dbt_wal_unckpt.db-wal"

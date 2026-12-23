@@ -6,7 +6,7 @@ namespace blood.drive;
 // `ReceiptBank`, no fixture that only the V1 driver could answer.
 
 priv extern service TgtPosixLink {
-    @target(os: "linux", os: "macos") fn symlink(target: str, linkpath: str) -> i32 fails { std.os.Errno } = "symlink";
+    @target(os: "linux", os: "macos", os: "freebsd") fn symlink(target: str, linkpath: str) -> i32 fails { std.os.Errno } = "symlink";
 }
 
 fn tgt_profile() -> blood.drive_core.RunProfile { blood.drive_core.RunProfile.off() }
@@ -599,7 +599,7 @@ test "K2 wasm uses reached manifest directories before LLVM emission" {
         assert tgt_run(tgt_inv("$dir/db-dot", dot_cmd), "$root/.")?.code == 0
         let built_dot = blood.drive_core.disk_read(mut disk, "$dir/app-dot.wasm")?
         assert bp_wasm_magic(built_dot.view_of())
-        if std.os.target() is .Linux | .MacOs {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             let link = "$dir/ws-link"
             let linked = provide { TgtPosixLink } { (try TgtPosixLink.symlink(root, link)) is .Ok(0i32) }
             if linked {

@@ -910,7 +910,8 @@ test "probe_path and is_dir follow symlinks and all-hole sparse files take the O
             let rfd: std.os.Fd = std.os.from_raw(rraw)
             defer std.sys.close_quiet(move rfd)
             let rst: std.sys.CStat = rfd.fstat()?
-            assert std.os.target_os() == 2u8 || std.sys.stat_blocks(rst) == 0i64
+            // ZFS charges even an all-hole file one block.
+            assert std.os.target_os() == 2u8 || std.sys.stat_blocks(rst) == 0i64 || (std.os.freebsd() && std.sys.stat_blocks(rst) == 1i64)
             assert raw_size_holds(rraw) is Option.Some(1073741824u64)
             assert rest_to_end(rraw) is Option.Some(1073741824u64)
         }
@@ -1652,7 +1653,7 @@ test "streaming stripe path dispatches at STRIPE_MIN and returns None on truncat
         let file_src: Source = Source.File { path: std.path.OsPath.from_str(file) }
         let b_lens: [u64; 3] = [STRIPE_MIN + 1u64, STRIPE_MIN, STRIPE_MIN - 1u64]
         let b_lines: [u64; 3] = [blocks * 3u64 + 1u64, blocks * 3u64, blocks * 3u64 - 1u64]
-        let f_dupfd_cloexec: i32 = if std.os.linux() { 1030i32 } else { 67i32 }
+        let f_dupfd_cloexec: i32 = if std.os.target() is .FreeBsd { 17i32 } else if std.os.linux() { 1030i32 } else { 67i32 }
         for bi in 0u64..3u64 {
             let sz: u64 = b_lens[bi]
             let exp_lines: u64 = b_lines[bi]
@@ -3186,7 +3187,7 @@ test "count_opened_fd falls back sequentially on hugeline file and stripes lined
             let root: str = std.r#test.TempDir.path(td)
             let blk: std.Vec<u8> = std.Vec.filled<u8>(65_536u64, 'a')
             let n_blks: u64 = STRIPE_MIN / 65_536u64
-            let f_dupfd_cloexec: i32 = if std.os.linux() { 1030i32 } else { 67i32 }
+            let f_dupfd_cloexec: i32 = if std.os.target() is .FreeBsd { 17i32 } else if std.os.linux() { 1030i32 } else { 67i32 }
 
             // `STRIPE_MIN` bytes with no newline: `plan_newline_cuts` (which requires no `Tasks`
             // service) returns `.None` before `Tasks.width()`, and `count_opened_fd` streams

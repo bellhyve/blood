@@ -10,7 +10,7 @@
 namespace std;
 
 /// A `posix_spawn_file_actions_t` as `posix_spawn_file_actions_init` fills it, kept as words
-/// because the layout differs by host: one opaque pointer on Darwin, and 80 bytes on glibc
+/// because the layout differs by host: one opaque pointer on Darwin and FreeBSD, and 80 bytes on glibc
 /// Linux — two ints, a heap `__actions` pointer and 64 of pad — so 96 bytes hold every host's
 /// object. Zeroed words are a live empty set the host's calls accept, and copies share the
 /// words, so the host's heap pointer inside them stays the one set.
@@ -21,19 +21,28 @@ pub struct std.sys.SpawnActions {
 }
 
 /// A `posix_spawnattr_t` as `posix_spawnattr_init` fills it, kept as words like `SpawnActions`:
-/// one opaque pointer on Darwin and 336 bytes on glibc Linux, so 384 bytes hold every host's.
+/// one opaque pointer on Darwin and FreeBSD, and 336 bytes on glibc Linux, so 384 bytes hold every host's.
 @derive(Copy)
 @repr(C)
 pub struct std.sys.SpawnAttrs {
     words: [u64; 48],
 }
 
-/// A `sigset_t`: 4 bytes on Darwin and 128 on glibc Linux. Signal `n` is bit `n - 1` of the
-/// first word on both, so a set of the low signals is that one word.
+/// Aligned `sigset_t` storage: 4 bytes on Darwin, 16 on FreeBSD, and 128 on glibc Linux.
+/// All three read the low signal bits in little-endian order from the start of this buffer.
 @derive(Copy)
 @repr(C)
 pub struct std.sys.SigSet {
     words: [u64; 16],
+}
+
+/// FreeBSD amd64 `struct sigaction`: handler at 0, flags at 8, mask at 12, total size 32.
+@derive(Copy)
+@repr(C)
+pub struct std.sys.FreeBsdSigaction {
+    pub handler: u64,
+    pub flags: i32,
+    pub mask: [u32; 4],
 }
 
 /// The `pid_t` `posix_spawn` writes its child into.
@@ -50,11 +59,10 @@ pub struct std.sys.SpawnStatus {
     value: i32,
 }
 
-/// POSIX `siginfo_t` buffer passed to [[std.sys.ProcSys.waitid]], 128 bytes and 8-byte aligned
-/// (`sizeof(siginfo_t) == 128` on LP64 Linux, `104` on Darwin; `alignof == 8` on both).
-/// `signo`, `errno_val`, and `code` sit at byte offsets `0`, `4`, and `8` on both targets.
+/// POSIX `siginfo_t` storage, 128 bytes and 8-byte aligned (Linux 128, Darwin 104, FreeBSD 80).
+/// `signo`, `errno_val`, and `code` sit at byte offsets `0`, `4`, and `8` on all three targets.
 /// LP64 Linux inserts a 4-byte pad at offset `12`, so `si_pid` and `si_status` sit at `word4`
-/// (`16`) and `word6` (`24`) on Linux, versus `word3` (`12`) and `word5` (`20`) on Darwin.
+/// (`16`) and `word6` (`24`) on Linux, versus `word3` (`12`) and `word5` (`20`) on Darwin/FreeBSD.
 /// Always zero-initialize with [[std.sys.WaitSigInfo.zero]] before calling `waitid`.
 @repr(C)
 pub struct std.sys.WaitSigInfo {
@@ -166,13 +174,13 @@ pub const std.sys.SIG_SETMASK: i32 = if std.os.linux() { 2 } else { 3 };
 /// a batch budget or `PipeChild.abort` kills its entire process tree.
 pub const std.sys.SPAWN_SETPGROUP: i16 = 2;
 
-/// `POSIX_SPAWN_SETSIGDEF` (`4` on Darwin and Linux): resets the attribute's signals to `SIG_DFL`
+/// `POSIX_SPAWN_SETSIGDEF`: resets the attribute's signals to `SIG_DFL`
 /// in the child, so a `SIG_IGN` an open `SignalWatcher` installed is not inherited across `exec`.
-pub const std.sys.SPAWN_SETSIGDEF: i16 = 4;
+pub const std.sys.SPAWN_SETSIGDEF: i16 = if std.os.target() is .FreeBsd { 16 } else { 4 };
 
-/// `POSIX_SPAWN_SETSIGMASK` (`8` on Darwin and Linux): starts the child with the attribute's
+/// `POSIX_SPAWN_SETSIGMASK`: starts the child with the attribute's
 /// signal mask: the mask a batch hands it, less what an open `SignalWatcher` blocked.
-pub const std.sys.SPAWN_SETSIGMASK: i16 = 8;
+pub const std.sys.SPAWN_SETSIGMASK: i16 = if std.os.target() is .FreeBsd { 32 } else { 8 };
 
 /// `POSIX_SPAWN_SETSID` (`0x80` on Linux, `0x0400` on Darwin): starts the child in a new session
 /// and process group (`sid == pgid == pid`) with no controlling terminal. Do not combine with
@@ -221,17 +229,17 @@ priv enum SpawnStdin {
 /// `waitpid`'s flag for reporting a running child at once instead of waiting for it.
 pub const std.sys.WNOHANG: i32 = 1;
 
-/// `waitid`'s `idtype` values (`P_ALL`, `P_PID`, `P_PGID`), identical on Linux and Darwin.
-pub const std.sys.P_ALL: i32 = 0;
-pub const std.sys.P_PID: i32 = 1;
+/// `waitid`'s native `idtype` values (`P_ALL`, `P_PID`, `P_PGID`).
+pub const std.sys.P_ALL: i32 = if std.os.target() is .FreeBsd { 7 } else { 0 };
+pub const std.sys.P_PID: i32 = if std.os.target() is .FreeBsd { 0 } else { 1 };
 pub const std.sys.P_PGID: i32 = 2;
 
-/// `waitid`'s flag selecting children that have terminated (`0x0000_0004` on Linux and Darwin).
-pub const std.sys.WEXITED: i32 = 4;
+/// `waitid`'s flag selecting children that have terminated.
+pub const std.sys.WEXITED: i32 = if std.os.target() is .FreeBsd { 16 } else { 4 };
 
 /// `waitid`'s flag keeping a reported child waitable (unreaped) so its PID/PGID stays pinned
-/// until a subsequent `waitpid` (`0x0100_0000` on Linux, `0x0000_0020` on Darwin).
-pub const std.sys.WNOWAIT: i32 = if std.os.linux() { 16777216 } else { 32 };
+/// until a subsequent `waitpid`.
+pub const std.sys.WNOWAIT: i32 = if std.os.target() is .FreeBsd { 8 } else if std.os.linux() { 16777216 } else { 32 };
 
 /// `siginfo_t.si_code` values reported for `SIGCHLD` termination, identical on Linux and Darwin.
 pub const std.sys.CLD_EXITED: i32 = 1;
@@ -256,36 +264,35 @@ pub const std.sys.MODE_FILE: u16 = 420;
 /// (`signal`, `sigaction`, `_exit`, `execve`, and `kill` of a pid outside the run) stay the caller's business.
 pub shareable extern service std.sys.ProcSys {
     /// Waits for `pid`, a child this run spawned, and writes its wait status into `status`.
-    @target(os = "linux", os = "macos")
+    @target(os = "linux", os = "macos", os = "freebsd")
     fn wait(pid: i32, mut status: std.sys.SpawnStatus, options: i32) -> i32 fails { std.os.Errno } = "waitpid";
-    @target(os = "linux", os = "macos")
+    @target(os = "linux", os = "macos", os = "freebsd")
     fn actions_init(mut actions: std.sys.SpawnActions) -> i32 = "posix_spawn_file_actions_init";
-    @target(os = "linux", os = "macos")
+    @target(os = "linux", os = "macos", os = "freebsd")
     fn actions_destroy(mut actions: std.sys.SpawnActions) -> i32 = "posix_spawn_file_actions_destroy";
     /// Opens `path` in the child as `fd` with `open` `flags`, creating it with `mode`.
-    @target(os = "linux", os = "macos")
+    @target(os = "linux", os = "macos", os = "freebsd")
     fn actions_open(mut actions: std.sys.SpawnActions, fd: i32, path: str, flags: i32, mode: u16) -> i32 = "posix_spawn_file_actions_addopen";
     /// Duplicates this run's pipe `from` to `to` in the child.
-    @target(os = "linux", os = "macos")
+    @target(os = "linux", os = "macos", os = "freebsd")
     fn actions_dup(mut actions: std.sys.SpawnActions, from: i32, to: i32) -> i32 = "posix_spawn_file_actions_adddup2";
     /// Makes `path` the child's working directory, leaving this process where it is.
-    @target(os = "linux", os = "macos")
+    @target(os = "linux", os = "macos", os = "freebsd")
     fn actions_dir(mut actions: std.sys.SpawnActions, path: str) -> i32 fails { std.os.Errno } = "posix_spawn_file_actions_addchdir_np";
-    @target(os = "linux", os = "macos")
+    @target(os = "linux", os = "macos", os = "freebsd")
     fn pipe(mut fds: std.sys.PipePair) -> i32 fails { std.os.Errno } = "pipe";
-    /// `pipe` with `flags` set on both ends as it makes them. Called on Linux only: Darwin's headers
-    /// declare none, though its library exports one.
-    @target(os = "linux")
+    /// `pipe` with `flags` set on both ends as it makes them. Darwin's headers declare none.
+    @target(os = "linux", os = "freebsd")
     fn pipe2(mut fds: std.sys.PipePair, flags: i32) -> i32 fails { std.os.Errno } = "pipe2";
     /// Sends `sig` to `pid`, a child this run spawned: `0`, or `-1` with `errno` set.
-    @target(os = "linux", os = "macos")
+    @target(os = "linux", os = "macos", os = "freebsd")
     fn kill(pid: i32, sig: i32) -> i32 = "kill";
     /// Sends `sig` to any process `pid` (`SIGTERM` 15, `SIGKILL` 9, `0` to probe it), failing
     /// with its `errno`.
-    @target(os = "linux", os = "macos")
+    @target(os = "linux", os = "macos", os = "freebsd")
     fn send_signal(pid: i32, sig: i32) -> i32 fails { std.os.Errno } = "kill";
     /// Sets the process-wide disposition of `sig` to `handler`, answering the one it had.
-    @target(os = "linux", os = "macos")
+    @target(os = "linux", os = "macos", os = "freebsd")
     fn signal(sig: i32, handler: u64) -> u64 = "signal";
     /// Darwin `sigaction(2)`: when `act` is `Some`, installs it for `sig`; when `None`
     /// (`NULL`), queries the current disposition without modifying it. Writes the prior/current
@@ -296,32 +303,34 @@ pub shareable extern service std.sys.ProcSys {
     /// full prior disposition (`sa_handler`, `sa_mask`, `sa_flags`, `sa_restorer`) into `old`.
     @target(os = "linux")
     fn linux_sigaction(sig: i32, act: Option<std.os.LinuxSigaction>, mut old: std.os.LinuxSigaction) -> i32 fails { std.os.Errno } = "sigaction";
+    @target(os = "freebsd")
+    fn freebsd_sigaction(sig: i32, act: Option<std.sys.FreeBsdSigaction>, mut old: std.sys.FreeBsdSigaction) -> i32 fails { std.os.Errno } = "sigaction";
     /// Ends the process at once with `status`, running no exit handlers.
-    @target(os = "linux", os = "macos", os = "windows", os = "wasm")
+    @target(os = "linux", os = "macos", os = "windows", os = "wasm", os = "freebsd")
     fn _exit(status: i32) = "_exit";
     /// Starts `path` with `argv`, `envp`, optional `actions`, and optional `attrs` (`PATH` search when no `/`).
-    @target(os = "linux", os = "macos")
+    @target(os = "linux", os = "macos", os = "freebsd")
     fn spawn_attrs(mut pid: std.sys.SpawnPid, path: str, actions: Option<std.sys.SpawnActions>, attrs: Option<std.sys.SpawnAttrs>, argv: Vec<str>, envp: Vec<str>) -> i32 fails { std.os.Errno } = "posix_spawnp";
     /// Replaces the current process image with `path`, passing `argv` and `envp` directly (no `PATH` search).
-    @target(os = "linux", os = "macos")
+    @target(os = "linux", os = "macos", os = "freebsd")
     fn execve(path: str, argv: Vec<str>, envp: Vec<str>) -> i32 fails { std.os.Errno } = "execve";
-    @target(os = "linux", os = "macos")
+    @target(os = "linux", os = "macos", os = "freebsd")
     fn attrs_init(mut attrs: std.sys.SpawnAttrs) -> i32 = "posix_spawnattr_init";
-    @target(os = "linux", os = "macos")
+    @target(os = "linux", os = "macos", os = "freebsd")
     fn attrs_destroy(mut attrs: std.sys.SpawnAttrs) -> i32 = "posix_spawnattr_destroy";
-    @target(os = "linux", os = "macos")
+    @target(os = "linux", os = "macos", os = "freebsd")
     fn attrs_flags(mut attrs: std.sys.SpawnAttrs, flags: i16) -> i32 = "posix_spawnattr_setflags";
-    @target(os = "linux", os = "macos")
+    @target(os = "linux", os = "macos", os = "freebsd")
     fn attrs_pgroup(mut attrs: std.sys.SpawnAttrs, pgroup: i32) -> i32 = "posix_spawnattr_setpgroup";
-    @target(os = "linux", os = "macos")
+    @target(os = "linux", os = "macos", os = "freebsd")
     fn attrs_sigmask(mut attrs: std.sys.SpawnAttrs, mut mask: std.sys.SigSet) -> i32 = "posix_spawnattr_setsigmask";
-    @target(os = "linux", os = "macos")
+    @target(os = "linux", os = "macos", os = "freebsd")
     fn attrs_sigdefault(mut attrs: std.sys.SpawnAttrs, mut set: std.sys.SigSet) -> i32 = "posix_spawnattr_setsigdefault";
     /// Changes this thread's signal mask by `how` with `set`, writing the mask it had into `old`.
-    @target(os = "linux", os = "macos")
+    @target(os = "linux", os = "macos", os = "freebsd")
     fn sigmask(how: i32, mut set: std.sys.SigSet, mut old: std.sys.SigSet) -> i32 = "sigprocmask";
     /// The signals raised while this thread holds them back.
-    @target(os = "linux", os = "macos")
+    @target(os = "linux", os = "macos", os = "freebsd")
     fn sigpending(mut set: std.sys.SigSet) -> i32 = "sigpending";
     /// Waits for a child selected by `idtype` (`P_ALL`, `P_PID`, `P_PGID`) and `id` with `options`
     /// (combining e.g. `WEXITED`, `WNOHANG`, and `WNOWAIT`), writing its `siginfo_t` into `info`.
@@ -330,6 +339,8 @@ pub shareable extern service std.sys.ProcSys {
     /// changed state.
     @target(os = "linux", os = "macos")
     fn waitid(idtype: i32, id: u32, mut info: std.sys.WaitSigInfo, options: i32) -> i32 fails { std.os.Errno } = "waitid";
+    @target(os = "freebsd")
+    fn freebsd_waitid(idtype: i32, id: i64, mut info: std.sys.WaitSigInfo, options: i32) -> i32 fails { std.os.Errno } = "waitid";
 }
 
 /// Decodes `info` filled by [[std.sys.ProcSys.waitid]] for `WEXITED` using the Linux
@@ -388,7 +399,12 @@ pub fn std.sys.wait_no_reap(idtype: i32, id: i32, nohang: bool) -> Option<std.sy
     loop {
         let info: std.sys.WaitSigInfo = std.sys.WaitSigInfo.zero();
         let got: std.os.Attempt<i32> = try {
-            std.os.Attempt.Done { value: std.sys.ProcSys.waitid(idtype, raw_id, mut info, options)? }
+            let value: i32 = if std.os.target() is .FreeBsd {
+                std.sys.ProcSys.freebsd_waitid(idtype, id.to_i64(), mut info, options)?
+            } else {
+                std.sys.ProcSys.waitid(idtype, raw_id, mut info, options)?
+            };
+            std.os.Attempt.Done { value }
         } catch {
             std.os.Errno { code } => std.os.interrupted<i32>(code),
         };
@@ -1297,7 +1313,8 @@ pub fn std.sys.shell_command(script: str) -> std.sys.Command needs { std.sys.Env
 
 /// Builds a raw-byte shell command for `script` under `flavor`, rejecting embedded NUL bytes with
 /// `IoKind.Invalid`:
-/// - POSIX: `["/bin/sh", "-c", "--", script]`, preserving non-UTF-8 bytes verbatim.
+/// - POSIX: `["/bin/sh", "-c", "--", script]`, preserving non-UTF-8 bytes verbatim. FreeBSD's `sh`
+///   runs a `--` after `-c` as the command, so there the script follows `-c` directly.
 /// - Windows: decodes `script` as UTF-8 (failing `IoKind.Invalid` on ill-formed UTF-8) and mirrors
 ///   [[std.sys.shell_command_for]], carrying the verbatim `/d /s /c "<script>"` tail in
 ///   `raw_win_args`.
@@ -1312,7 +1329,7 @@ pub fn std.sys.raw_shell_command_for(flavor: std.path.PathFlavor, script: [u8]) 
             let argv: Vec<std.bytes.Bytes> = Vec.with_capacity(4u64);
             argv.push(raw_bytes_of_str("/bin/sh"));
             argv.push(raw_bytes_of_str("-c"));
-            argv.push(raw_bytes_of_str("--"));
+            if !std.os.freebsd() { argv.push(raw_bytes_of_str("--")) };
             argv.push(raw_bytes_of_slice(script));
             std.sys.RawCommand.new(move argv)
         },

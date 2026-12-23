@@ -74,7 +74,7 @@ test "recursive removal requires a real leaf before making any filesystem call" 
 }
 
 test "system poll rejects duplicate registrations without replacing the original token" {
-    if std.os.target_os() >= 2 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.sys.Poll.Live, std.sys.ProcSys, std.os.Libc } {
         let ends = std.sys.PipePair { read: -1, write: -1 }
         let _ = std.sys.ProcSys.pipe(mut ends)?
@@ -224,7 +224,7 @@ test "system and Winsock timeouts map to the same typed IO failure" {
 }
 
 test "closing a pipe child reports the first fcntl error and still closes and reaps" {
-    if std.os.target_os() >= 2 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.sys.SystemProcess, std.sys.ProcSys, std.os.Libc } {
         let c = std.sys.spawn_stdin(std.sys.command("/bin/cat"))?
         let pid = c.pid().to_i32()

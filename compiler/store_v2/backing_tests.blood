@@ -1931,14 +1931,14 @@ test "validate_backing_index_bytes requires an exact partition of the frame regi
     assert (try validate_backing_index_bytes(lead_gap.view_of(), seal, pack_digest, pack_len, 3u64)) is .Err(.Corrupt)
 }
 
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv extern service BackingTestPosix {
     fn symlink(target: str, linkpath: str) -> i32 fails { std.os.Errno } = "symlink";
     fn mkfifo(path: str, mode: u32) -> i32 fails { std.os.Errno } = "mkfifo";
 }
 
 test "real SystemFs refuses symlink and writerless FIFO at backing.idx and backing without blocking" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess, std.sys.SystemEnv } {
         let root = std.os.temp_dir(std.sys.temp_dir(), "k2-backing-idx")?
         defer { std.os.remove_all(root) ?? () }
@@ -2747,7 +2747,7 @@ priv layer BackingIoProbeFs: std.sys.Fs needs { std.sys.Fs, BackingIoProbe } {
             match swap {
                 .None => ()
                 .SymlinkToMoved => {
-                    if std.os.target_os() >= 2u8 {
+                    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
                         fail std.sys.io_of(std.os.ENOSYS, path)
                     }
                     std.sys.Fs.rename(path, moved)?
@@ -2758,7 +2758,7 @@ priv layer BackingIoProbeFs: std.sys.Fs needs { std.sys.Fs, BackingIoProbe } {
                     }
                 }
                 .WriterlessFifo => {
-                    if std.os.target_os() >= 2u8 {
+                    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
                         fail std.sys.io_of(std.os.ENOSYS, path)
                     }
                     // Fail fast instead of blocking forever if a caller uses blocking `.Read`.
@@ -2848,7 +2848,7 @@ test "try_sync_existing_pack and identical_pack_stat use no-follow opens and rej
             assert identical_pack_stat(path, raw.view_of())? is .None
         }
     }
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemEnv, BackingIoProbeStore } {
         let root = std.os.temp_dir(std.sys.temp_dir(), "k2-backing-q7")?
         defer { std.os.remove_all(root) ?? () }

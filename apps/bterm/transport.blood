@@ -49,7 +49,7 @@ priv fn dm_has_pending_tx(transport: DmTransport) -> bool {
 }
 
 priv fn dm_transport_can_poll_fd(transport: DmTransport) -> bool {
-    if std.os.target_os() >= 2u8 {
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
         return false
     }
     match transport {
@@ -725,7 +725,7 @@ priv fn dm_poll_transport(
             let stats: DmPollStats = DmPollStats {}
             let alive: bool = true
             let feed_now_ns: u64 = now_ns
-            let can_poll: bool = std.os.target_os() < 2u8
+            let can_poll: bool = std.os.target() is .Linux | .MacOs | .FreeBsd
             let last_read_len: u64 = 0u64
             let retries: u64 = 0u64
             dm_flush_local_tx(mut local)

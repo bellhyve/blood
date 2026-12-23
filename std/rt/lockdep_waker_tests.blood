@@ -245,7 +245,7 @@ priv fn wld_run_child(id: u32) -> (i32, str) needs { std.os.Libc, std.test.TrapC
 }
 
 test "lockdep forbids Waker.wake while holding Mutex" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     provide { std.os.Libc, std.test.TrapChild } {
         let (status, msg): (i32, str) = wld_run_child(1u32)?;
         assert wld_exited(status, 101i32);
@@ -258,7 +258,7 @@ test "lockdep forbids Waker.wake while holding Mutex" {
 }
 
 test "lockdep forbids Waker.release while holding Mutex" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     provide { std.os.Libc, std.test.TrapChild } {
         let (status, msg): (i32, str) = wld_run_child(2u32)?;
         assert wld_exited(status, 101i32);
@@ -271,7 +271,7 @@ test "lockdep forbids Waker.release while holding Mutex" {
 }
 
 test "lockdep forbids coalesced and closed Waker.wake while holding Mutex" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     provide { std.os.Libc, std.test.TrapChild } {
         let (st_coal, msg_coal): (i32, str) = wld_run_child(3u32)?;
         assert wld_exited(st_coal, 101i32);
@@ -286,7 +286,7 @@ test "lockdep forbids coalesced and closed Waker.wake while holding Mutex" {
 }
 
 test "lockdep allows Waker.wake and Waker.release after Mutex unlock with zero heap allocs" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     provide { std.os.Libc, std.test.TrapChild } {
         let (status, msg): (i32, str) = wld_run_child(5u32)?;
         assert wld_exited(status, 0i32) && msg.len() == 0u64;
@@ -294,7 +294,7 @@ test "lockdep allows Waker.wake and Waker.release after Mutex unlock with zero h
 }
 
 test "lockdep off or uninitialized allows Waker ops without initializing TLS or graph" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     provide { std.os.Libc, std.test.TrapChild } {
         let (st_pend, msg_pend): (i32, str) = wld_run_child(6u32)?;
         assert wld_exited(st_pend, 0i32) && msg_pend.len() == 0u64;
@@ -311,7 +311,7 @@ test "lockdep off or uninitialized allows Waker ops without initializing TLS or 
 }
 
 test "lockdep reconciles stale @export unwind held lock before Waker check" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     provide { std.os.Libc, std.test.TrapChild } {
         let (st_ok, msg_ok): (i32, str) = wld_run_child(9u32)?;
         assert wld_exited(st_ok, 0i32) && msg_ok.len() == 0u64;
@@ -329,7 +329,7 @@ test "lockdep reconciles stale @export unwind held lock before Waker check" {
 }
 
 test "lockdep skips Waker check during TS_IN_LOCKDEP and stale parent-PID fork state" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     provide { std.os.Libc, std.test.TrapChild } {
         let (st_re, msg_re): (i32, str) = wld_run_child(12u32)?;
         assert wld_exited(st_re, 0i32) && msg_re.len() == 0u64;

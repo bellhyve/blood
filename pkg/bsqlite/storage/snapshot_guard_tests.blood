@@ -136,6 +136,7 @@ test "guard an older positive mark protects the published end, not a later check
 }
 
 test "guard a later reader joins the first reader's index and only the index's maker may retire it" {
+    if !shared_wal_supported() { return }
     provide { std.sys.SystemFs, std.sys.SystemEnv } {
         let tmp = std.r#test.TempDir.with_prefix("l2-join")?
         defer std.r#test.TempDir.close_quiet(move tmp)
@@ -195,7 +196,7 @@ test "guard a word past a live map's end falls back to the descriptor instead of
 }
 
 test "guard cold exclusive WAL commit records idle_append and still rejects SHM truncation" {
-    if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.sys.SystemFs, std.sys.SystemEnv } {
         let tmp = std.r#test.TempDir.with_prefix("bsq-cold-idle")?
         defer std.r#test.TempDir.close_quiet(move tmp)

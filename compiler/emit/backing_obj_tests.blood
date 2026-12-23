@@ -319,7 +319,7 @@ test "emit_backing_obj rejects symlinks and unsafe filenames, and compile_object
         for bad in ["", ".", "..", "../outside/escape.o", "sub/file.o", "a\\b.o", "C:good.o", "bad\0name.o"] {
             assert emit_backing_obj("", bad, b_opt, false) is Option.None
         }
-        if std.os.target_os() < 2u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             cc_test_symlink(backing, "link.o", "$backing/good.o")?
             assert emit_backing_obj("", "link.o", b_opt, false) is Option.None
         }
@@ -348,10 +348,10 @@ test "emit_backing_obj rejects symlinks and unsafe filenames, and compile_object
         assert !std.os.exists(emit_obj_path("$dir/objs-hit", cc_b, bytes_hex))?
         assert !std.os.exists(emit_obj_path(host_cache, cc_b, bytes_hex))?
         assert hit.backing_paths.lookup(emit_shard_obj_name(cc_b, bytes_hex)) == Option.Some { value: bpath.clone() }
-        if std.os.target_os() < 2u8 { assert bo_nlink(bpath)? == 1u64 }
+        if std.os.target() is .Linux | .MacOs | .FreeBsd { assert bo_nlink(bpath)? == 1u64 }
 
         // A symlinked backing entry is ignored by compile_objects_backed too.
-        if std.os.target_os() < 2u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             let sym_dir = "$dir/sym-backing"
             std.os.mkdir_all(sym_dir)?
             cc_test_symlink(sym_dir, backing_obj_name(cc_b, .Dev, em, false, bytes_hex), "$backing/good.o")?
@@ -578,7 +578,7 @@ test "compile_objects does not reuse a cached obj when its .opt.yaml is a direct
         assert got != -1i32 && got != std.os.ENOENT
         assert std.sys.stat_meta(std.os.lstat(yaml)?).kind is std.sys.FileKind.Dir
     }
-    if !(std.os.target() is std.os.Os.Linux | std.os.Os.MacOs) { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let dir = std.os.temp_dir("/tmp", "emit-cc-opt-yaml-symlink")?
         defer { std.os.remove_all(dir) ?? () }

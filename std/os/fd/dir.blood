@@ -21,6 +21,15 @@ pub fn std.os.o_nofollow() -> i32 {
     if !std.os.linux() { 256 } else { std.os.o_nofollow_for(true, std.os.host_cpu()) }
 }
 
+/// FreeBSD `<errno.h>`'s `EMLINK`.
+priv const FREEBSD_EMLINK: i32 = 31
+
+/// The `errno` of a failed `open` under `flags`: FreeBSD answers `EMLINK` where POSIX and every other
+/// host answer `ELOOP` for a symbolic link `O_NOFOLLOW` refused, so callers see `ELOOP` there too.
+pub fn std.os.open_errno(code: i32, flags: i32) -> i32 {
+    if std.os.freebsd() && code == FREEBSD_EMLINK && (flags & std.os.o_nofollow()) != 0 { std.os.ELOOP } else { code }
+}
+
 /// `O_DIRECTORY` for the given OS and CPU: Darwin `1048576` (`0x100000`), Linux `x86_64`
 /// `65536` (`0200000`), Linux `aarch64` `16384` (`040000`).
 pub fn std.os.o_directory_for(is_linux: bool, arch: std.os.CpuArch) -> i32 {
@@ -37,7 +46,7 @@ pub fn std.os.o_directory_for(is_linux: bool, arch: std.os.CpuArch) -> i32 {
 /// The running host's `O_DIRECTORY` flag for `std.os.open`, refusing non-directories with
 /// `ENOTDIR`.
 pub fn std.os.o_directory() -> i32 {
-    if !std.os.linux() { 1048576 } else { std.os.o_directory_for(true, std.os.host_cpu()) }
+    if std.os.freebsd() { 131072 } else if !std.os.linux() { 1048576 } else { std.os.o_directory_for(true, std.os.host_cpu()) }
 }
 
 /// An owned OS directory descriptor opened `O_RDONLY | O_DIRECTORY | O_CLOEXEC`. `linear`, so
@@ -128,7 +137,7 @@ pub fn std.os.BorrowedDirFd.sync(dir: std.os.BorrowedDirFd) needs { std.os.Libc 
         return
     };
     let err: std.Option<i32> = try {
-        if std.os.linux() {
+        if std.os.target() is .Linux | .FreeBsd {
             loop {
                 let got: std.os.Attempt<()> = try {
                     std.os.Libc.fsync(raw)?

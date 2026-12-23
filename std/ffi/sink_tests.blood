@@ -151,7 +151,7 @@ priv extern service PoolLoanProbe {
 }
 
 priv fn corrupt_pool_at(p: StringPool, off: u64, count: u64) needs { PoolLoanProbe, std.test.Asserts } {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let view_all: [u8] = p.view_of()
     let target: [u8] = view_all[off..off + count]
     let Option.Some(ptr) = PoolLoanProbe.find_bytes(target, target) else {
@@ -162,7 +162,7 @@ priv fn corrupt_pool_at(p: StringPool, off: u64, count: u64) needs { PoolLoanPro
 }
 
 test "StringPool.check_tail rejects malformed bytes at exact offsets and revalidates from 0 when shrunk" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { PoolLoanProbe } {
         let pool: StringPool = StringPool.new()
         let _ = pool.push("ok")
@@ -196,7 +196,7 @@ test "StringPool.check_tail rejects malformed bytes at exact offsets and revalid
 }
 
 test "StringPool rejects in-place 0..old_len corruption when C mutates bytes without growing len" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.test.TrapChild, PoolLoanProbe } {
         let pool: StringPool = StringPool.with_capacity(32u64)
         let s0: TextSpan = pool.push("alpha")

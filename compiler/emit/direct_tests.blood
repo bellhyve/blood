@@ -3598,7 +3598,7 @@ test "cross-shard recursive SCCs stay sound for both never_static and clean" {
 }
 
 test "cross-shard static buf literal COW-clones cleanly via emit_direct_plan_release_leaves and real clang" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let target = blood.drive_core.host_target_triple()
         let k_id = blood.link.unit_id_content(ed_hash(9850))

@@ -373,7 +373,7 @@ priv fn il_flip_preserving_mtime(dir: str, name: str, at: u64) needs { std.os.Li
     let write_res = try std.sys.Fs.write_at(fd, at, [one.view_of()[0] ^ 0x5au8])
     std.sys.close_quiet(move fd)
     if (write_res.ok() ?? 0u64) != 1u64 { fail CacheFault.Storage }
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let sec = st.modified.ns / 1_000_000_000i64
     let nsec = st.modified.ns - sec * 1_000_000_000i64
     let dfd = std.os.DirFd.open_dir(dir)?

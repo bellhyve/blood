@@ -320,8 +320,8 @@ test "an --export-rt host and its --dylib share current_tid and the root block; 
         let old_lib = tid_unit(RtMode.Shared, "lib_tid", "lib_root", old_tid)
         let dir = std.os.temp_dir("/tmp", "blood-rt-tid")?
         shard_test_write("$dir/host.ll", host_ir)?; shard_test_write("$dir/host_rt.ll", host_rt)?; shard_test_write("$dir/lib.ll", lib_ir)?; shard_test_write("$dir/old.ll", old_lib)?; shard_test_write("$dir/main.c", TID_HOST_C)?
-        let lib_flags: str = if std.os.linux() { "-shared -fPIC" } else { "-dynamiclib -undefined dynamic_lookup" }
-        let host_flags: str = if std.os.linux() { "-rdynamic -ldl" } else { "-Wl,-export_dynamic" }
+        let lib_flags: str = if std.os.target() is .Linux | .FreeBsd { "-shared -fPIC" } else { "-dynamiclib -undefined dynamic_lookup" }
+        let host_flags: str = if std.os.target() is .Linux | .FreeBsd { "-rdynamic -ldl" } else { "-Wl,-export_dynamic" }
         let out = shard_test_command(["-c", "\"$$1\" -Wno-override-module -O2 -fPIC $$3 \"$$2/lib.ll\" -o \"$$2/lib.so\" && \"$$1\" -Wno-override-module -O2 -fPIC $$3 \"$$2/old.ll\" -o \"$$2/old.so\" && \"$$1\" -Wno-override-module -O2 \"$2/host.ll\" \"$2/host_rt.ll\" \"$2/main.c\" $$4 -o \"$$2/host\" && \"$$2/host\" \"$$2/lib.so\" 1 && \"$$2/host\" \"$$2/old.so\" 0 && rm -rf \"$$2\" && echo TID_OK", "sh", cc, dir, lib_flags, host_flags])?
         assert out.contains("TID_OK")
     }

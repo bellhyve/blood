@@ -49,11 +49,11 @@ priv fn tw_symlink(dir: str, target: str, name: str) needs { std.os.Libc } fails
 }
 
 priv extern service TwPosixFs {
-    @target(os: "linux", os: "macos") fn mkfifo(path: str, mode: u32) -> i32 fails { std.os.Errno } = "mkfifo";
+    @target(os: "linux", os: "macos", os: "freebsd") fn mkfifo(path: str, mode: u32) -> i32 fails { std.os.Errno } = "mkfifo";
 }
 
 priv fn tw_mkfifo(path: str) needs { std.os.Libc } fails { std.os.Errno } {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { TwPosixFs } { let _ = TwPosixFs.mkfifo(path, 384u32)? }
 }
 

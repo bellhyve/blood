@@ -1,0 +1,429 @@
+/// FreeBSD byte-range locks that belong to the descriptor, as `std.os.FlockMode`'s ranges do on
+/// Linux and Darwin (open-file-description locks).
+///
+/// FreeBSD has only `fcntl(F_SETLK)`: a range belongs to the PROCESS, so two descriptors of one
+/// process never conflict, and closing any descriptor of a file drops every range the process
+/// holds on it. This table keeps the per-descriptor rule inside the process and asks the kernel
+/// for what the process as a whole must hold:
+/// - One record per `(descriptor, file, range)`. A conflict with another descriptor of this
+///   process is refused from the table (`EAGAIN`); only then is the kernel asked, which
+///   refuses a conflict with another process, all-or-nothing, and upgrades or downgrades the
+///   process's own range atomically (`kern_lockf.c` `lf_setlock`).
+/// - An unlock gives the kernel back only the bytes no descriptor of this process still holds.
+/// - `close` of a descriptor of a file some other descriptor still holds a range on is
+///   deferred: the descriptor is parked, still open, until the file's last range goes. Every
+///   `std.os.close` asks, so no close in the process can drop a sibling's ranges.
+///
+/// The table is one anonymous mapping the kernel zeroes in a `fork` child (`INHERIT_ZERO`): the
+/// child holds none of its parent's process-owned ranges, so it starts with no records, no held
+/// mutex and no close in flight.
+///
+/// A close that finds no range held anywhere skips the table: it counts itself in `closing`,
+/// reads `armed`, and closes. The first lock arms the table and waits for those closes to
+/// drain before it asks the kernel (both sides `SeqCst`), so a close that started before the
+/// lock can never run after it.
+///
+/// A file is its `(st_dev, st_ino)`, so one file reached through two mounts is two files here.
+/// The owner is the descriptor NUMBER, not the open file description: a `dup` is another owner.
+/// A descriptor closed past `std.os.close` drops the process's ranges on its file as the kernel
+/// always did; its records go when the number is seen on another file.
+namespace std.rt;
+
+/// `minherit(2)`'s `INHERIT_ZERO` (`<sys/mman.h>`).
+priv const FRL_INHERIT_ZERO: i32 = 3;
+
+/// The mapping: a 64-byte head, then 48-byte records `[0, len)` kept dense.
+/// - `0`:  `lock: u32` ([[std.rt.mutex_lock_raw]]); every word below but `closing` is read and
+///   written under it
+/// - `4`:  `closing: u32` (closes in flight that found the table unarmed)
+/// - `8`:  `armed: u32` (`1` while a record exists or a lock is being taken)
+/// - `16`: `len: u64` (records in use)
+priv const FRL_MAP_BYTES: u64 = 1048576u64;
+priv const FRL_LOCK: u64 = 0u64;
+priv const FRL_CLOSING: u64 = 4u64;
+priv const FRL_ARMED: u64 = 8u64;
+priv const FRL_LEN: u64 = 16u64;
+priv const FRL_RECS: u64 = 64u64;
+priv const FRL_REC_BYTES: u64 = 48u64;
+priv const FRL_CAP: u64 = (FRL_MAP_BYTES - FRL_RECS) / FRL_REC_BYTES;
+
+/// A record's words: the descriptor, its kind, the file's `st_dev` and `st_ino`, and the bytes
+/// `[start, end)`. A parked descriptor holds no bytes.
+priv const FRL_FD: u64 = 0u64;
+priv const FRL_KIND: u64 = 8u64;
+priv const FRL_DEV: u64 = 16u64;
+priv const FRL_INO: u64 = 24u64;
+priv const FRL_START: u64 = 32u64;
+priv const FRL_END: u64 = 40u64;
+
+priv const FRL_SHARED: u64 = 1u64;
+priv const FRL_EXCLUSIVE: u64 = 2u64;
+priv const FRL_PARKED: u64 = 3u64;
+
+@inline
+priv fn frl_get(addr: u64) -> u64 { std.rt.atomic_load_at<u64>(addr, std.sync.Ordering.Relaxed) }
+
+@inline
+priv fn frl_set(addr: u64, val: u64) { std.rt.atomic_store_at<u64>(addr, val, std.sync.Ordering.Relaxed) }
+
+/// The table's address, mapped once and published by CAS into `RtRoot[ROOT_RANGE_LOCKS]`, or
+/// `0` when the host refuses the mapping or its `INHERIT_ZERO`.
+priv fn frl_table() -> u64 {
+    let slot: u64 = root_at(ROOT_RANGE_LOCKS);
+    let cur: u64 = std.rt.atomic_load_at<u64>(slot, std.sync.Ordering.Acquire);
+    if cur != 0u64 { return cur };
+    if std.os.target() is .FreeBsd {
+        let mapped: u64 = provide { std.rt.RtSys } {
+            std.rt.RtSys.mmap(0u64, FRL_MAP_BYTES, std.rt.PROT_READ | std.rt.PROT_WRITE, std.rt.MAP_PRIVATE | std.rt.MAP_ANON, -1, 0u64)
+        };
+        if mapped == 0u64 || mapped == std.rt.MAP_FAILED { return 0u64 };
+        let zeroed: i32 = provide { std.rt.RtSys } { std.rt.RtSys.minherit(mapped, FRL_MAP_BYTES, FRL_INHERIT_ZERO) };
+        if zeroed != 0i32 {
+            let _ = provide { std.rt.RtSys } { std.rt.RtSys.munmap(mapped, FRL_MAP_BYTES) };
+            return 0u64
+        };
+        let (prev, won): (u64, bool) = std.rt.atomic_cas_at<u64>(slot, 0u64, mapped, std.sync.Ordering.AcqRel, std.sync.Ordering.Acquire);
+        if won { return mapped };
+        let _ = provide { std.rt.RtSys } { std.rt.RtSys.munmap(mapped, FRL_MAP_BYTES) };
+        prev
+    } else {
+        0u64
+    }
+}
+
+/// Counts a close in. `true`: no range is held, so the caller closes at once and then calls
+/// [[frl_close_leave]]. `false`: the count is already given back and the caller takes the lock.
+priv fn frl_close_enter(tbl: u64) -> bool {
+    let _ = std.rt.atomic_fetch_add_at<u32>(tbl + FRL_CLOSING, 1u32, std.sync.Ordering.SeqCst);
+    if std.rt.atomic_load_at<u32>(tbl + FRL_ARMED, std.sync.Ordering.SeqCst) == 0u32 { return true };
+    frl_close_leave(tbl);
+    false
+}
+
+priv fn frl_close_leave(tbl: u64) {
+    let _ = std.rt.atomic_fetch_sub_at<u32>(tbl + FRL_CLOSING, 1u32, std.sync.Ordering.SeqCst);
+    if std.rt.atomic_load_at<u32>(tbl + FRL_ARMED, std.sync.Ordering.SeqCst) != 0u32 {
+        std.rt.wake_all_u32(tbl + FRL_CLOSING)
+    }
+}
+
+priv fn frl_lock(tbl: u64) { std.rt.mutex_lock_raw(tbl + FRL_LOCK) }
+
+/// Disarms an empty table, then releases the lock.
+priv fn frl_unlock(tbl: u64) {
+    if frl_get(tbl + FRL_LEN) == 0u64 {
+        std.rt.atomic_store_at<u32>(tbl + FRL_ARMED, 0u32, std.sync.Ordering.SeqCst)
+    };
+    std.rt.mutex_unlock_raw(tbl + FRL_LOCK)
+}
+
+/// Under the lock, before the kernel is asked for a range: sends every later close through the
+/// lock and waits out the ones already past that check.
+priv fn frl_arm(tbl: u64) {
+    if std.rt.atomic_load_at<u32>(tbl + FRL_ARMED, std.sync.Ordering.SeqCst) != 0u32 { return };
+    std.rt.atomic_store_at<u32>(tbl + FRL_ARMED, 1u32, std.sync.Ordering.SeqCst);
+    loop {
+        let busy: u32 = std.rt.atomic_load_at<u32>(tbl + FRL_CLOSING, std.sync.Ordering.SeqCst);
+        if busy == 0u32 { break };
+        std.rt.park_u32(tbl + FRL_CLOSING, busy)
+    }
+}
+
+/// Whether `more` further records fit.
+priv fn frl_room(tbl: u64, more: u64) -> bool { frl_get(tbl + FRL_LEN) + more <= FRL_CAP }
+
+@inline
+priv fn frl_rec(tbl: u64, i: u64) -> u64 { tbl + FRL_RECS + i * FRL_REC_BYTES }
+
+priv fn frl_push(tbl: u64, fd: u64, kind: u64, dev: u64, ino: u64, start: u64, end: u64) {
+    let n: u64 = frl_get(tbl + FRL_LEN);
+    if n >= FRL_CAP { return };
+    let r: u64 = frl_rec(tbl, n);
+    frl_set(r + FRL_FD, fd);
+    frl_set(r + FRL_KIND, kind);
+    frl_set(r + FRL_DEV, dev);
+    frl_set(r + FRL_INO, ino);
+    frl_set(r + FRL_START, start);
+    frl_set(r + FRL_END, end);
+    frl_set(tbl + FRL_LEN, n + 1u64)
+}
+
+/// Drops record `i`, moving the last record into its place.
+priv fn frl_swap_remove(tbl: u64, i: u64) {
+    let n: u64 = frl_get(tbl + FRL_LEN);
+    if i >= n { return };
+    let last: u64 = frl_rec(tbl, n - 1u64);
+    let r: u64 = frl_rec(tbl, i);
+    if r != last {
+        let w: u64 = 0u64;
+        while w < FRL_REC_BYTES {
+            frl_set(r + w, frl_get(last + w));
+            w += 8u64
+        }
+    };
+    frl_set(tbl + FRL_LEN, n - 1u64)
+}
+
+/// Whether record `r` is a range held on file `(dev, ino)`.
+@inline
+priv fn frl_holds(r: u64, dev: u64, ino: u64) -> bool {
+    frl_get(r + FRL_KIND) != FRL_PARKED && frl_get(r + FRL_DEV) == dev && frl_get(r + FRL_INO) == ino
+}
+
+/// Drops the ranges recorded for descriptor number `fd` on any file but `(dev, ino)`: the number
+/// was closed past `std.os.close` and opened again.
+priv fn frl_forget_stale(tbl: u64, fd: u64, dev: u64, ino: u64) {
+    let i: u64 = 0u64;
+    while i < frl_get(tbl + FRL_LEN) {
+        let r: u64 = frl_rec(tbl, i);
+        if frl_get(r + FRL_FD) == fd && frl_get(r + FRL_KIND) != FRL_PARKED &&
+            (frl_get(r + FRL_DEV) != dev || frl_get(r + FRL_INO) != ino) {
+            frl_swap_remove(tbl, i)
+        } else {
+            i += 1u64
+        }
+    }
+}
+
+/// Whether another descriptor's range on `(dev, ino)` bars `fd` from `[start, end)`: any
+/// overlap bars an exclusive ask, an exclusive overlap bars a shared one.
+priv fn frl_conflict(tbl: u64, fd: u64, dev: u64, ino: u64, start: u64, end: u64, exclusive: bool) -> bool {
+    let n: u64 = frl_get(tbl + FRL_LEN);
+    for i in 0u64..n {
+        let r: u64 = frl_rec(tbl, i);
+        if frl_get(r + FRL_FD) != fd && frl_holds(r, dev, ino) &&
+            frl_get(r + FRL_START) < end && start < frl_get(r + FRL_END) &&
+            (exclusive || frl_get(r + FRL_KIND) == FRL_EXCLUSIVE) {
+            return true
+        }
+    };
+    false
+}
+
+/// Whether a descriptor other than `fd` holds a range on `(dev, ino)`; `None` asks about any.
+priv fn frl_held(tbl: u64, dev: u64, ino: u64, other_than: Option<u64>) -> bool {
+    let n: u64 = frl_get(tbl + FRL_LEN);
+    for i in 0u64..n {
+        let r: u64 = frl_rec(tbl, i);
+        if frl_holds(r, dev, ino) && other_than != Option.Some(frl_get(r + FRL_FD)) { return true }
+    };
+    false
+}
+
+/// Cuts `[start, end)` out of `fd`'s ranges on `(dev, ino)`. Adds at most one record (a range
+/// split in two), so the caller checks [[frl_room]] for one first.
+priv fn frl_subtract(tbl: u64, fd: u64, dev: u64, ino: u64, start: u64, end: u64) {
+    let i: u64 = 0u64;
+    while i < frl_get(tbl + FRL_LEN) {
+        let r: u64 = frl_rec(tbl, i);
+        let r_start: u64 = frl_get(r + FRL_START);
+        let r_end: u64 = frl_get(r + FRL_END);
+        if frl_get(r + FRL_FD) != fd || !frl_holds(r, dev, ino) || r_start >= end || start >= r_end {
+            i += 1u64
+        } else if r_start < start && r_end > end {
+            // The upper half lands at the end of the table and lies wholly above the cut.
+            frl_set(r + FRL_END, start);
+            frl_push(tbl, fd, frl_get(r + FRL_KIND), dev, ino, end, r_end);
+            i += 1u64
+        } else if r_start < start {
+            frl_set(r + FRL_END, start);
+            i += 1u64
+        } else if r_end > end {
+            frl_set(r + FRL_START, end);
+            i += 1u64
+        } else {
+            frl_swap_remove(tbl, i)
+        }
+    }
+}
+
+/// The first run of `[from, end)` that no recorded range on `(dev, ino)` covers, as
+/// `(start, end)`; `(end, end)` when every byte is covered.
+priv fn frl_gap(tbl: u64, dev: u64, ino: u64, from: u64, end: u64) -> (u64, u64) {
+    let n: u64 = frl_get(tbl + FRL_LEN);
+    let at: u64 = from;
+    while at < end {
+        let covered: u64 = at;
+        let next: u64 = end;
+        for i in 0u64..n {
+            let r: u64 = frl_rec(tbl, i);
+            if !frl_holds(r, dev, ino) { continue };
+            let r_start: u64 = frl_get(r + FRL_START);
+            let r_end: u64 = frl_get(r + FRL_END);
+            if r_end <= at || r_start >= end { continue };
+            if r_start <= at {
+                if r_end > covered { covered = r_end }
+            } else if r_start < next {
+                next = r_start
+            }
+        };
+        if covered == at { return (at, next) };
+        at = covered
+    };
+    (end, end)
+}
+
+/// Removes one of `fd`'s ranges on `(dev, ino)` and answers its bytes.
+priv fn frl_take_range(tbl: u64, fd: u64, dev: u64, ino: u64) -> Option<(u64, u64)> {
+    let n: u64 = frl_get(tbl + FRL_LEN);
+    for i in 0u64..n {
+        let r: u64 = frl_rec(tbl, i);
+        if frl_get(r + FRL_FD) == fd && frl_holds(r, dev, ino) {
+            let got: (u64, u64) = (frl_get(r + FRL_START), frl_get(r + FRL_END));
+            frl_swap_remove(tbl, i);
+            return Option.Some(got)
+        }
+    };
+    Option.None
+}
+
+/// Removes one descriptor parked on `(dev, ino)` and answers it.
+priv fn frl_take_parked(tbl: u64, dev: u64, ino: u64) -> Option<i32> {
+    let n: u64 = frl_get(tbl + FRL_LEN);
+    for i in 0u64..n {
+        let r: u64 = frl_rec(tbl, i);
+        if frl_get(r + FRL_KIND) == FRL_PARKED && frl_get(r + FRL_DEV) == dev && frl_get(r + FRL_INO) == ino {
+            let fd: i32 = frl_get(r + FRL_FD).to_i32();
+            frl_swap_remove(tbl, i);
+            return Option.Some(fd)
+        }
+    };
+    Option.None
+}
+
+namespace std;
+
+/// `close(2)` itself, kept to this file: it alone decides when a descriptor may really close.
+@target(os: "freebsd")
+priv shareable extern service FreebsdCloseSys {
+    fn close(fd: i32) -> i32 fails { std.os.Errno } = "close";
+}
+
+priv fn freebsd_close_now(raw: i32) fails { std.os.Errno } {
+    if std.os.target() is .FreeBsd {
+        provide { FreebsdCloseSys } { let _ = FreebsdCloseSys.close(raw)?; }
+    }
+}
+
+/// The `(st_dev, st_ino)` of the regular file open as `raw`, or `None` for any other kind of
+/// descriptor: only a regular file's ranges are tracked.
+priv fn freebsd_range_file(raw: i32) -> Option<(u64, u64)> fails { std.os.Errno } {
+    if std.os.target() is .FreeBsd {
+        let st: std.sys.CStat = std.sys.zero_stat();
+        provide { std.os.FdAtSys } { let _ = std.os.FdAtSys.fstat(raw, mut st)?; };
+        let meta: std.sys.Stat = std.sys.stat_meta(st);
+        if meta.kind is std.sys.FileKind.File { Option.Some((meta.dev, meta.inode)) } else { Option.None }
+    } else {
+        Option.None
+    }
+}
+
+/// Gives the kernel back the bytes of `[start, end)` that no descriptor of this process holds
+/// on `(dev, ino)` any more. Tries every run and fails with the first error.
+priv fn freebsd_range_release(tbl: u64, raw: i32, dev: u64, ino: u64, start: u64, end: u64) needs { std.os.Libc } fails { std.os.Errno } {
+    let first: i32 = 0i32;
+    let at: u64 = start;
+    while at < end {
+        let (lo, hi): (u64, u64) = std.rt.frl_gap(tbl, dev, ino, at, end);
+        if lo >= hi { break };
+        try { posix_range_lock(raw, lo, hi - lo, 3u8)? } catch {
+            std.os.Errno { code } => { if first == 0i32 { first = code } },
+        };
+        at = hi
+    };
+    if first != 0i32 { fail std.os.Errno { code: first } }
+}
+
+/// Closes every descriptor parked on `(dev, ino)`, once no range is held on it.
+priv fn freebsd_range_unpark(tbl: u64, dev: u64, ino: u64) {
+    loop {
+        let Option.Some(fd) = std.rt.frl_take_parked(tbl, dev, ino) else { break };
+        let _ = try freebsd_close_now(fd);
+    }
+}
+
+/// [[posix_range_lock]] on FreeBSD, with the range owned by descriptor `raw` rather than by the
+/// process (`std/os/range_lock.blood`). A full table fails `ENOMEM` before anything changes.
+priv fn freebsd_range_lock(raw: i32, start: u64, len: u64, kind: u8) needs { std.os.Libc } fails { std.os.Errno } {
+    if start > std.sys.MAX_FILE_LEN || len == 0u64 || len > std.sys.MAX_FILE_LEN - start {
+        fail std.os.Errno { code: std.os.EINVAL }
+    };
+    if raw < 0i32 { fail std.os.Errno { code: std.os.EBADF } };
+    let Option.Some((dev, ino)) = freebsd_range_file(raw)? else {
+        posix_range_lock(raw, start, len, kind)?;
+        return
+    };
+    let tbl: u64 = std.rt.frl_table();
+    if tbl == 0u64 { fail std.os.Errno { code: std.os.ENOMEM } };
+    let fd: u64 = raw.to_u64();
+    let end: u64 = start + len;
+    std.rt.frl_lock(tbl);
+    defer std.rt.frl_unlock(tbl);
+    std.rt.frl_forget_stale(tbl, fd, dev, ino);
+    if kind == 3u8 {
+        if !std.rt.frl_room(tbl, 1u64) { fail std.os.Errno { code: std.os.ENOMEM } };
+        std.rt.frl_subtract(tbl, fd, dev, ino, start, end);
+        let released: Result<(), std.os.Errno> = try freebsd_range_release(tbl, raw, dev, ino, start, end);
+        if !std.rt.frl_held(tbl, dev, ino, Option.None) { freebsd_range_unpark(tbl, dev, ino) };
+        match released {
+            .Ok(_) => return,
+            .Err(e) => fail e,
+        }
+    };
+    if std.rt.frl_conflict(tbl, fd, dev, ino, start, end, kind != 0u8) {
+        fail std.os.Errno { code: std.os.EAGAIN }
+    };
+    if kind == 2u8 {
+        posix_range_lock(raw, start, len, 2u8)?;
+        return
+    };
+    if !std.rt.frl_room(tbl, 2u64) { fail std.os.Errno { code: std.os.ENOMEM } };
+    std.rt.frl_arm(tbl);
+    posix_range_lock(raw, start, len, kind)?;
+    std.rt.frl_subtract(tbl, fd, dev, ino, start, end);
+    std.rt.frl_push(tbl, fd, if kind == 0u8 { 1u64 } else { 2u64 }, dev, ino, start, end)
+}
+
+/// `close(2)` on FreeBSD. While this process holds no range anywhere it is the plain call.
+/// Otherwise `raw` gives up its own ranges, and is closed only when no other descriptor holds a
+/// range on its file: until then it stays open, parked, because the kernel would drop those
+/// ranges with it. A parked descriptor gives up its whole-file `flock` at once.
+priv fn freebsd_close(raw: i32) needs { std.os.Libc } fails { std.os.Errno } {
+    let tbl: u64 = std.rt.frl_table();
+    if tbl == 0u64 || raw < 0i32 {
+        freebsd_close_now(raw)?;
+        return
+    };
+    if std.rt.frl_close_enter(tbl) {
+        defer std.rt.frl_close_leave(tbl);
+        freebsd_close_now(raw)?;
+        return
+    };
+    let file: Option<(u64, u64)> = try { freebsd_range_file(raw)? } catch { std.os.Errno { .. } => Option.None };
+    let Option.Some((dev, ino)) = file else {
+        freebsd_close_now(raw)?;
+        return
+    };
+    let fd: u64 = raw.to_u64();
+    std.rt.frl_lock(tbl);
+    defer std.rt.frl_unlock(tbl);
+    std.rt.frl_forget_stale(tbl, fd, dev, ino);
+    if !std.rt.frl_held(tbl, dev, ino, Option.Some(fd)) {
+        loop {
+            if std.rt.frl_take_range(tbl, fd, dev, ino) is Option.None { break }
+        };
+        let closed: Result<(), std.os.Errno> = try freebsd_close_now(raw);
+        freebsd_range_unpark(tbl, dev, ino);
+        match closed {
+            .Ok(_) => return,
+            .Err(e) => fail e,
+        }
+    };
+    loop {
+        let Option.Some((start, end)) = std.rt.frl_take_range(tbl, fd, dev, ino) else { break };
+        let _ = try freebsd_range_release(tbl, raw, dev, ino, start, end);
+    };
+    if std.os.target() is .FreeBsd { let _ = try { std.os.Libc.flock(raw, std.os.LOCK_UN)? }; };
+    // A full table cannot park: the descriptor stays open, which is the safe way to fail.
+    std.rt.frl_push(tbl, fd, 3u64, dev, ino, 0u64, 0u64)
+}

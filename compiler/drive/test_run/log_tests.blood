@@ -581,7 +581,7 @@ test "test_run_log: --failed resolves exact DefId and exact test name without pa
 }
 
 test "test_run_log: rejects symlinked db, ring dir, trailing slash, lock file, and slot entries" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemEnv } {
         let tmp = std.r#test.TempDir.with_prefix("blood-trl-sym")?
         defer std.r#test.TempDir.close_quiet(move tmp)
@@ -692,7 +692,7 @@ test "test_run_log: serializes saves via run.lock and retries read_latest on con
                 assert TrlDropCtl.calls() == total
 
                 // A non-NotFound failure (symlink ELOOP) fails immediately without retrying.
-                if std.os.target_os() < 2u8 {
+                if std.os.target() is .Linux | .MacOs | .FreeBsd {
                     let d4 = std.path.join_in(std.path.host_flavor(), root.clone(), "retry-sym")
                     assert test_run_log_save(d4.clone(), trl_ok_log(1u64))
                     trl_symlink(d4.clone(), "${d4}/run-000001.json", "run-000099.json")?
@@ -951,7 +951,7 @@ test "test_run_log_failed_replays and k2_decode_failed_replays forward valid per
 
 test "test_run_log: superseded receipt annotation lands in the recorded last run" {
     assert "source ${qv2_source_fault_text(blood_core.SourceFault.Superseded)}" == SUPERSEDED_MSG
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let ok: bool = provide { std.os.Libc, std.sys.SystemFs, std.sys.Process.Test, std.sys.SystemEnv } {
         let root = std.os.temp_dir(std.sys.temp_dir(), "trl-superseded-record")?
         defer { std.os.remove_all(root) ?? () }

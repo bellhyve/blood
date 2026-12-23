@@ -21,7 +21,7 @@ test "the real disk writes, sizes, lists and removes" {
 }
 
 /// POSIX `symlink`, to make the link fixtures below without a process.
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 pub extern service DiskTestSymlink {
     fn symlink(target: str, linkpath: str) -> i32 fails { std.os.Errno } = "symlink";
 }
@@ -314,7 +314,7 @@ test "real disk disk_make_dir accepts existing dirs and rejects non-directories 
         disk_make_dir(mut d, "$sub/")?
         disk_replace(mut d, file, sentinel.clone())?
         let rej_file = dt_mkdir_fails(mut d, file, std.os.EEXIST)
-        let rej_file_slash = dt_mkdir_fails(mut d, "$file/", std.os.EEXIST)
+        let rej_file_slash = dt_mkdir_fails(mut d, "$file/", if std.os.freebsd() { std.os.ENOTDIR } else { std.os.EEXIST })
         let rej_file_child = dt_mkdir_fails(mut d, "$file/child", std.os.ENOTDIR)
         let rej_all_file = dt_mkdir_all_fails(mut d, file, std.os.EEXIST)
         let rej_all_child = dt_mkdir_all_fails(mut d, "$file/child", std.os.EEXIST)
@@ -407,7 +407,7 @@ test "disk_replace_with_mode honors create_mode on system disk and preserves exi
         disk_replace_with_mode(mut d, fresh, [65u8, 66u8], std.os.Durability.Synced, 420u32)?
         disk_replace(mut d, def, [67u8])?
         assert disk_read(mut d, fresh)?.len() == 2u64 && disk_read(mut d, def)?.len() == 1u64
-        if std.os.target_os() < 2u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             let probe = "$dir/probe"
             {
                 let pfd: std.os.Fd = std.os.open_bytes(probe, std.os.O_WRONLY | std.os.O_CREAT | std.os.O_EXCL, 420u32)?

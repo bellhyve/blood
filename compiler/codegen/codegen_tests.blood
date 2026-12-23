@@ -646,6 +646,7 @@ test "target profiles move to codegen with triples and artifact suffixes intact"
     assert target_from_triple("x86_64-linux-msvc") is Option.None
     assert target_from_triple("x86_64-redhat-linux-gnu") == Option.Some(LlvmTarget.X86_64Linux)
     assert target_from_triple("aarch64-alpine-linux-musl") == Option.Some(LlvmTarget.Aarch64Linux)
+    assert target_from_triple("x86_64-portbld-freebsd15.1") == Option.Some(LlvmTarget.X86_64FreeBsd)
     assert target_from_triple("x86_64-redhat-darwin") is Option.None
 }
 

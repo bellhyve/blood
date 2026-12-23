@@ -401,6 +401,7 @@ test "the page memo is sized to the pool: 16 slots for a tiny pool, at most 1,02
 }
 
 test "the seek memo follows WAL commits, checkpoints and another writer's snapshot" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         let a = Database.open_writer("/db", "/")?
         defer Database.close(move a)

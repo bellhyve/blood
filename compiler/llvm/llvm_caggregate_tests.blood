@@ -380,7 +380,7 @@ test "a live C oracle reads every record and slice exactly as the host target's 
     let shapes = ca_shapes(mut m)
     let probe = provide { std.sys.SystemProcess } { std.sys.run_batch([ca_sh("uname -sm", "", "")], 1)? }
     let host = probe[0].stdout.clone()
-    let t = if host.contains("x86_64") { LlvmTarget.X86_64Linux } else if host.contains("Darwin") { LlvmTarget.Aarch64MacOs } else { LlvmTarget.Aarch64Linux }
+    let t = if host.contains("x86_64") || host.contains("amd64") { LlvmTarget.X86_64Linux } else if host.contains("Darwin") { LlvmTarget.Aarch64MacOs } else { LlvmTarget.Aarch64Linux }
     let other = if t is LlvmTarget.X86_64Linux { LlvmTarget.Aarch64Linux } else { LlvmTarget.X86_64Linux }
     let triple = if t is LlvmTarget.X86_64Linux { "aarch64-linux-gnu" } else { "x86_64-linux-gnu" }
     let cc = provide { std.os.Libc } { ir_judge_cc() }

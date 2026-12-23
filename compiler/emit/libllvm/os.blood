@@ -28,7 +28,7 @@ priv fn libllvm_opt_ptr_raw(p: Option<LibllvmPtr>) -> u64 {
     match p { Option.Some(value) => value.addr, Option.None => 0u64 }
 }
 
-/// POSIX `Dl_info` populated by `dladdr(3)` on 64-bit Linux and macOS (four pointer-sized fields).
+/// POSIX `Dl_info` populated by `dladdr(3)` (four pointer-sized fields).
 @derive(Copy)
 @repr(C)
 priv struct LibllvmDlInfo {
@@ -40,7 +40,7 @@ priv struct LibllvmDlInfo {
 
 /// The libc calls `libllvm` finds libLLVM through on POSIX. Intentionally NOT `shareable` so
 /// `PoolTasks` workers can never call `libllvm_load` or `libllvm_ensure_target` concurrently.
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv extern service LibllvmOs {
     fn dlopen(path: str, flags: i32) -> u64 = "dlopen";
     fn dlclose(handle: u64) -> i32 = "dlclose";
@@ -54,6 +54,11 @@ priv extern service LibllvmOs {
 @target(os: "linux")
 priv extern service LibllvmLinuxOs {
     fn dup3(oldfd: i32, newfd: i32, flags: i32) -> i32 fails { std.os.Errno } = "dup3";
+    fn dlinfo(handle: u64, request: i32, mut info: u64) -> i32 = "dlinfo";
+}
+
+@target(os: "freebsd")
+priv extern service LibllvmFreeBsdOs {
     fn dlinfo(handle: u64, request: i32, mut info: u64) -> i32 = "dlinfo";
 }
 
@@ -99,12 +104,12 @@ priv fn libllvm_win_load_flags(path: str) -> u32 {
 priv const LIBLLVM_F_DUPFD_CLOEXEC: i32 = 1030i32
 priv const LIBLLVM_RTLD_DI_LINKMAP: i32 = 2i32
 priv const LIBLLVM_DLOPEN_FD_MAX_TRIES: u64 = 1024u64
-/// POSIX `dlopen` flag constants (Linux `RTLD_NOLOAD=4, RTLD_GLOBAL=256`; macOS `16, 8`).
+/// `dlopen` flags: Linux NOLOAD=4/GLOBAL=256; macOS 16/8; FreeBSD 8192/256.
 priv const LIBLLVM_RTLD_LAZY: i32 = 1i32
 priv const LIBLLVM_RTLD_NOW: i32 = 2i32
 priv fn libllvm_rtld_default() -> u64 { if std.os.linux() { 0u64 } else { 0xFFFF_FFFF_FFFF_FFFEu64 } }
-priv fn libllvm_rtld_global() -> i32 { if std.os.linux() { 256i32 } else { 8i32 } }
-priv fn libllvm_rtld_noload() -> i32 { if std.os.linux() { 4i32 } else { 16i32 } }
+priv fn libllvm_rtld_global() -> i32 { if std.os.target() is .Linux | .FreeBsd { 256i32 } else { 8i32 } }
+priv fn libllvm_rtld_noload() -> i32 { if std.os.target() is .FreeBsd { 8192i32 } else if std.os.linux() { 4i32 } else { 16i32 } }
 
 /// Looks up `LLVM<name>` in handle `h`, returning `0` if absent. Branches directly on
 /// `std.os.target() == std.os.Os.Windows` so `prune_target_blocks` drops POSIX symbols on Windows and Win32
@@ -351,6 +356,63 @@ priv enum LibllvmOpenAttempt {
     FailedPoisoned { err: LlvmFault }
 }
 
+/// FreeBSD's `fdlopen` may leave `dli_fname` null even for the correct image. Compare
+/// `dladdr`'s mapping base with `Link_map.l_base` (the first pointer, unlike `l_addr`).
+priv fn libllvm_freebsd_owns_symbol(handle: u64, symbol: u64) -> bool {
+    if std.os.target() is .FreeBsd {
+        if handle == 0u64 || symbol == 0u64 { return false }
+        let lm = 0u64
+        let rc = provide { LibllvmFreeBsdOs } { LibllvmFreeBsdOs.dlinfo(handle, LIBLLVM_RTLD_DI_LINKMAP, mut lm) }
+        if rc != 0i32 || lm == 0u64 { return false }
+        let info = LibllvmDlInfo { dli_fname: 0u64, dli_fbase: 0u64, dli_sname: 0u64, dli_saddr: 0u64 }
+        let ok = provide { LibllvmOs } { LibllvmOs.dladdr(symbol, mut info) }
+        ok != 0i32 && info.dli_fbase != 0u64
+            && std.rt.atomic_load_at<u64>(lm, std.sync.Ordering.Relaxed) == info.dli_fbase
+    } else {
+        false
+    }
+}
+
+/// `fdlopen(RTLD_NOLOAD)` identifies mapped libraries by device and inode. A fresh
+/// load uses the canonical name so rtld can expand the package's `$ORIGIN`.
+priv fn libllvm_freebsd_open_first(raw: i32, move key: LibllvmFileKey, path: str) -> LibllvmOpenAttempt needs { std.os.Libc } {
+    if std.os.target() is .FreeBsd {
+        let anywhere = libllvm_rtld_default()
+        let seen = provide { LibllvmOs } { LibllvmOs.dlsym(anywhere, "LLVMGetVersion") }
+        let newly_loaded = seen == 0u64
+        let probe_flags = LIBLLVM_RTLD_NOW | libllvm_rtld_noload()
+        let handle = if newly_loaded {
+            let flags = LIBLLVM_RTLD_NOW | libllvm_rtld_global()
+            let opened = match libllvm_dlopen_checked(key.canonical, flags, key, path) {
+                .Handle { handle } => handle
+                .Refused { err } => return .FailedClean { err }
+                .ChangedAfterOpen { err } => return .FailedPoisoned { err }
+            }
+            let probed = blood.dev.posix_fdlopen(raw, probe_flags)
+            if probed != 0u64 { libllvm_release_module_handle(probed) }
+            if probed != opened {
+                return .FailedPoisoned { err: LlvmFault { msg: "libLLVM at $path changed while loading" } }
+            }
+            opened
+        } else {
+            let probed = blood.dev.posix_fdlopen(raw, probe_flags)
+            if probed == 0u64 || probed == anywhere {
+                return .FailedClean { err: LlvmFault { msg: "an already-loaded libLLVM does not match $path" } }
+            }
+            probed
+        }
+        let symbol = provide { LibllvmOs } { LibllvmOs.dlsym(handle, "LLVMGetVersion") }
+        if !libllvm_freebsd_owns_symbol(handle, symbol) || (!newly_loaded && symbol != seen) {
+            let err = LlvmFault { msg: "$path does not define the expected LLVMGetVersion" }
+            if newly_loaded { return .FailedPoisoned { err } }
+            libllvm_release_module_handle(handle)
+            return .FailedClean { err }
+        }
+        return libllvm_finish_open(handle, move key, path, newly_loaded)
+    }
+    .FailedClean { err: LlvmFault { msg: "fdlopen refused $path" } }
+}
+
 /// Verifies on Linux that freshly opened `opened` maps the exact inode behind descriptor `raw` via
 /// a `link_map`-free `/proc/self/fd` `RTLD_NOW | RTLD_NOLOAD` probe. Always releases the extra
 /// reference returned by `RTLD_NOLOAD` when non-null; returns a fault on probe failure or mismatch
@@ -527,6 +589,7 @@ priv fn libllvm_posix_open_first(path: str) -> LibllvmOpenAttempt needs { std.os
         return LibllvmOpenAttempt.FailedClean { err: LlvmFault { msg: "dlopen refused $path" } }
     }
     let raw = fd.borrow().raw_fd()
+    if std.os.target() is .FreeBsd { return libllvm_freebsd_open_first(raw, move req_key, path) }
     let has_proc_fd = std.os.linux() && libllvm_exists("/proc/self/fd/$raw")
     let anywhere = libllvm_rtld_default()
     let seen = provide { LibllvmOs } { LibllvmOs.dlsym(anywhere, "LLVMGetVersion") }

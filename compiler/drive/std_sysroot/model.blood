@@ -681,7 +681,7 @@ priv fn k2_table_open_stat(dir: std.os.DirFd, leaf: str, limit: u64) -> Option<(
 }
 
 priv fn k2_table_stat_reusable(st: blood.drive_core.ProbeStat, now_sec: i64) -> bool {
-    (std.os.target() is .Linux | .MacOs) && st.ino != 0u64 && (st.mode & K2_TABLES_WRITABLE_BITS) == 0u16 && st.ctime_sec > 0i64 && now_sec > std.i64.MIN + 1i64 && st.ctime_sec < now_sec - 1i64
+    (std.os.target() is .Linux | .MacOs | .FreeBsd) && st.ino != 0u64 && (st.mode & K2_TABLES_WRITABLE_BITS) == 0u16 && st.ctime_sec > 0i64 && now_sec > std.i64.MIN + 1i64 && st.ctime_sec < now_sec - 1i64
 }
 
 /// Whether `st` is a directory an unprivileged cache walk may traverse: owned by `euid` or root,
@@ -697,7 +697,7 @@ priv fn k2_ancestor_ok(st: std.sys.CStat, euid: u32) -> bool {
 /// Validates and normalizes `cache_dir` into an absolute POSIX path whose segments are single
 /// leaves other than `.` and `..`, rewriting macOS `/tmp` and `/var` to their `/private` targets.
 priv fn k2_clean_cache_dir(cache_dir: str) -> Option<str> {
-    if !(std.os.target() is .Linux | .MacOs) { return Option<str>.None }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return Option<str>.None }
     let trimmed = std.path.trim_dir_in(std.path.host_flavor(), cache_dir)
     let clean: str = if std.os.target() is .MacOs {
         if trimmed == "/tmp" || trimmed.starts_with("/tmp/") {

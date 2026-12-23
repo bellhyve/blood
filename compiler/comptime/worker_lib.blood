@@ -337,7 +337,7 @@ priv const WK_MODE_PRIVATE: u16 = 0x01C0u16 // 0o700 (owner rwx only, no special
 /// setuid/setgid/sticky bits) for this UID. POSIX only: on Windows the mode carries no owner, so
 /// the path's owner and DACL answer instead (`blood.dev.win_path_private`).
 priv fn wk_owner_only(st: std.sys.CStat) -> bool {
-    std.os.target() is std.os.Os.Linux | std.os.Os.MacOs
+    (std.os.target() is .Linux | .MacOs | .FreeBsd)
         && (std.sys.stat_mode(st) & WK_MODE_PERM_MASK) == WK_MODE_PRIVATE
         && std.sys.stat_uid(st) == blood.dev.worker_uid()
 }
@@ -387,7 +387,8 @@ priv fn wk_lib_path_ok(path: str) -> bool needs { std.os.Libc, std.sys.Fs } {
 /// the canonical `libs` directory is opened without following a link and `fstat`-checked
 /// private, then the leaf is opened under it `O_NOFOLLOW | O_NONBLOCK` (no symlink leaf, no FIFO
 /// hang) and `fstat`-checked. Linux loads that very inode with `dlopen_verified_fd` (an unaliased
-/// `/proc/self/fd` slot reserved through the directory descriptor). macOS and Windows have no
+/// `/proc/self/fd` slot reserved through the directory descriptor), and FreeBSD uses `fdlopen`.
+/// macOS and Windows have no
 /// descriptor loader, so the leaf is checked by path (on Windows `lstat` and its owner and DACL,
 /// `blood.dev.win_path_private`, neither following a link or junction) and must still be the same
 /// file after loading (`wk_load_unchanged`); only this user can write the private directory
@@ -411,10 +412,14 @@ priv fn wk_open_pinned_lib(path: str) -> Result<WkPinnedLib, LoadLibFault> needs
     defer std.os.close_quiet(move fd)
     let pinned = fd.fstat() ?? std.sys.zero_stat()
     if !wk_lib_stat_ok(pinned) { return .Err(.NotPrivateRegularFile) }
-    if std.os.target() == std.os.Os.Linux {
-        let handle = match (try blood.dev_x64.dlopen_verified_fd(dir.raw_fd(), fd.borrow().raw_fd())) {
-            .Ok(h) => h,
-            .Err(f) => return .Err(.Load(f.reason)),
+    if std.os.target() is .Linux | .FreeBsd {
+        let handle = if std.os.target() is .FreeBsd {
+            blood.dev.posix_fdlopen(fd.borrow().raw_fd(), blood.dev.RTLD_NOW)
+        } else {
+            match (try blood.dev_x64.dlopen_verified_fd(dir.raw_fd(), fd.borrow().raw_fd())) {
+                .Ok(h) => h,
+                .Err(f) => return .Err(.Load(f.reason)),
+            }
         }
         let lib = match (try wx_adopt_lib(handle)) {
             .Ok(l) => l,

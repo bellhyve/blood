@@ -52,11 +52,23 @@ pub fn target_c_symbol_alias(t: LlvmTarget, symbol: str) -> Option<str> {
 pub fn target_lacks_c_symbol(t: LlvmTarget, symbol: str) -> bool {
     if target_is_darwin(t) {
         is_linux_only(symbol)
+    } else if target_is_freebsd(t) {
+        (is_darwin_only(symbol) || is_linux_only(symbol)) && !freebsd_has_c_symbol(symbol)
     } else if target_is_windows(t) || target_is_wasm(t) {
         is_darwin_only(symbol) || is_linux_only(symbol)
     } else {
         is_darwin_only(symbol)
     }
+}
+
+/// Whether `t` is FreeBSD.
+@budget(max_heap_allocs: 0)
+pub fn target_is_freebsd(t: LlvmTarget) -> bool { target_profile(t).os is TargetOsKind.FreeBsd }
+
+/// The names [[is_darwin_only]] and [[is_linux_only]] list that FreeBSD 15's libc also has.
+priv fn freebsd_has_c_symbol(symbol: str) -> bool {
+    symbol == "kqueue" || symbol == "pthread_main_np" || symbol == "issetugid" || symbol == "pipe2" || symbol == "eventfd"
+        || symbol == "sched_getaffinity" || symbol == "timerfd_create" || symbol == "timerfd_settime"
 }
 
 /// Darwin's own entry points (XNU/libSystem and Objective-C runtime). The emitter stubs each of

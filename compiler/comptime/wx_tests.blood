@@ -14,13 +14,13 @@ test "wx library handles validate names, resolve symbols, and round-trip raw slo
         .Err(.Symbol(_)) => (),
         .Err(_) => assert false,
     }
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     match (try wx_open_lib("/nonexistent/blood-comptime-missing.so")) {
         .Ok(l) => { let _ = wx_close_lib(move l); assert false }
         .Err(.Symbol(_)) => (),
         .Err(_) => assert false,
     }
-    let path = if std.os.target_os() == 1u8 { blood.dev.MAC_SYSTEM_LIB } else { "libc.so.6" }
+    let path = if std.os.target_os() == 1u8 { blood.dev.MAC_SYSTEM_LIB } else if std.os.freebsd() { "libc.so.7" } else { "libc.so.6" }
     let lib = wx_open_lib(path)?
     let found = (try wx_sym(lib, "malloc")) is .Ok(fp) && fp != 0u64
     let missing = (try wx_sym(lib, "blood_nonexistent_symbol_xyz_999")) is .Err(.Symbol(_))

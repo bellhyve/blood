@@ -437,14 +437,14 @@ priv fn remove_raw_leaf(base: str, leaf: [u8]) needs { std.os.Libc } fails { std
     bd.remove_tree_at_bytes(leaf)?
 }
 
-test "P1-3: --exclude-kernfs skips /dev on Linux and macOS without skipping user dirs named dev" {
+test "P1-3: --exclude-kernfs skips /dev on POSIX without skipping user dirs named dev" {
     {
         assert is_exact_dev_bytes("/dev") && is_exact_dev_bytes("/dev/") && is_exact_dev_bytes("///dev//")
         assert !is_exact_dev_bytes("/dev/null") && !is_exact_dev_bytes("/tmp/dev") && !is_exact_dev_bytes("dev") && !is_exact_dev_bytes("/")
     }
     provide { std.sys.SystemEnv, std.sys.SystemFs, std.os.FdAtSys, walk.DarwinBulkSys, std.os.Libc, std.tasks.Tasks = std.tasks.Tasks.Deterministic } {
         let kopts: ScanOpts = ScanOpts.default(); kopts.exclude_kernfs = true
-        if std.os.target_os() < 2u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             let krep: SummaryReport = unwrap_sum(scan_summary_str("/dev", kopts.clone_opts(), ReportOpts.default()))
             assert krep.excluded_count == 1u64 && krep.file_count == 0u64 && krep.error_count == 0u64 && krep.root_dsize == 0u64 && krep.root_asize == 0u64
             let (kt, ksc) = scan_at("/dev", kopts.clone_opts()); ksc.scan_all(mut kt)
@@ -559,7 +559,7 @@ test "Phase 1: cachedir_tag_stat_ok rejects Darwin SF_DATALESS and verify_cached
     provide { std.sys.SystemEnv, std.sys.SystemFs, std.sys.SystemProcess, std.os.FdAtSys, walk.DarwinBulkSys, std.os.Libc } {
         let root: str = fresh_dir("cachedir-sym")?
         defer { let _ = try std.os.remove_all(root) }
-        if std.os.target_os() < 2u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             std.sys.Fs.make_dir_all("$root/target_dir")?
             std.sys.Fs.write("$root/real.tag", std.bytes.of_str("$CACHEDIR_SIG\n# comment\n"))?
             run_ln(["-s", "$root/real.tag", "$root/target_dir/CACHEDIR.TAG"])?

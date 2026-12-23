@@ -285,7 +285,7 @@ pub fn same() -> bool {
 }
 
 test "admit_has_head_io_error propagates Denied as OpenFailed instead of MissingHead" {
-    if std.os.target_os() >= 2u8 || blood.drive_core.host_geteuid() == 0u32 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || blood.drive_core.host_geteuid() == 0u32 { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let root = std.os.temp_dir("/tmp", "admit-head-eacces")?
         std.os.mkdir_all("$root/missing")?
@@ -433,7 +433,7 @@ test "daemon_open_store restamps a reused resident session with the current owne
 }
 
 test "daemon_open keeps resident session on transient HEAD probe OpenFailed" {
-    if std.os.target_os() >= 2u8 || blood.drive_core.host_geteuid() == 0u32 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || blood.drive_core.host_geteuid() == 0u32 { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let dir = std.os.temp_dir(sse_tmp(), "daemon-open-eacces")?
         defer { std.os.remove_all(dir) ?? () }
@@ -484,7 +484,7 @@ test "daemon_open keeps resident session on transient HEAD probe OpenFailed" {
 }
 
 test "qv2_open_writer propagates Denied from the HEAD probe instead of treating it as missing" {
-    if std.os.target_os() >= 2u8 || blood.drive_core.host_geteuid() == 0u32 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || blood.drive_core.host_geteuid() == 0u32 { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let root = std.os.temp_dir("/tmp", "qv2-writer-eacces")?
         std.os.mkdir_all("$root/k2")?

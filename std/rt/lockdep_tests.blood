@@ -15,7 +15,7 @@ priv fn ld_cstr(s: str) -> u64 {
     buf
 }
 
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv shareable extern service LdTestThreadSym {
     @c_symbol("ld_test_pthread_entry") fn entry() -> std.ffi.CFn<u64>;
 }
@@ -352,7 +352,7 @@ test "raw futex and raw mutex primitives lock, unlock, wake, and time out withou
 }
 
 test "lockdep disabled by default maps 0 B and honors BLOOD_RT_LOCKDEP env when set" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     let env_mode: LockdepMode = lockdep_parse_env(rt_state_get(STATE_ENVIRON), EnvCase.Exact);
     if env_mode is LockdepMode.Off {
         provide { std.os.Libc, std.test.TrapChild } {
@@ -398,7 +398,7 @@ test "lockdep disabled by default maps 0 B and honors BLOOD_RT_LOCKDEP env when 
 }
 
 test "lockdep detects 2-lock AB-BA inversion with TRAP_DEADLOCK and cycle report" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     provide { std.os.Libc, std.test.TrapChild } {
         let (status, msg): (i32, str) = std.test.child_report(|| {
             let _ = child_enable_lockdep(LockdepMode.On);
@@ -419,7 +419,7 @@ test "lockdep detects 2-lock AB-BA inversion with TRAP_DEADLOCK and cycle report
 }
 
 test "lockdep detects 3-lock A-B-C-A cycle with TRAP_DEADLOCK" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     provide { std.os.Libc, std.test.TrapChild } {
         let (status, msg): (i32, str) = std.test.child_report(|| {
             let _ = child_enable_lockdep(LockdepMode.On);
@@ -440,7 +440,7 @@ test "lockdep detects 3-lock A-B-C-A cycle with TRAP_DEADLOCK" {
 }
 
 test "lockdep allows repeated same-order acquires, try_lock without inversion, and non-LIFO unlocks" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     provide { std.os.Libc, std.test.TrapChild } {
         let (status, msg): (i32, str) = std.test.child_report(|| { child_same_order_body() })?;
         assert ld_exited(status, 0i32) && msg.len() == 0u64;
@@ -448,7 +448,7 @@ test "lockdep allows repeated same-order acquires, try_lock without inversion, a
 }
 
 test "lockdep catches blocking lock(a) after successful try_lock(b) when a -> b exists" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     provide { std.os.Libc, std.test.TrapChild } {
         let (status, msg): (i32, str) = std.test.child_report(|| { child_try_lock_invert_body() })?;
         assert ld_exited(status, 101i32) && msg.contains("deadlock");
@@ -456,7 +456,7 @@ test "lockdep catches blocking lock(a) after successful try_lock(b) when a -> b 
 }
 
 test "lockdep retire clears stale ordering across address reuse and reclaims nodes/edges" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     provide { std.os.Libc, std.test.TrapChild } {
         let (status, msg): (i32, str) = std.test.child_report(|| {
             let g: u64 = child_enable_lockdep(LockdepMode.On);
@@ -495,7 +495,7 @@ test "lockdep retire clears stale ordering across address reuse and reclaims nod
 }
 
 test "lockdep reconciles stale held locks across @export unwind depth 2 -> 1 -> 2" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     provide { std.os.Libc, std.test.TrapChild } {
         let (status, msg): (i32, str) = std.test.child_report(|| {
             let _ = child_enable_lockdep(LockdepMode.On);
@@ -540,7 +540,7 @@ test "lockdep reconciles stale held locks across @export unwind depth 2 -> 1 -> 
 }
 
 test "lockdep thread_exit reuses slot and saturation emits a single warning without crashing" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     provide { std.os.Libc, std.test.TrapChild } {
         let (status, msg): (i32, str) = std.test.child_report(|| {
             let g: u64 = child_enable_lockdep(LockdepMode.On);
@@ -662,7 +662,7 @@ priv fn child_shared_poison_body() {
 }
 
 test "lockdep retires in-place Shared<Mutex> state on slab reuse and poisoned-box release" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     provide { std.os.Libc, std.test.TrapChild } {
         let (status, msg): (i32, str) = std.test.child_report(|| { child_shared_reuse_body() })?;
         assert ld_exited(status, 0i32) && msg.len() == 0u64;
@@ -690,7 +690,7 @@ test "lockdep retires in-place Shared<Mutex> state on slab reuse and poisoned-bo
 }
 
 test "lockdep reclaims TLS slots automatically across > 512 exited pthreads" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     provide { std.os.Libc, std.test.TrapChild } {
         let (status, msg): (i32, str) = std.test.child_report(|| {
             let g: u64 = child_enable_lockdep(LockdepMode.On);
@@ -748,7 +748,7 @@ priv fn child_startup_capture_worker(env_entry: str, want_strict: bool) {
 }
 
 test "lockdep startup capture stays 0 B until worker-thread first lock, silent on unavailable/unset, warns on map fail" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     provide { std.os.Libc, std.test.TrapChild } {
         let (status, msg): (i32, str) = std.test.child_report(|| { child_startup_capture_worker("BLOOD_RT_LOCKDEP=1", false) })?;
         assert ld_exited(status, 0i32) && msg.len() == 0u64;
@@ -889,7 +889,7 @@ priv fn child_fork_concurrent_locks_body() {
 }
 
 test "lockdep fork safety: child does not deadlock when parent worker holds G_LOCK or locks concurrently" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     provide { std.os.Libc, std.test.TrapChild } {
         let (status, msg): (i32, str) = std.test.child_report(|| { child_fork_under_glock_body() })?;
         assert ld_exited(status, 0i32) && msg.len() == 0u64;
@@ -901,7 +901,7 @@ test "lockdep fork safety: child does not deadlock when parent worker holds G_LO
 }
 
 test "lockdep skips mutex_lock_no_hint_at cycle check while TLS_UNWIND_TRAP_CODE is non-zero" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     provide { std.os.Libc, std.test.TrapChild } {
         let (status, msg): (i32, str) = std.test.child_report(|| {
             let _ = child_enable_lockdep(LockdepMode.On);
@@ -1100,7 +1100,7 @@ priv fn child_unwind_skips_try_lock_and_unlock_body() {
 }
 
 test "lockdep skips try_lock and unlock notify during scope unwind and reconciles cleanly" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     provide { std.os.Libc, std.test.TrapChild } {
         let (status, msg): (i32, str) = std.test.child_report(|| { child_unwind_skips_try_lock_and_unlock_body() })?;
         assert ld_exited(status, 0i32) && msg.len() == 0u64;
@@ -1166,7 +1166,7 @@ priv fn child_embedded_and_channel_retire_body() {
 }
 
 test "lockdep retires embedded Shared<Wrapper> mutexes, moved inline Mutexes, and ChanCell mutexes" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     provide { std.os.Libc, std.test.TrapChild } {
         let (status, msg): (i32, str) = std.test.child_report(|| { child_embedded_and_channel_retire_body() })?;
         assert ld_exited(status, 0i32) && msg.len() == 0u64;
@@ -1190,7 +1190,7 @@ test "lockdep retires embedded Shared<Wrapper> mutexes, moved inline Mutexes, an
 }
 
 test "lockdep saturated thread still retires shared mutexes and failed TLS key bind does not leak slots" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     provide { std.os.Libc, std.test.TrapChild } {
         let (status, msg): (i32, str) = std.test.child_report(|| {
             let g: u64 = child_enable_lockdep(LockdepMode.On);
@@ -1244,7 +1244,7 @@ test "lockdep saturated thread still retires shared mutexes and failed TLS key b
     }
 }
 
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv shareable extern service LdTestAtforkSym {
     @c_symbol("ld_test_prepare_reenter") fn prepare() -> std.ffi.CFn<u64>;
 }
@@ -1257,7 +1257,7 @@ priv fn ld_test_prepare_reenter() {
 }
 
 test "lockdep child-only atfork avoids prepare/init deadlocks, handles TS_IN_LOCKDEP, and fails closed" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     provide { std.os.Libc, std.test.TrapChild } {
         // 1. Real fork() while READY with an earlier-registered prepare callback taking a Blood
         //    mutex, AND with this thread holding an instrumented lock across fork().
@@ -1366,7 +1366,7 @@ test "lockdep child-only atfork avoids prepare/init deadlocks, handles TS_IN_LOC
 }
 
 test "lockdep sweeps stale parent-PID BUSY and ATFORK_INIT latches across pre-registration fork" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     provide { std.os.Libc, std.test.TrapChild } {
         // Trigger one-time sanitizer init before probing `LD_HOOK_ATFORK_REG` so `child_report`'s
         // first buffer allocation cannot lazily install `lockdep_atfork_child` mid-test.
@@ -1457,7 +1457,7 @@ test "lockdep sweeps stale parent-PID BUSY and ATFORK_INIT latches across pre-re
 }
 
 test "lockdep G_NEXT_MUTEX_ID saturates without wraparound, warns once, and persists across fork" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     provide { std.os.Libc, std.test.TrapChild } {
         let (status, msg): (i32, str) = std.test.child_report(|| {
             // Sequential tagged IDs preserve low bits instead of collapsing in `>> 3`.
@@ -1502,7 +1502,7 @@ test "lockdep G_NEXT_MUTEX_ID saturates without wraparound, warns once, and pers
 }
 
 test "lockdep retires CancelHub stack locks on nested and root scope exit" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     provide { std.os.Libc, std.test.TrapChild } {
         let (status, msg): (i32, str) = std.test.child_report(|| {
             let g: u64 = child_enable_lockdep(LockdepMode.On);
@@ -1577,7 +1577,7 @@ priv fn child_cancel_source_retire_body() {
 }
 
 test "lockdep retires CancelSource heap hub lock on final close" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     provide { std.os.Libc, std.test.TrapChild } {
         let (status, msg): (i32, str) = std.test.child_report(|| { child_cancel_source_retire_body() })?;
         assert ld_exited(status, 0i32) && msg.len() == 0u64;
@@ -1598,7 +1598,7 @@ priv fn ld_test_install_raw_ready_graph(pid: u32) -> u64 {
 }
 
 test "lockdep sweeps stale parent-PID READY latch with held G_LOCK across fork" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     provide { std.os.Libc, std.test.TrapChild } {
         let _ = rt_sanitize_flags();
         let already_reg: bool = (std.rt.atomic_load_at<u32>(root_at(ROOT_LOCKDEP_HOOKS), std.sync.Ordering.Acquire) & LD_HOOK_ATFORK_REG) != 0u32;
@@ -1764,7 +1764,7 @@ test "lockdep mutex works inside @budget(max_steps) function" {
 }
 
 test "lockdep guards G_LOCK_OWNER and TS_IN_LOCKDEP across init, retire, release, and fork reset" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     provide { std.os.Libc, std.test.TrapChild } {
         let (status, msg): (i32, str) = std.test.child_report(|| {
             let g: u64 = child_enable_lockdep(LockdepMode.On);
@@ -1953,7 +1953,7 @@ test "lockdep guards G_LOCK_OWNER and TS_IN_LOCKDEP across init, retire, release
 }
 
 test "lockdep_dispatch_run recovers owner across READY and OFF states, clears wake flag, and preserves outer re-entry" {
-    if std.os.target_os() >= 2u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     let shm: u64 = provide { std.rt.RtSys } {
         std.rt.RtSys.mmap(
             0u64, 4096u64, std.rt.PROT_READ | std.rt.PROT_WRITE,
@@ -2136,7 +2136,7 @@ test "lockdep_dispatch_run recovers owner across READY and OFF states, clears wa
 }
 
 test "lockdep G_LOCK_CLOSED stays absorbing across late unlock and slow-path waiters" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     provide { std.os.Libc, std.test.TrapChild } {
         let (st, msg): (i32, str) = std.test.child_report(|| {
             let g: u64 = rt_alloc(4096u64);
@@ -2209,7 +2209,7 @@ test "lockdep G_LOCK_CLOSED stays absorbing across late unlock and slow-path wai
 }
 
 test "lockdep_after_acquire resolves active thread on ts == 0 and honors LOCKDEP_TLS_OFF" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     provide { std.os.Libc, std.test.TrapChild } {
         let (st, msg): (i32, str) = std.test.child_report(|| {
             // Disabled graph: ts == 0 caches LOCKDEP_TLS_OFF without mapping a graph.

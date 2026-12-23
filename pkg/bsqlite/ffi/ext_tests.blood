@@ -367,8 +367,8 @@ priv fn ext_ln_s(target: str, link: str) needs { std.sys.Process } fails { std.s
 }
 
 test "ffi_ext open_v2 follows symlinks by default and rejects them with NOFOLLOW" {
-    assert std.os.target_os() <= 3u8
-    if std.os.target_os() == 0u8 || std.os.target_os() == 1u8 {
+    assert std.os.target_os() <= 4u8
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         provide { std.sys.SystemFs, std.sys.SystemProcess } {
             let (pid, nonce) = std.sys.Fs.temp_seed("b2_bsqlite_ext")
             let dir: str = "/tmp/b2_bsqlite_ext_${pid}_${nonce}"
@@ -884,6 +884,7 @@ priv fn ext_ac_txn(db: u64) -> (u32, u32) {
 }
 
 test "ffi_ext get_autocommit tracks explicit transactions independently of pager txn_state" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         // Invalid handle fails misuse and zeroes the output slot.
         let bad_ac = 7u32

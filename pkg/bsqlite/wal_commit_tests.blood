@@ -45,7 +45,7 @@ test "wal_cksum matches scalar reference across 4 KiB blocks, tails and non-zero
 }
 
 test "WAL EXCLUSIVE autocommit, rollback and EXCLUSIVE->NORMAL handoff preserve all committed rows" {
-    if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.sys.SystemFs, std.sys.SystemEnv } {
         let tmp = std.r#test.TempDir.with_prefix("bsq-w8-excl")?
         defer std.r#test.TempDir.close_quiet(move tmp)
@@ -82,7 +82,7 @@ test "WAL EXCLUSIVE autocommit, rollback and EXCLUSIVE->NORMAL handoff preserve 
 }
 
 test "WAL multi-frame batch commit past 64 frames (>256 KiB) writes valid WAL and rebuilds across readers" {
-    if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.sys.SystemFs, std.sys.SystemEnv } {
         let tmp = std.r#test.TempDir.with_prefix("bsq-w8-batch")?
         defer std.r#test.TempDir.close_quiet(move tmp)
@@ -185,6 +185,7 @@ test "SimFs EIO during fresh NORMAL WAL generation resets handoff and drains par
 }
 
 test "sample_published, mapped, and validate_shm_frontier propagate EIO and reject torn headers" {
+    if !shared_wal_supported() { return }
     provide { DrDisk } {
         provide { std.sys.SimFs } {
             let db = Database.open_writer("/db", "/")?
@@ -218,7 +219,7 @@ test "sample_published, mapped, and validate_shm_frontier propagate EIO and reje
 }
 
 test "publish_index_frames_after rejects stale prev_hint mxFrame and iChange" {
-    if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.sys.SystemFs, std.sys.SystemEnv } {
         let tmp = std.r#test.TempDir.with_prefix("bsq-w8-hint")?
         defer std.r#test.TempDir.close_quiet(move tmp)

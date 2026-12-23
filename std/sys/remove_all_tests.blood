@@ -1,7 +1,7 @@
 namespace std
 
 test "remove_all needs no read permission on empty directories, including after deferred descent" {
-    if std.os.target_os() >= 2 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs } {
         let root = std.os.temp_dir("/tmp", "rm_unreadable")?
         defer { let _ = try std.os.remove_all(root) }
@@ -24,7 +24,7 @@ test "remove_all needs no read permission on empty directories, including after 
 }
 
 test "deferred removal stays under the opened root when its path is replaced" {
-    if std.os.target_os() >= 2 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs } {
         let tmp = std.os.temp_dir("/tmp", "rm_anchor")?
         defer { let _ = try std.os.remove_all(tmp) }

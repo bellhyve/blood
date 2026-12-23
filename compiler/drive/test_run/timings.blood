@@ -49,7 +49,7 @@ pub enum TestTimingsMode {
 }
 
 pub fn test_timings_mode_for(listing: bool, cold: bool, frozen: bool, system_fs: bool, db_non_empty: bool) -> TestTimingsMode {
-    test_timings_mode_for_os(listing, cold, frozen, system_fs, db_non_empty, std.os.target() is .Linux | .MacOs)
+    test_timings_mode_for_os(listing, cold, frozen, system_fs, db_non_empty, std.os.target() is .Linux | .MacOs | .FreeBsd)
 }
 
 pub fn test_timings_mode_for_os(listing: bool, cold: bool, frozen: bool, system_fs: bool, db_non_empty: bool, can_persist: bool) -> TestTimingsMode {

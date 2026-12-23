@@ -935,7 +935,7 @@ test "Uring: copy_buf_into and recycle_buf ignore out-of-range buffer ids withou
     assert (uring_load_u32(pbuf_ring + 16u64, 12u64) & 0xffffu32) == 0u32;
 }
 
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv shareable extern service UringTestProcSys {
     fn fork() -> i32 = "fork";
     fn waitpid(pid: i32, mut status: std.sys.SpawnStatus, options: i32) -> i32 fails { std.os.Errno } = "waitpid";

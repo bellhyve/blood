@@ -26,7 +26,7 @@ priv const SHA1_HWCAP_MASK: u64 = 32
 priv enum Sha1Mode { Off, Direct, ProbeArm, ProbeX86 }
 
 priv fn sha1_target_is_x86(target: LlvmTarget) -> bool {
-    target is LlvmTarget.X86_64Linux || target is LlvmTarget.X86_64MacOs || target is LlvmTarget.X86_64Windows
+    target is LlvmTarget.X86_64Linux || target is LlvmTarget.X86_64MacOs || target is LlvmTarget.X86_64Windows || target is LlvmTarget.X86_64FreeBsd
 }
 
 /// Whether the target attributes disable SHA-1/SHA-2/crypto (or x86-64 SHA-NI / SSSE3 / SSE4.1 /

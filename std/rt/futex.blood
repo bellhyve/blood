@@ -5,7 +5,7 @@ namespace std.rt;
 /// Darwin `__ulock_wait` resolved lazily via `dlsym(DARWIN_RTLD_DEFAULT, "__ulock_wait")` so
 /// both targets link cleanly at `-O0` and `-O3` without extra link flags, and POSIX `nanosleep` for the
 /// bounded backoff used when a native timed wait is absent or fails persistently.
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv shareable extern service WaitSys {
     @target(os: "linux") fn futex_wait(
         nr: i64,
@@ -16,9 +16,31 @@ priv shareable extern service WaitSys {
         uaddr2: u64,
         val3: u32,
     ) -> i64 = "syscall";
+    @target(os: "freebsd") fn umtx_op(
+        obj: u64,
+        op: i32,
+        val: u64,
+        timeout_size: u64,
+        mut timeout: UmtxTime,
+    ) -> i32 = "_umtx_op";
     @target(os: "macos") @indirect priv fn call_ulock_wait(fp: u64, op: u32, addr: u64, val: u64, timeout_us: u32) -> i32;
-    @target(os: "linux", os: "macos") fn nanosleep(mut req: std.os.Timespec, mut rem: std.os.Timespec) -> i32 = "nanosleep";
+    @target(os: "linux", os: "macos", os: "freebsd") fn nanosleep(mut req: std.os.Timespec, mut rem: std.os.Timespec) -> i32 = "nanosleep";
 }
+
+/// FreeBSD `struct _umtx_time` (`<sys/_umtx.h>`): `flags` 0 makes the timeout relative to `clockid`.
+@repr(C)
+priv struct UmtxTime {
+    sec: i64,
+    nsec: i64,
+    flags: u32,
+    clockid: u32,
+}
+
+/// FreeBSD `UMTX_OP_WAIT_UINT_PRIVATE` (`<sys/umtx.h>`), and the `errno` values it answers.
+priv const UMTX_OP_WAIT_UINT_PRIVATE: i32 = 15i32;
+priv const UMTX_TIME_BYTES: u64 = 24u64;
+priv const FREEBSD_EINTR: i32 = 4i32;
+priv const FREEBSD_ETIMEDOUT: i32 = 60i32;
 
 /// Timed futex / Darwin `__ulock_wait` constants (matching `llvm_rt_glue.blood`).
 /// `ULOCK_WAIT_OP` = `UL_COMPARE_AND_WAIT` (`1`) | `ULF_NO_ERRNO` (`0x0100_0000`), so Darwin
@@ -388,6 +410,25 @@ priv fn native_wait_once(addr: u64, expected: u32, chunk_ns: u64) -> WaitOutcome
         };
         let err: i32 = if rc == -1i64 { rt_posix_errno(0i32) } else { 0i32 };
         classify_linux_futex_wait(rc, err)
+    } else if std.os.target() is .FreeBsd {
+        let ts: UmtxTime = UmtxTime {
+            sec: (chunk_ns / 1_000_000_000u64).to_i64(),
+            nsec: (chunk_ns % 1_000_000_000u64).to_i64(),
+            flags: 0u32,
+            clockid: std.os.CLOCK_MONOTONIC.to_u32(),
+        };
+        let rc: i32 = provide { WaitSys } {
+            WaitSys.umtx_op(addr, UMTX_OP_WAIT_UINT_PRIVATE, expected.to_u64(), UMTX_TIME_BYTES, mut ts)
+        };
+        if rc == 0i32 { return WaitOutcome.Woken }
+        let err: i32 = rt_posix_errno(0i32);
+        if err == FREEBSD_ETIMEDOUT {
+            WaitOutcome.Timeout
+        } else if err == FREEBSD_EINTR {
+            WaitOutcome.Retry
+        } else {
+            WaitOutcome.Unsupported
+        }
     } else if std.os.target_os() == 1u8 {
         let us: u32 = darwin_ulock_chunk_us(chunk_ns);
         let fp: u64 = ulock_wait_fp();

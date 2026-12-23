@@ -811,8 +811,9 @@ test "e2e subprocess benchmark verifies parity PASS, ABBA rusage telemetry, bina
         assert rep.results[0].resources.minor_faults_median.is_some()
         assert rep.results[0].resources.page_faults_median.is_some()
         // Native wait4 rusage captured real non-zero Peak RSS & binary metadata
-        assert rep.results[0].resources.peak_rss_median_bytes > 0
-        assert rep.results[1].resources.peak_rss_median_bytes > 0
+        // (FreeBSD samples a process's peak on clock ticks, so a child this short can report zero).
+        assert std.os.freebsd() || rep.results[0].resources.peak_rss_median_bytes > 0
+        assert std.os.freebsd() || rep.results[1].resources.peak_rss_median_bytes > 0
         assert rep.results[0].binary.is_some()
         assert rep.results[1].speedup.is_some() && !rep.results[1].disqualified
     }
@@ -2454,6 +2455,8 @@ test "e2e per-child peak RSS is not polluted by larger prior child or parent RSS
 
         let tiny_res: ResourceStats = rep.results[1].resources
         let sh_res: ResourceStats = rep.results[2].resources
+        // FreeBSD samples a process's peak on clock ticks, so children this short can report zero.
+        if std.os.freebsd() { assert tiny_res.peak_rss_median_bytes < 8_388_608u64; return }
         if tiny_res.peak_rss_median_bytes == 0u64 {
             assert std.os.linux()
             assert tiny_res.peak_rss_floor_bytes is .Some(f) && f >= 12_582_912u64
@@ -3938,6 +3941,8 @@ test "pr3 r2 ingest later missing digest and predecessor remap on --name reorder
         assert resolved.paths == [canonicalize_existing_path(rel_so)]
         assert resolved.unresolved == ["libmiss.so", "libabsent.so"]
 
+        // FreeBSD's loader refuses to run anything under a missing LD_PRELOAD; only Linux scans deps.
+        if std.os.freebsd() { return }
         let mock_ldd: str = "$bin_d/ldd"
         let script: str = "#!/bin/sh\necho \"\tlibenv.so => $$LD_LIBRARY_PATH/libenv.so (0x1)\"\necho \"\t./librel.so (0x2)\"\necho \"\tlibaud.so => $$LD_AUDIT (0x3)\"\nif [ \"$$(pwd -P)\" != \"$$(cd '$work' && pwd -P)\" ]; then exit 9; fi\n"
         std.fs_ops.write_atomic(mock_ldd, std.bytes.of_str(script))?

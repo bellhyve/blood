@@ -174,15 +174,15 @@ test "a listed block is one of its slab's own, and an address off the slab reads
 /// The advice [[slab_release]] gives the host: Linux's `MADV_DONTNEED` zeroes and reclaims a
 /// slab's pages at once, while Darwin's `4` is a lazy no-op that leaves them counted in the
 /// process's resident size until the kernel wants them, so Darwin takes `MADV_FREE_REUSABLE`.
-test "a release asks Linux for MADV_DONTNEED (4) and Darwin for MADV_FREE_REUSABLE (7)" {
-    if std.os.linux() { assert SLAB_MADV_RELEASE == 4 } else { assert SLAB_MADV_RELEASE == 7 }
+test "a release asks Linux for MADV_DONTNEED (4) FreeBSD for MADV_FREE (5) and Darwin for MADV_FREE_REUSABLE (7)" {
+    if std.os.linux() { assert SLAB_MADV_RELEASE == 4 } else if std.os.freebsd() { assert SLAB_MADV_RELEASE == 5 } else { assert SLAB_MADV_RELEASE == 7 }
 }
 
 /// A chunk every slab of which came back gives its whole 1 MiB back to the host, mapping and all: a
 /// run of threads (a fresh one per `par_map` wave) would otherwise leave one 1 MiB VMA per wave
 /// mapped for good. It stays a slab chunk until its last slab is back.
 test "a chunk every slab of which came back gives its mapping back" {
-    if std.os.linux() { assert SLAB_MADV_RELEASE == 4 } else { assert SLAB_MADV_RELEASE == 7 }
+    if std.os.linux() { assert SLAB_MADV_RELEASE == 4 } else if std.os.freebsd() { assert SLAB_MADV_RELEASE == 5 } else { assert SLAB_MADV_RELEASE == 7 }
     let at = slab_chunk_new()
     assert at != 0u64
     slab_chunk_drop(at, SLAB_CHUNK_SLABS - 1u64)

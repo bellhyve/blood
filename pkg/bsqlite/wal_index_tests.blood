@@ -67,6 +67,7 @@ test "wal index: the advertised last commit must validate; failed open releases 
 }
 
 test "wal index: a shared main owner without a visible index cannot authorize an offline scan" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         let _ = write_test_script("PRAGMA journal_mode=WAL; CREATE TABLE t(x); INSERT INTO t VALUES(9)")?
         let stock: std.os.Fd = std.sys.Fs.open("/db", .Read)?
@@ -104,6 +105,7 @@ priv fn wi_scan_pager(path: str, wal: str) -> Pager needs { std.sys.Fs } fails {
 }
 
 test "wal index: the first reader rebuilds the SQLite index, pins its end and retires the name" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         let _ = write_test_script("PRAGMA journal_mode=WAL; CREATE TABLE t(x); INSERT INTO t VALUES(9); UPDATE t SET x=10")?
         let wal: Vec<u8> = std.sys.Fs.read("/db-wal")?
@@ -141,6 +143,7 @@ test "wal index: the first reader rebuilds the SQLite index, pins its end and re
 }
 
 test "wal index: the shared map and the single checked pass agree on every page" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         let sql = "PRAGMA journal_mode=WAL; CREATE TABLE t(id INTEGER PRIMARY KEY, v TEXT)"
         let pad = "abcdefghij".repeat(90)
@@ -194,6 +197,7 @@ test "wal index: the shared map and the single checked pass agree on every page"
 }
 
 test "wal index: an uncommitted overwrite never hides the committed frame beneath it" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         std.sys.Fs.write("/u", h_fixture(FIXTURE_WAL_DB))?
         let w = h_wal_header(4096, 7, 9)
@@ -238,6 +242,7 @@ test "wal index: a live index without page numbers for its frames falls back to 
 
 
 test "wal index: shared hash lookup rejects out-of-range slots above region capacity" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         // A header-only commit last, so the lookup of page 2 probes the hash.
         let _ = write_test_script("PRAGMA journal_mode=WAL; CREATE TABLE t(x); INSERT INTO t VALUES(9); UPDATE t SET x=10; PRAGMA user_version=1")?

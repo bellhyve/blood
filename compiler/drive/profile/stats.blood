@@ -13,6 +13,7 @@ priv fn prof_detect_cpu_for(target_os: u8, cpu: std.os.CpuArch) -> Option<str> {
 }
 
 priv fn prof_detect_cpu() -> str needs { std.os.Libc } {
+    if std.os.target() is .FreeBsd { return "freebsd-x86_64" }
     if std.os.target_os() != 0u8 {
         return prof_detect_cpu_for(std.os.target_os(), std.os.host_cpu()) ?? "unknown"
     }
@@ -507,7 +508,7 @@ pub fn profile_symbolize_alloc_callers(bin_path: str, cc_path: str, glue_labels:
         for pc in pcs { addrs.push(pc) }
     }
     if addrs.len() == 0u64 { return Option.None }
-    let load_addr: u64 = if std.os.target_os() == 0u8 {
+    let load_addr: u64 = if std.os.target() is .Linux | .FreeBsd {
         prof_alloc_linux_load_bias(bin_path, ps.load_base)
     } else {
         ps.load_base
@@ -565,7 +566,7 @@ priv fn prof_env_with_stats(base_env: Vec<str>, fd: i32, sites: bool, live: bool
 }
 
 priv fn prof_read_stats_file(path: str) -> Option<str> needs { std.os.Libc } {
-    if std.os.target_os() >= 2u8 { return Option<str>.None }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return Option<str>.None }
     let pre = try {
         provide { std.sys.SystemFs } { std.sys.Fs.lstat(path)? }
     } catch { std.sys.IoError { .. } => return Option<str>.None }

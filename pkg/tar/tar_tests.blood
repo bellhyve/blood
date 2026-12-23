@@ -1233,7 +1233,7 @@ test "an archive written by pkg/tar extracts with system tar, names, links and b
         let probe_link: str = td.join("sym-probe")?
         let can_symlink: bool = std.r#test.try_make_file_link(probe_link, "hello.txt")?
         if can_symlink { std.sys.Fs.remove(probe_link)? }
-        let is_posix: bool = std.os.target_os() < 2u8
+        let is_posix: bool = std.os.target() is .Linux | .MacOs | .FreeBsd
         let long_dir: str = std.text.repeat("a", 60)
         let long_leaf: str = std.text.repeat("b", 55)
         let long_path: str = "dir/sub/${long_dir}/${long_leaf}.txt"
@@ -1308,7 +1308,7 @@ test "an archive written by pkg/tar extracts with system tar, names, links and b
 /// leaf < MAX_PATH on Windows), a UTF-8 disk name on POSIX, relative symlinks when permitted, and
 /// a 200 KiB file.
 priv fn tar_fixture_full(src: str) -> Vec<Got> needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { std.sys.IoError } {
-    let is_posix: bool = std.os.target_os() < 2u8
+    let is_posix: bool = std.os.target() is .Linux | .MacOs | .FreeBsd
     let long_dir: str = std.text.repeat("a", 60)
     let long_leaf: str = std.text.repeat("b", 55)
     let split_path: str = "sub/${long_dir}/${long_leaf}.txt"

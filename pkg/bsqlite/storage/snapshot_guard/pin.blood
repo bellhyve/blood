@@ -197,7 +197,7 @@ priv fn guard_same_shm(f: Files, shm: FileRef) -> std.sys.Stat needs { std.sys.F
 
 priv fn guard_unlock(raw: i32, start: u64, len: u64) needs { std.sys.Fs } fails { Error } {
     match fd_io(raw, |fd: std.os.Fd| -> Result<(), std.sys.IoError> {
-        try std.sys.Fs.lock(fd, .RangeUnlock { start, len })
+        try std.sys.Fs.lock(fd, guard_lock_mode(fd, .RangeUnlock { start, len }))
     }) {
         .Ok(_) => (),
         .Err(e) => fail guard_lock_error(e),

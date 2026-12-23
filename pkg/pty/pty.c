@@ -1,4 +1,4 @@
-/* POSIX PTY helper for `pkg/pty` (Linux and macOS).
+/* POSIX PTY helper for `pkg/pty` (Linux, macOS and FreeBSD).
  * Keeps post-fork child setup strictly async-signal-safe (zero heap allocation,
  * direct `execve` PATH walk, CLOEXEC error pipe) and reads platform `TIOCSWINSZ`
  * / `TIOCSCTTY` / `struct winsize` definitions straight from system headers. */
@@ -28,6 +28,12 @@
 #include <limits.h>
 #include <sys/proc.h>
 #include <sys/proc_info.h>
+#elif defined(__FreeBSD__)
+#include <sys/param.h>
+#include <sys/proc.h>
+#include <sys/sysctl.h>
+#include <sys/user.h>
+extern char **environ;
 #else
 #include <dirent.h>
 #include <sys/vfs.h>
@@ -444,6 +450,42 @@ static size_t signal_session_others_once(
     free(pids);
     return added;
 }
+#elif defined(__FreeBSD__)
+static size_t signal_session_others_once(
+    pid_t sid, pid_t self_pid, pid_t self_pgid, pid_t self_sid, int sig,
+    pgrp_set *seen
+) {
+    (void)self_sid;
+    const int mib[] = { CTL_KERN, KERN_PROC, KERN_PROC_SESSION, sid };
+    size_t size = 0;
+    if (sysctl(mib, 4, NULL, &size, NULL, 0) < 0 || size == 0) return 0u;
+    struct kinfo_proc *procs = malloc(size);
+    if (procs == NULL) return 0u;
+    size_t added = 0u;
+    if (sysctl(mib, 4, procs, &size, NULL, 0) == 0 && size % sizeof(*procs) == 0) {
+        for (size_t i = 0; i < size / sizeof(*procs); ++i) {
+            const struct kinfo_proc *p = &procs[i];
+            if (p->ki_structsize != sizeof(*p)) break;
+            if (p->ki_pid <= 1 || p->ki_pid == sid || p->ki_pid == self_pid || p->ki_stat == SZOMB
+                || p->ki_sid != sid || p->ki_pgid <= 1 || p->ki_pgid == sid
+                || p->ki_pgid == self_pgid || pgrp_set_contains(seen, p->ki_pgid)) continue;
+            /* Revalidate identity and group membership after the session snapshot. */
+            const int one[] = { CTL_KERN, KERN_PROC, KERN_PROC_PID, p->ki_pid };
+            struct kinfo_proc live;
+            size_t live_size = sizeof(live);
+            if (sysctl(one, 4, &live, &live_size, NULL, 0) == 0
+                && live_size == sizeof(live) && live.ki_structsize == sizeof(live)
+                && live.ki_stat != SZOMB && live.ki_pid == p->ki_pid
+                && live.ki_sid == sid && live.ki_pgid == p->ki_pgid
+                && live.ki_start.tv_sec == p->ki_start.tv_sec
+                && live.ki_start.tv_usec == p->ki_start.tv_usec) {
+                added += signal_session_pgrp(sid, self_pgid, p->ki_pgid, sig, seen);
+            }
+        }
+    }
+    free(procs);
+    return added;
+}
 #else
 static int parse_stat_long(const char **cur, long *out) {
     const char *s = *cur;
@@ -744,7 +786,7 @@ int32_t blood_pty_spawn(
         goto fail;
     }
     struct winsize ws = unpack_winsize(size_cells, size_pixels);
-#if defined(__linux__)
+#if defined(__linux__) || defined(__FreeBSD__)
     if (pipe2(err_pipe, O_CLOEXEC) < 0) {
         err = errno ? errno : EIO;
         goto fail;

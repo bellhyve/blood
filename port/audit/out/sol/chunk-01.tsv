@@ -1,0 +1,603 @@
+S0001	NONE	ok	high	Explicit Windows/Wasm datagram rejection already excludes FreeBSD.
+S0002	NONE	ok	high	Windows positioned read is skipped; native pread is used.
+S0003	NONE	ok	high	Explicit Windows/Wasm rejection already excludes FreeBSD.
+S0004	POSIX	ok	high	Tag 4 preserves raw POSIX argv matching: matches_core only disables it for tag 2.
+S0005	POSIX	ok	high	Tag 4 preserves raw POSIX argv matching through matches_bytes_target.
+S0006	NONE	ok	high	Wasm-only narrow SIMD path; FreeBSD amd64 uses native kernels.
+S0007	NONE	ok	high	Wasm-only hash path; FreeBSD amd64 uses native kernels.
+S0008	NONE	ok	high	Wasm-only subtree path is skipped on FreeBSD amd64.
+S0009	NONE	ok	high	The exclusion of Wasm leaves the native eight-way path enabled.
+S0010	NONE	ok	high	Wasm CRC table branch is skipped; native amd64 CRC selection remains.
+S0011	NONE	ok	high	Win32 VirtualAlloc branch is already skipped.
+S0012	NONE	ok	high	Wasm no-mmap branch is skipped; native mmap remains selected (sys/sys/mman.h).
+S0013	DARWIN	ok	high	FreeBSD strerror uses "Unknown error: N" outside its table (lib/libc/string/strerror.c).
+S0014	OWN	error	high	Add FreeBSD errno lookup: EPROTO=92 and ENOTSUP=EOPNOTSUPP=45 (sys/sys/errno.h).
+S0015	OWN	wrong	high	FreeBSD EBUSY text is "Device busy", neither existing choice (lib/libc/gen/errlst.c; code 16 in sys/sys/errno.h).
+S0016	NONE	ok	high	Windows-only rejection; FreeBSD should reach openat.
+S0017	NONE	ok	high	Windows-only rejection; FreeBSD should reach mkdirat.
+S0018	NONE	ok	high	Windows-only rejection; FreeBSD should reach fstatat with its own CStat layout.
+S0019	NONE	ok	high	Windows/Wasm-only rejection; FreeBSD has faccessat.
+S0020	NONE	ok	high	Windows-only rejection; FreeBSD has unlinkat.
+S0021	NONE	ok	high	Windows-only rejection; FreeBSD has linkat.
+S0022	NONE	ok	high	Windows/Wasm-only rejection; FreeBSD has renameat.
+S0023	NONE	ok	high	Windows/Wasm-only rejection; FreeBSD has readlinkat.
+S0024	NONE	ok	high	Windows/Wasm-only rejection; FreeBSD has symlinkat.
+S0025	NONE	ok	high	Windows/Wasm-only rejection; FreeBSD has utimensat.
+S0026	OFF	ok	high	Linux statx syscall remains unavailable; use fstatat elsewhere.
+S0027	NONE	ok	high	Win32 relative-open adapter is already skipped.
+S0028	NONE	ok	high	Win32 stat adapter is already skipped.
+S0029	NONE	ok	high	Win32 unlink adapter is already skipped.
+S0030	DARWIN	ok	high	O_NOFOLLOW=0x100 on FreeBSD too (sys/sys/fcntl.h).
+S0031	OWN	wrong	high	O_DIRECTORY=0x20000 on FreeBSD (sys/sys/fcntl.h).
+S0032	NONE	ok	high	Win32 directory sync adapter is already skipped.
+S0033	LINUX	wrong	high	Use fsync on directories; Darwin F_FULLFSYNC is absent (sys/sys/fcntl.h; sys/kern/vfs_syscalls.c).
+S0034	NONE	ok	high	Win32 relative-open adapter is already skipped.
+S0035	NONE	ok	high	Win32 directory-open path is already skipped.
+S0036	DARWIN	ok	high	The 900-byte fast threshold fits FreeBSD PATH_MAX=1024 (sys/sys/syslimits.h).
+S0037	DARWIN	ok	high	The 768-byte chunk threshold fits FreeBSD PATH_MAX=1024 (sys/sys/syslimits.h).
+S0038	NONE	ok	high	Win32 mkdir adapter is already skipped.
+S0039	NONE	ok	high	Win32 hard-link adapter is already skipped.
+S0040	NONE	ok	high	Windows/Wasm rename rejection is skipped.
+S0041	NONE	ok	high	Win32 fstatat adapter is already skipped.
+S0042	NONE	ok	high	Windows/Wasm access fallback is skipped.
+S0043	NONE	ok	high	Win32 unlink adapter is already skipped.
+S0044	OFF	ok	high	Linux filesystem magic query remains disabled; FreeBSD statfs is not this ABI.
+S0045	OFF	ok	high	Linux pseudo-filesystem magic predicate correctly stays false.
+S0046	NONE	ok	high	Win32 packed-directory reader is already skipped.
+S0047	OWN	error	high	Use libc getdents or getdirentries (include/dirent.h); FreeBSD struct dirent differs (sys/sys/dirent.h).
+S0048	OWN	error	high	Use getdirentries, not __getdirentries64 (include/dirent.h); d_type@18, d_namlen@20, d_name@24 (sys/sys/dirent.h).
+S0049	NONE	ok	high	Packed Win32 hidden attribute is not read for FreeBSD entries.
+S0050	LINUX	wrong	high	FreeBSD d_fileno is a 64-bit inode at offset 0 (sys/sys/dirent.h and sys/sys/_types.h); decode it as on Linux.
+S0051	NONE	ok	high	Windows-only leaf restrictions remain off; POSIX slash rules apply.
+S0052	NONE	ok	high	Packed Win32 hidden attribute is not read for FreeBSD entries.
+S0053	NONE	ok	high	Win32 directory reader is already skipped.
+S0054	OWN	error	high	Use libc getdents or getdirentries (include/dirent.h) with FreeBSD records (sys/sys/dirent.h).
+S0055	OWN	error	high	Use getdirentries, not __getdirentries64 (include/dirent.h); records have name offset 24 (sys/sys/dirent.h).
+S0056	NONE	ok	high	Windows-only rejection is skipped; native getrlimit applies.
+S0057	NONE	ok	high	Windows descriptor table limit is already skipped.
+S0058	DARWIN	ok	high	RLIMIT_NOFILE=8 (sys/sys/resource.h).
+S0059	NONE	ok	high	Windows/Wasm no-process-limit fallback is already skipped.
+S0060	DARWIN	ok	high	RLIMIT_NPROC=7 (sys/sys/resource.h).
+S0061	NONE	ok	high	Windows/Wasm stack limit fallback is already skipped.
+S0062	LINUX	wrong	high	FreeBSD setrlimit makes more main-stack pages accessible when the limit rises (sys/kern/kern_resource.c); use the raise arm.
+S0063	NONE	ok	high	Win32 mkdir adapter is already skipped.
+S0064	NONE	ok	high	Win32 link adapter is already skipped.
+S0065	NONE	ok	high	Windows/Wasm string conversion path is already skipped.
+S0066	NONE	ok	high	Windows-only readlinkat rejection is already skipped.
+S0067	NONE	ok	high	Wasm-only readlinkat rejection is already skipped.
+S0068	NONE	ok	high	Windows-only symlinkat rejection is already skipped.
+S0069	NONE	ok	high	Wasm-only symlinkat rejection is already skipped.
+S0070	NONE	ok	high	Windows-only symlink rejection is already skipped.
+S0071	NONE	ok	high	Wasm-only symlink rejection is already skipped.
+S0072	NONE	ok	high	Windows-only futimens rejection is already skipped.
+S0073	NONE	ok	high	Wasm-only futimens rejection is already skipped.
+S0074	NONE	ok	high	Windows-only utimensat rejection is already skipped.
+S0075	NONE	ok	high	Wasm-only utimensat rejection is already skipped.
+S0076	NONE	ok	high	Windows/Wasm utimens rejection is already skipped.
+S0077	NONE	ok	high	Win32 fstatat adapter is already skipped.
+S0078	OFF	ok	high	Linux raw fstatfs ABI stays disabled; FreeBSD fstatfs is a different interface/layout.
+S0079	POSIX	error	high	Variadic open uses promoted int mode (sys/sys/fcntl.h; lib/libc/sys/open.c).
+S0080	POSIX	error	high	Variadic openat uses promoted int mode (sys/sys/fcntl.h; lib/libc/sys/openat.c).
+S0081	POSIX	error	high	close(int) has the shared descriptor ABI (include/unistd.h).
+S0082	POSIX	error	high	read(int,void*,size_t) returns ssize_t (include/unistd.h).
+S0083	POSIX	error	high	pread has the shared ssize_t/64-bit off_t ABI (include/unistd.h).
+S0084	POSIX	error	high	write(int,const void*,size_t) returns ssize_t (include/unistd.h).
+S0085	POSIX	error	high	pwrite has the shared ssize_t/64-bit off_t ABI (include/unistd.h).
+S0086	POSIX	error	high	lseek accepts and returns signed 64-bit off_t (include/unistd.h).
+S0087	OWN	error	high	stat needs FreeBSD struct stat: 64-bit dev/ino/nlink, 16-bit mode and BSD times (sys/sys/stat.h).
+S0088	OWN	error	high	fstat needs FreeBSD struct stat, including 64-bit dev/ino/nlink and birthtime (sys/sys/stat.h).
+S0089	OWN	error	high	fstatat needs FreeBSD struct stat and AT_* flags (sys/sys/stat.h, sys/sys/fcntl.h).
+S0090	OWN	error	high	FreeBSD exports getdirentries (include/dirent.h), not __getdirentries64; its records differ (sys/sys/dirent.h).
+S0091	POSIX	error	high	getrlimit takes a pointer to two 64-bit rlim_t fields (sys/sys/resource.h and sys/sys/_types.h).
+S0092	POSIX	error	high	setrlimit takes a const pointer to two 64-bit rlim_t fields (sys/sys/resource.h and sys/sys/_types.h).
+S0093	POSIX	error	high	Variadic openat mode is promoted to int (sys/sys/fcntl.h; lib/libc/sys/openat.c).
+S0094	OWN	error	high	Fixed mkdirat mode_t is uint16_t, unlike this u32 declaration (sys/sys/stat.h, sys/sys/_types.h).
+S0095	OWN	error	high	fstatat needs FreeBSD struct stat layout and AT_* flags (sys/sys/stat.h, sys/sys/fcntl.h).
+S0096	POSIX	error	high	faccessat has the shared signature; its flags need separate handling (include/unistd.h; sys/sys/fcntl.h).
+S0097	POSIX	error	high	unlinkat has the shared signature; special flags differ (include/unistd.h; sys/sys/fcntl.h).
+S0098	POSIX	error	high	linkat has the shared signature; special flags differ (include/unistd.h; sys/sys/fcntl.h).
+S0099	POSIX	error	high	renameat has the shared descriptor/path signature (include/stdio.h).
+S0100	POSIX	error	high	readlinkat takes size_t and returns ssize_t (include/unistd.h).
+S0101	POSIX	error	high	symlinkat takes two paths and a directory descriptor (include/unistd.h).
+S0102	POSIX	error	high	futimens takes two 64-bit-field timespecs by pointer (sys/sys/stat.h, sys/sys/_timespec.h).
+S0103	POSIX	error	high	utimensat uses shared timespec array ABI; flags need separate handling (sys/sys/stat.h, sys/sys/_timespec.h).
+S0104	OFF	ok	high	Keep Linux raw getdents64 syscall binding gated; use FreeBSD libc directory reader separately.
+S0105	OFF	ok	high	FreeBSD has no Linux statx syscall (sys/kern/syscalls.master).
+S0106	OFF	ok	high	Linux raw fstatfs layout/number remains gated; FreeBSD has a separate libc/statfs ABI.
+S0107	LINUX	wrong	high	AT_FDCWD=-100 (sys/sys/fcntl.h).
+S0108	OWN	wrong	high	AT_REMOVEDIR=0x800 (sys/sys/fcntl.h).
+S0109	OWN	wrong	high	AT_SYMLINK_NOFOLLOW=0x200 (sys/sys/fcntl.h).
+S0110	DARWIN	ok	high	UTIME_NOW=-1 (sys/sys/stat.h).
+S0111	DARWIN	ok	high	UTIME_OMIT=-2 (sys/sys/stat.h).
+S0112	OWN	wrong	high	AT_EACCESS=0x100 (sys/sys/fcntl.h).
+S0113	LINUX	wrong	high	Use zero for absent AT_REALDEV; Darwin's 0x200 is AT_SYMLINK_NOFOLLOW here (sys/sys/fcntl.h).
+S0114	OWN	wrong	high	AT_EMPTY_PATH=0x4000 (sys/sys/fcntl.h); the Linux statx path itself stays disabled.
+S0115	DARWIN	ok	high	Leave unsupported AT_STATX_DONT_SYNC at zero; 0x4000 is AT_EMPTY_PATH here (sys/sys/fcntl.h).
+S0116	OFF	ok	high	Named Linux getdents64 wrapper stays disabled; use libc getdents/getdirentries for FreeBSD.
+S0117	NONE	ok	high	Win32 stderr adapter is already skipped.
+S0118	NONE	ok	high	Win32 open adapter is already skipped.
+S0119	NONE	ok	high	Win32 read adapter is already skipped.
+S0120	NONE	ok	high	Win32 positioned read adapter is already skipped.
+S0121	NONE	ok	high	Win32 positioned write adapter is already skipped.
+S0122	NONE	ok	high	Win32 borrowed positioned write adapter is already skipped.
+S0123	NONE	ok	high	Win32 fstat adapter is already skipped.
+S0124	NONE	ok	high	Win32 non-append positioned write adapter is already skipped.
+S0125	NONE	ok	high	Win32 seek adapter is already skipped.
+S0126	NONE	ok	high	Win32 truncate adapter is already skipped.
+S0127	OFF	ok	medium	Linux kTLS service remains gated for initial port; FreeBSD kTLS uses a distinct interface (sys/sys/ktls.h).
+S0128	OFF	ok	high	Linux TCP_ULP attachment probe has no FreeBSD equivalent (sys/netinet/tcp.h).
+S0129	OFF	ok	high	Linux TCP_ULP attach uses its unsupported outcome on FreeBSD; native kTLS enables per direction (sys/netinet/tcp.h).
+S0130	OFF	ok	medium	Keep optional Linux kTLS on fallback; enabling native kTLS requires a separate config ABI (sys/sys/ktls.h).
+S0131	OFF	ok	medium	Keep optional Linux kTLS recv unsupported; native control data differs (sys/netinet/tcp.h, sys/sys/ktls.h).
+S0132	OFF	ok	medium	Keep optional Linux kTLS send unsupported; native control data differs (sys/netinet/tcp.h, sys/sys/ktls.h).
+S0133	DARWIN	wrong	high	FreeBSD IPv4 has sin_len=16 and a one-byte family (sys/netinet/in.h).
+S0134	LINUX	ok	high	Tag 0 must still map to Linux; FreeBSD needs its own arm for tag 4.
+S0135	DARWIN	ok	high	Tag 1 must still map to Darwin; FreeBSD needs its own arm for tag 4.
+S0136	NONE	ok	high	Windows tag 2 arm is correct and already skipped for tag 4.
+S0137	OWN	wrong	high	Handle FreeBSD tag 4 before the Wasm wildcard; IPv4 uses sin_len (sys/netinet/in.h; port/DESIGN.md).
+S0138	DARWIN	wrong	high	Call stays; its IPv4 encoder needs to write BSD sin_len/family (sys/netinet/in.h).
+S0139	LINUX	ok	high	Tag 0 must still map to Linux, independently of the new tag 4 arm.
+S0140	DARWIN	ok	high	Tag 1 must still map to Darwin, independently of the new tag 4 arm.
+S0141	NONE	ok	high	Windows tag 2 arm is correct and already skipped for tag 4.
+S0142	OWN	wrong	high	Decode tag 4 as FreeBSD, not Wasm: AF_INET6=28 and sockaddr uses lengths (sys/sys/socket.h; port/DESIGN.md).
+S0143	DARWIN	wrong	high	FreeBSD IPv6 uses the Darwin length-byte layout; the family value is supplied separately (sys/netinet6/in6.h).
+S0144	OWN	wrong	high	Call stays; FreeBSD IPv6 needs length 28, family AF_INET6=28 (sys/netinet6/in6.h, sys/sys/socket.h).
+S0145	DARWIN	wrong	high	Extract family from the second byte of BSD sockaddr (sys/sys/socket.h).
+S0146	DARWIN	wrong	high	Current-target decode should use BSD length-byte layout once raw tag 4 maps correctly (sys/sys/socket.h).
+S0147	DARWIN	wrong	high	Current-target encode should share BSD length-byte packing, with FreeBSD-specific family constant supplied separately.
+S0148	DARWIN	ok	high	FreeBSD shares the non-Linux values controlled by this boolean (sys/sys/socket.h, sys/sys/filio.h).
+S0149	OWN	error	high	AF_INET6=28 (sys/sys/socket.h); current constant delegates to a match without FreeBSD.
+S0150	OWN	wrong	high	SOCK_CLOEXEC=0x10000000 (sys/sys/socket.h); currently loses atomic creation flag.
+S0151	OWN	wrong	high	SOCK_NONBLOCK=0x20000000 (sys/sys/socket.h); currently loses atomic creation flag.
+S0152	DARWIN	error	high	SOL_SOCKET=0xffff (sys/sys/socket.h); lookup needs the FreeBSD match case for AF_INET6.
+S0153	DARWIN	error	high	SO_REUSEADDR=4 (sys/sys/socket.h); upstream lookup must cover FreeBSD.
+S0154	DARWIN	error	high	SO_REUSEPORT=0x200 (sys/sys/socket.h); load-balanced reuse is a separate SO_REUSEPORT_LB option.
+S0155	DARWIN	error	high	SO_ERROR=0x1007 (sys/sys/socket.h); upstream lookup must cover FreeBSD.
+S0156	OFF	ok	high	Linux SO_MARK is absent; leave zero (sys/sys/socket.h).
+S0157	OWN	wrong	high	MSG_NOSIGNAL=0x20000 (sys/sys/socket.h); zero can allow a SIGPIPE on sends.
+S0158	OWN	wrong	medium	MSG_MORETOCOME=0x100000 is FreeBSD's batching hint (sys/sys/socket.h; sys/kern/uipc_socket.c); zero drops the hint.
+S0159	DARWIN	error	high	MSG_DONTWAIT=0x80 (sys/sys/socket.h); add FreeBSD to the Darwin arm.
+S0160	DARWIN	error	high	SO_RCVTIMEO=0x1006 (sys/sys/socket.h); decode FreeBSD timeval separately.
+S0161	DARWIN	error	high	SO_SNDTIMEO=0x1005 (sys/sys/socket.h); decode FreeBSD timeval separately.
+S0162	OWN	error	high	SO_ACCEPTCONN=2, same as Windows (sys/sys/socket.h); use it for the POSIX listening check.
+S0163	DARWIN	error	high	SO_TYPE=0x1008 (sys/sys/socket.h).
+S0164	NONE	ok	high	Windows/Wasm no-timeout guard already excludes FreeBSD.
+S0165	LINUX	wrong	high	FreeBSD amd64 suseconds_t is signed long, so read all 64 bits (sys/sys/_types.h, sys/sys/_timeval.h).
+S0166	POSIX	error	high	NetSys needs FreeBSD for native send/recv/sendto/recvfrom (sys/sys/socket.h).
+S0167	OWN	error	high	Keep Linux raw syscall gated; add FreeBSD libc int accept4(int,sockaddr*,socklen_t*,int) (sys/sys/socket.h).
+S0168	POSIX	error	high	recv has the shared ssize_t/int flags ABI (sys/sys/socket.h).
+S0169	POSIX	error	high	sendto uses shared ssize_t/socklen_t ABI; sockaddr packing is separate (sys/sys/socket.h).
+S0170	POSIX	error	high	recvfrom uses shared ssize_t and socklen_t* ABI; sockaddr unpacking is separate (sys/sys/socket.h).
+S0171	NONE	ok	high	Explicit Win32 rejection is already skipped by FreeBSD.
+S0172	POSIX	wrong	high	Include FreeBSD in waitability testing; poll exists and listeners have SO_ACCEPTCONN (sys/sys/socket.h).
+S0173	LINUX	wrong	high	FreeBSD can use the Linux getsockopt(SO_ACCEPTCONN) code with its own option constant (sys/sys/socket.h).
+S0174	OFF	ok	high	Linux NetVecSys layout and sendfile signature stay gated; BSD variants are separate (sys/sys/socket.h).
+S0175	OWN	error	high	FreeBSD can share writev and Darwin msghdr, but sendfile is seven-argument with off_t* sbytes (sys/sys/socket.h).
+S0176	POSIX	error	high	Enable the errno service for FreeBSD and reuse the __error operation (sys/sys/errno.h).
+S0177	OFF	ok	high	Linux-specific __errno_location binding stays gated; FreeBSD uses __error (sys/sys/errno.h).
+S0178	DARWIN	error	high	FreeBSD exports int *__error(void), same as Darwin (sys/sys/errno.h).
+S0179	OFF	ok	high	Linux-only sendfile signal shim stays off; FreeBSD sendfile returns EPIPE directly (sys/kern/kern_sendfile.c).
+S0180	OFF	ok	high	Linux errno accessor must stay Linux-only; use the subsequent __error arm.
+S0181	DARWIN	wrong	high	Reuse Darwin __error branch; otherwise returns synthesized EIO (sys/sys/errno.h).
+S0182	OFF	ok	high	TCP_CORK absent under that name; use TCP_NOPUSH (sys/netinet/tcp.h).
+S0183	DARWIN	wrong	high	TCP_NOPUSH=4 (sys/netinet/tcp.h).
+S0184	OFF	ok	high	TCP_DEFER_ACCEPT absent (sys/netinet/tcp.h); keep zero.
+S0185	OFF	ok	high	Linux one-shot TCP_QUICKACK absent (sys/netinet/tcp.h); keep zero.
+S0186	OWN	error	high	TCP_FASTOPEN=1025 (sys/netinet/tcp.h); enabling server TFO may also depend on system configuration.
+S0187	OFF	ok	high	Linux UDP_SEGMENT socket option absent (sys/netinet/udp.h).
+S0188	OFF	ok	high	Linux UDP_GRO socket option absent (sys/netinet/udp.h).
+S0189	DARWIN	error	high	SO_SNDBUF=0x1001 (sys/sys/socket.h); upstream lookup must cover FreeBSD.
+S0190	DARWIN	error	high	SO_RCVBUF=0x1002 (sys/sys/socket.h); upstream lookup must cover FreeBSD.
+S0191	OFF	wrong	high	TCP_NOTSENT_LOWAT absent; Darwin's 513 should not be exposed as a usable option (sys/netinet/tcp.h).
+S0192	OWN	wrong	high	TIOCOUTQ encodes the same tty ioctl, but sockets need FIONWRITE=_IOR('f',119,int) (sys/sys/filio.h, sys/kern/sys_socket.c).
+S0193	DARWIN	error	high	FIONREAD=_IOR('f',127,int)=0x4004667f (sys/sys/filio.h); upstream lookup must cover FreeBSD.
+S0194	NONE	ok	high	Windows/Wasm socket rejection is already skipped.
+S0195	NONE	ok	high	Winsock IPv4 creation is already skipped.
+S0196	NONE	ok	high	Wasm IPv6 rejection is already skipped.
+S0197	NONE	ok	high	Winsock IPv6 creation is already skipped.
+S0198	NONE	ok	high	Windows-only skip of POSIX fcntl is already skipped.
+S0199	LINUX	wrong	high	Skip redundant fcntl for sockets made with FreeBSD SOCK_CLOEXEC (sys/sys/socket.h); atomic flag needs separate fix.
+S0200	NONE	ok	high	Winsock-only dispatch guard is already skipped.
+S0201	NONE	ok	high	Wasm bind/listen rejection is already skipped.
+S0202	NONE	ok	high	Winsock bind/listen adapter is already skipped.
+S0203	NONE	ok	high	Wasm listener rejection is already skipped.
+S0204	NONE	ok	high	Windows-only rejection for reuse_port is already skipped.
+S0205	OWN	wrong	high	Set FreeBSD SO_NOSIGPIPE=0x800 for writev/per-socket protection (sys/sys/socket.h); Darwin uses a different number.
+S0206	NONE	ok	high	Windows-only rejection is already skipped.
+S0207	OWN	wrong	high	Use libc accept4 with FreeBSD flags (sys/sys/socket.h); untouched accept+fcntl forfeits atomic flag setup.
+S0208	NONE	ok	high	Windows-only rejection is already skipped.
+S0209	NONE	ok	high	Winsock accept dispatch is already skipped.
+S0210	NONE	ok	high	Winsock send dispatch is already skipped.
+S0211	NONE	ok	high	Winsock recv dispatch is already skipped.
+S0212	NONE	ok	high	Windows/Wasm recv rejection already excludes FreeBSD.
+S0213	NONE	ok	high	Winsock borrowed send dispatch is already skipped.
+S0214	NONE	ok	high	Wasm vector-send rejection is already skipped.
+S0215	NONE	ok	high	Winsock split-send fallback is already skipped.
+S0216	OFF	ok	high	Linux msghdr vector-send arm stays Linux-only; FreeBSD uses the BSD-layout arm (sys/sys/socket.h).
+S0217	DARWIN	error	high	FreeBSD msghdr matches Darwin layout; writev/sendmsg arm works with FreeBSD socket SIGPIPE setup (sys/sys/socket.h, sys/sys/uio.h).
+S0218	OFF	ok	high	Linux sendfile pending-signal helper stays disabled; FreeBSD sendfile returns EPIPE directly.
+S0219	OFF	ok	high	Linux sendfile SIGPIPE unblock helper stays disabled.
+S0220	OFF	ok	high	Linux sendfile pending-signal drain stays disabled.
+S0221	OFF	ok	high	Linux sendfile thread mask helper stays disabled.
+S0222	OFF	ok	high	Linux sendfile signal cleanup stays disabled.
+S0223	NONE	ok	high	Wasm sendfile rejection already excludes FreeBSD.
+S0224	NONE	ok	high	Windows-only buffered-copy fallback already skips FreeBSD.
+S0225	OWN	error	high	FreeBSD sendfile(fd,s,offset,nbytes,hdtr,sbytes,flags) returns int and writes bytes separately (sys/sys/socket.h).
+S0226	OWN	error	high	FreeBSD sendfile has explicit size_t nbytes plus off_t* sbytes, unlike Darwin's in/out len (sys/sys/socket.h).
+S0227	NONE	ok	high	Wasm bind rejection is already skipped.
+S0228	NONE	ok	high	Winsock bind adapter is already skipped.
+S0229	NONE	ok	high	Wasm sendto rejection is already skipped.
+S0230	NONE	ok	high	Winsock sendto adapter is already skipped.
+S0231	NONE	ok	high	Wasm recvfrom rejection is already skipped.
+S0232	NONE	ok	high	Winsock recvfrom adapter is already skipped.
+S0233	NONE	ok	high	Explicit Windows/Wasm gate already permits native recvfrom.
+S0234	NONE	ok	high	Winsock shutdown dispatch is already skipped.
+S0235	NONE	ok	high	Winsock local port dispatch is already skipped.
+S0236	NONE	ok	high	Winsock peer-address dispatch is already skipped.
+S0237	NONE	ok	high	Wasm connect rejection is already skipped.
+S0238	NONE	ok	high	Winsock connect-start adapter is already skipped.
+S0239	LINUX	ok	high	Use the existing atomic socket-type logic with FreeBSD SOCK_NONBLOCK (sys/sys/socket.h); fcntl fallback works now.
+S0240	NONE	ok	high	Winsock connect-finish adapter is already skipped.
+S0241	NONE	ok	high	Wasm connect rejection is already skipped.
+S0242	NONE	ok	high	Winsock sliced-connect adapter is already skipped.
+S0243	POSIX	wrong	high	Include FreeBSD in sliced nonblocking connect and poll; otherwise blocks unsliced.
+S0244	NONE	ok	high	Windows blocking-state special case already excludes FreeBSD.
+S0245	NONE	ok	high	Wasm connect rejection already excludes FreeBSD.
+S0246	NONE	ok	high	Winsock sliced-connect branch is already skipped.
+S0247	POSIX	wrong	high	Include FreeBSD in the existing POSIX sliced-connect path.
+S0248	LINUX	wrong	medium	FreeBSD has SO_SNDTIMEO with timeval (sys/sys/socket.h, sys/sys/_timeval.h); retain deadline when converting to sliced connect.
+S0249	NONE	ok	high	Winsock blocking-connect adapter is already skipped.
+S0250	NONE	ok	high	Windows-only rejection already excludes FreeBSD.
+S0251	NONE	ok	high	Winsock deadline-connect adapter is already skipped.
+S0252	NONE	ok	high	Winsock setsockopt adapter is already skipped.
+S0253	NONE	ok	high	Winsock getsockopt adapter is already skipped.
+S0254	NONE	ok	high	Winsock nonblocking adapter is already skipped.
+S0255	NONE	ok	high	Winsock readable-byte adapter is already skipped.
+S0256	NONE	ok	high	Windows-only ioctl rejection already excludes FreeBSD.
+S0257	DARWIN	ok	high	SIGTSTP=18 (sys/sys/signal.h).
+S0258	DARWIN	ok	high	SIGCONT=19 (sys/sys/signal.h).
+S0259	DARWIN	ok	high	SIGSTOP=17 (sys/sys/signal.h).
+S0260	DARWIN	ok	high	SIGCHLD=20 (sys/sys/signal.h).
+S0261	DARWIN	ok	high	SIGUSR1=30 (sys/sys/signal.h).
+S0262	DARWIN	ok	high	SIGUSR2=31 (sys/sys/signal.h).
+S0263	DARWIN	ok	high	SIG_UNBLOCK=2 (sys/sys/signal.h).
+S0264	OWN	error	high	Use kqueue+kevent, not kevent64. amd64 struct kevent is 64 bytes, with ext[4] (sys/sys/event.h).
+S0265	OWN	error	high	Bind __xuname(256,buffer); bare exported uname uses legacy 32-byte fields (sys/sys/utsname.h, lib/libc/gen/uname.c).
+S0266	DARWIN	ok	high	machine@1024 is correct with __xuname(256,...), as specified by sys/sys/utsname.h; bare legacy uname uses machine@128.
+S0267	NONE	ok	high	Windows system-information branch is already skipped.
+S0268	NONE	ok	high	Wasm no-CPU-result branch is already skipped.
+S0269	OFF	ok	high	Leave epoll/eventfd service Linux-only; native FreeBSD waiting uses kevent (sys/sys/event.h).
+S0270	OWN	wrong	high	CLOCK_MONOTONIC=4 (sys/sys/_clock_id.h); 6 is CLOCK_UPTIME on FreeBSD.
+S0271	OFF	ok	high	Linux epoll_ctl shim remains unsupported; use native kevent.
+S0272	OFF	ok	high	Linux epoll emulation of kqueue remains unsupported; use native kevent.
+S0273	DARWIN	error	high	sockaddr_un.sun_path is 104 bytes (sys/sys/un.h); 103 payload bytes plus NUL fits.
+S0274	POSIX	error	high	bind/connect/socketpair and effective-ID calls are available with shared signatures (sys/sys/socket.h, include/unistd.h).
+S0275	DARWIN	error	high	getpeereid(int,uid_t*,gid_t*) is available (include/unistd.h).
+S0276	DARWIN	wrong	high	FreeBSD sockaddr_un has one-byte sun_len and sun_family, with path at byte 2 (sys/sys/un.h).
+S0277	POSIX	error	high	Include FreeBSD for AF_UNIX socket creation with native socket flags (sys/sys/socket.h).
+S0278	OWN	wrong	high	FreeBSD uses atomic SOCK_CLOEXEC and needs SO_NOSIGPIPE=0x800 if preserving per-socket suppression (sys/sys/socket.h).
+S0279	POSIX	error	high	Include FreeBSD for bind with BSD sockaddr_un packing (sys/sys/socket.h, sys/sys/un.h).
+S0280	POSIX	error	high	Include FreeBSD for listen (sys/sys/socket.h).
+S0281	POSIX	error	high	Include FreeBSD for connect with BSD sockaddr_un packing (sys/sys/socket.h, sys/sys/un.h).
+S0282	POSIX	error	high	Include FreeBSD so filesystem-name listeners are available.
+S0283	POSIX	error	high	Include FreeBSD so filesystem-name Unix socket connects are available.
+S0284	POSIX	error	high	Include FreeBSD for socketpair; it accepts SOCK_CLOEXEC and SOCK_NONBLOCK (sys/kern/uipc_syscalls.c).
+S0285	OWN	wrong	high	FreeBSD socketpair accepts atomic flags; use SO_NOSIGPIPE=0x800 for per-socket protection if needed (sys/sys/socket.h).
+S0286	POSIX	error	high	Include FreeBSD in Unix listener accept.
+S0287	OWN	wrong	high	FreeBSD per-socket suppression uses SO_NOSIGPIPE=0x800 (sys/sys/socket.h), not Darwin's value.
+S0288	POSIX	error	high	Include FreeBSD; libc getpeereid provides effective uid/gid (include/unistd.h).
+S0289	DARWIN	ok	high	FreeBSD can use the getpeereid arm as written; it does not return a PID (lib/libc/gen/getpeereid.c).
+S0290	POSIX	wrong	high	FreeBSD provides geteuid (include/unistd.h); fallback currently returns None.
+S0291	POSIX	wrong	high	FreeBSD provides getegid (include/unistd.h); fallback currently returns None.
+S0292	NONE	ok	high	Windows standard-handle initialization already skips FreeBSD.
+S0293	NONE	ok	high	Windows close handling already skips FreeBSD.
+S0294	NONE	ok	high	Windows descriptor-table cloexec probe already skips FreeBSD.
+S0295	NONE	ok	high	Win32 mapping helper already returns ENOSYS off Windows.
+S0296	NONE	ok	high	Win32 unmapping helper already returns ENOSYS off Windows.
+S0297	NONE	ok	high	NT resolver already returns null addresses off Windows.
+S0298	NONE	ok	high	NT setter resolver already returns null addresses off Windows.
+S0299	LINUX	ok	high	Keep Linux intrinsic specific to Linux; it must return false on FreeBSD per port/DESIGN.md.
+S0300	OWN	error	high	Intrinsic needs .FreeBsd for x86_64-unknown-freebsd (port/DESIGN.md; sys/sys/utsname.h exposes kernel identity).
+S0301	OWN	error	high	Compiler must produce distinct raw FreeBSD tag 4 (port/DESIGN.md; native OS identity via sys/sys/utsname.h).
+S0302	LINUX	ok	high	Leave the existing Linux tag-0 arm intact.
+S0303	DARWIN	ok	high	Leave the existing Darwin tag-1 arm intact.
+S0304	NONE	ok	high	Windows tag 2 is already distinct from tag 4.
+S0305	OWN	wrong	high	Add explicit FreeBSD tag 4 before Wasm wildcard (port/DESIGN.md; sys/sys/utsname.h for native OS identity).
+S0306	DARWIN	ok	high	Keep the Darwin predicate false on FreeBSD as specified by the port design.
+S0307	NONE	ok	high	Windows predicate correctly remains false on FreeBSD.
+S0308	POSIX	error	high	Blank executable suffix shares POSIX naming; os_names needs to cover FreeBSD.
+S0309	POSIX	error	high	.bin test filename is a project convention shared by the native POSIX hosts.
+S0310	POSIX	error	high	lib prefix shared by native POSIX hosts; extend os_names to FreeBSD.
+S0311	LINUX	error	high	FreeBSD ELF shared libraries use .so (e.g. lib/libc/Makefile), not .dylib.
+S0312	POSIX	error	high	/dev/null is shared with Linux and Darwin; extend os_names to FreeBSD.
+S0313	POSIX	error	high	fcntl(int,int,...) has the shared variadic ABI (sys/sys/fcntl.h).
+S0314	POSIX	error	high	Pointer argument fits FreeBSD amd64 variadic fcntl ABI; individual Darwin commands do not carry over (sys/sys/fcntl.h).
+S0315	OWN	error	high	fstat needs the FreeBSD CStat layout, including 64-bit dev/ino/nlink (sys/sys/stat.h).
+S0316	POSIX	error	high	flock(int,int) has shared ABI and LOCK_* values (sys/sys/fcntl.h).
+S0317	POSIX	error	high	socket(int,int,int) is shared; SOCK_* flags are selected separately (sys/sys/socket.h).
+S0318	POSIX	error	high	connect has shared sockaddr pointer/socklen_t ABI; pack BSD addresses separately (sys/sys/socket.h).
+S0319	POSIX	error	high	setsockopt has shared pointer/socklen_t ABI (sys/sys/socket.h).
+S0320	POSIX	error	high	getsockopt has shared pointer/socklen_t* ABI (sys/sys/socket.h).
+S0321	POSIX	error	high	ioctl(int,unsigned long,...) matches the shared amd64 binding (sys/sys/ioccom.h).
+S0322	POSIX	error	high	CNfds lowers to 32 bits off Linux, matching FreeBSD unsigned nfds_t (sys/sys/poll.h).
+S0323	POSIX	error	high	bind has the shared sockaddr pointer/socklen_t ABI (sys/sys/socket.h).
+S0324	POSIX	error	high	listen(int,int) is shared (sys/sys/socket.h).
+S0325	POSIX	error	high	accept has the shared sockaddr pointer/socklen_t* ABI (sys/sys/socket.h).
+S0326	POSIX	error	high	shutdown(int,int) and SHUT_WR=1 are shared (sys/sys/socket.h).
+S0327	POSIX	error	high	getsockname uses the shared sockaddr pointer/socklen_t* ABI (sys/sys/socket.h).
+S0328	POSIX	error	high	getpeername uses the shared sockaddr pointer/socklen_t* ABI (sys/sys/socket.h).
+S0329	NONE	ok	high	Windows descriptor close is already skipped; FreeBSD uses libc close.
+S0330	NONE	ok	high	Windows stdout bridge is already skipped.
+S0331	NONE	ok	high	Windows stderr bridge is already skipped.
+S0332	NONE	ok	high	Windows stdin bridge is already skipped.
+S0333	NONE	ok	high	Windows stdout bridge is already skipped.
+S0334	NONE	ok	high	Windows process termination is already skipped; POSIX _exit applies.
+S0335	POSIX	error	high	getenv(const char*) has the shared ABI (include/stdlib.h).
+S0336	NONE	ok	high	Windows-only getenv rejection is already skipped.
+S0337	NONE	ok	high	Windows-only byte getenv rejection is already skipped.
+S0338	NONE	ok	high	Windows-only raw environment rejection is already skipped.
+S0339	NONE	ok	high	Windows-only byte environment rejection is already skipped.
+S0340	POSIX	error	high	getpid has the shared no-argument pid_t ABI (include/unistd.h).
+S0341	NONE	ok	high	Windows path flavor is already skipped; FreeBSD uses Posix.
+S0342	NONE	ok	high	Windows process-memory binding already excludes FreeBSD.
+S0343	POSIX	error	high	Enable shared getrusage/wait4/getloadavg operations (sys/sys/resource.h, sys/sys/wait.h, include/stdlib.h); keep perf_event_open Linux-only.
+S0344	NONE	ok	high	Windows process-memory query already returns None off Windows.
+S0345	OFF	ok	high	Darwin proc_pid_rusage dynamic lookup stays off on FreeBSD.
+S0346	OFF	ok	high	Darwin-specific rusage result and indirect call stay off.
+S0347	OFF	ok	high	Linux procfs reader stays disabled; port does not depend on procfs.
+S0348	OWN	wrong	high	Current RSS can use sysctl KERN_PROC_PID and kinfo_proc.ki_rssize in pages (sys/sys/sysctl.h, sys/sys/user.h).
+S0349	OFF	ok	high	Darwin proc_pid_rusage path stays off; FreeBSD RSS needs its own source.
+S0350	NONE	ok	high	Windows working-set query already excludes FreeBSD.
+S0351	LINUX	wrong	high	ru_maxrss is KiB: statclock uses pgtok(), defined in sys/sys/param.h (sys/kern/kern_clock.c).
+S0352	NONE	ok	high	Windows wait4 rejection already excludes FreeBSD.
+S0353	NONE	ok	high	Wasm wait4 rejection already excludes FreeBSD.
+S0354	LINUX	ok	high	FreeBSD amd64 uses 64-bit suseconds_t (sys/sys/_types.h); use full-word path even though valid usecs usually fit i32.
+S0355	POSIX	wrong	high	Include FreeBSD for getloadavg(double*,int) (include/stdlib.h); currently returns None.
+S0356	NONE	ok	high	Windows peak working-set path already excludes FreeBSD.
+S0357	NONE	ok	high	Wasm peak RSS fallback already excludes FreeBSD.
+S0358	OFF	ok	high	Linux perf_event_open stays disabled; FreeBSD hwpmc uses a separate API.
+S0359	OFF	ok	high	Linux perf read-count record should stay disabled on FreeBSD.
+S0360	OFF	ok	high	Linux perf scaled-counter record should stay disabled on FreeBSD.
+S0361	OFF	ok	high	Linux perf group read record should stay disabled on FreeBSD.
+S0362	OFF	ok	high	Only closes descriptors owned by the Linux perf backend; no such FDs on FreeBSD.
+S0363	OFF	ok	medium	Leave optional Linux self-PMU backend disabled; native hwpmc would be a separate port.
+S0364	OFF	ok	high	Darwin proc_pid_rusage hardware-counter path stays disabled; optional fallback is none.
+S0365	OFF	ok	medium	Linux inherited PMU group and procfs CPU probe stay disabled; native hwpmc is separate.
+S0366	OFF	ok	medium	Linux inherited perf group stays disabled; native hwpmc is separate.
+S0367	OFF	ok	medium	Linux inherited perf fault/TLB group stays disabled; native hwpmc is separate.
+S0368	OFF	ok	medium	Linux inherited perf speculation counters stay disabled; native hwpmc is separate.
+S0369	OFF	ok	high	Linux retired-instruction FD remains inactive on FreeBSD.
+S0370	OFF	ok	high	No Linux perf mmap ring to unmap on FreeBSD.
+S0371	OFF	ok	high	Sampler-only reaper stays disabled with the Linux sampler; this is not the general waitpid path.
+S0372	OFF	ok	high	Linux perf sampling ring stays disabled; FreeBSD hwpmc uses a separate interface.
+S0373	OFF	ok	high	Linux perf child sampler stays disabled, keeping its existing None result.
+S0374	POSIX	error	high	getentropy(void*,size_t) is available, with a 256-byte maximum (include/unistd.h, lib/libc/gen/getentropy.c).
+S0375	NONE	ok	high	Win32 entropy source already excludes FreeBSD; use libc getentropy.
+S0376	NONE	ok	high	Win32 entropy fill already excludes FreeBSD; use libc getentropy.
+S0377	NONE	ok	high	Wasm bypasses sanitizer initialization; native FreeBSD already takes normal path.
+S0378	POSIX	wrong	high	Include FreeBSD in cold allocation profiler initialization for arena slabs.
+S0379	NONE	ok	high	Win32 aligned allocator is already skipped.
+S0380	POSIX	wrong	high	Tag 4 incorrectly disables live allocation tracking for arena chunks.
+S0381	NONE	ok	high	Wasm-only no-scrub fallback is skipped.
+S0382	NONE	ok	high	Wasm-only no-nocache fallback is skipped.
+S0383	NONE	ok	high	Win32 aligned allocation is already skipped; posix_memalign is native path.
+S0384	NONE	ok	high	Win32 aligned free is already skipped; libc free applies.
+S0385	NONE	ok	high	Wasm-only sanitizer-init exclusion already admits FreeBSD.
+S0386	POSIX	wrong	high	Include FreeBSD in recording heap-charged overflow regions in site profiling.
+S0387	NONE	ok	high	Wasm no-scrub fallback already excludes FreeBSD.
+S0388	POSIX	wrong	high	Include FreeBSD in dropping tracked arena slabs from live profiles.
+S0389	NONE	ok	high	Wasm-only direct free exception already excludes FreeBSD; region flag check stays.
+S0390	NONE	ok	high	Windows-only wide command line source is already skipped.
+S0391	NONE	ok	high	Windows-only raw-byte token source is already skipped.
+S0392	NONE	ok	high	Windows-only raw argv[0] path is already skipped.
+S0393	NONE	ok	high	FreeBSD retains case-sensitive environment lookup.
+S0394	NONE	ok	high	FreeBSD retains case-sensitive raw environment lookup.
+S0395	NONE	ok	high	FreeBSD retains case-sensitive lookup in refreshed snapshots.
+S0396	NONE	ok	high	GetEnvironmentStringsW path is already skipped.
+S0397	NONE	ok	high	Windows snapshot builder is skipped; native startup environ remains selected.
+S0398	NONE	ok	high	Native Windows command-line detection is disabled on FreeBSD.
+S0399	NONE	ok	high	Windows argv cache getter is already disabled off Windows.
+S0400	NONE	ok	high	Windows string-token getter already returns None off Windows.
+S0401	NONE	ok	high	Windows byte-token getter already returns None off Windows.
+S0402	NONE	ok	high	FreeBSD already loads the native pool page for completion wakes.
+S0403	NONE	ok	high	FreeBSD already loads the native pool page before publishing traps.
+S0404	NONE	ok	high	FreeBSD already reloads the native pool page if publication raced its availability.
+S0405	NONE	ok	high	Win32 aligned allocator already excluded; POSIX posix_memalign remains selected.
+S0406	NONE	ok	high	Wasm-only exclusion already admits native guard heap for FreeBSD.
+S0407	NONE	ok	high	Wasm exclusion already admits guarded free; other blocks go to host free.
+S0408	NONE	ok	high	Wasm exclusion already admits guard-vault free on FreeBSD.
+S0409	NONE	ok	high	Windows aligned-free arm is already skipped.
+S0410	NONE	ok	high	Wasm exclusion already admits guarded block allocation on FreeBSD.
+S0411	NONE	ok	high	Wasm no-cache fallback is skipped; native cache remains selected.
+S0412	NONE	ok	high	Wasm-only fresh allocation is skipped; native slab/cache remains selected.
+S0413	NONE	ok	high	Windows aligned allocation exclusion already admits native host malloc.
+S0414	NONE	ok	high	Wasm direct free bypass is skipped; native cache/guard release remains selected.
+S0415	NONE	ok	high	Wasm-only direct release is skipped; native cache trimming remains selected.
+S0416	NONE	ok	high	Wasm direct free is already skipped; native cache return remains selected.
+S0417	DARWIN	error	high	Extend secure-environment service for FreeBSD issetugid (include/unistd.h).
+S0418	OFF	ok	high	Linux getauxval/AT_SECURE probe stays gated; use FreeBSD issetugid instead.
+S0419	DARWIN	error	high	FreeBSD declares int issetugid(void) (include/unistd.h).
+S0420	OFF	ok	high	Keep Linux AT_SECURE/getauxval arm Linux-only; FreeBSD uses issetugid.
+S0421	DARWIN	wrong	high	FreeBSD issetugid provides the needed secure-environment check (include/unistd.h); current fallback always says false.
+S0422	OWN	error	high	FreeBSD exposes __isthreaded as an int data symbol, not pthread_is_threaded_np (lib/libc/stdlib/Symbol.map, lib/libc/include/libc_private.h).
+S0423	OFF	ok	high	Linux-only glibc mallopt tuning stays disabled.
+S0424	OWN	error	high	Use libc __isthreaded data, set by libthr, rather than Darwin pthread_is_threaded_np (lib/libc/include/libc_private.h, lib/libthr/thread/thr_kern.c).
+S0425	OFF	ok	high	Skip glibc-only mmap threshold tuning.
+S0426	OFF	ok	high	Keep the glibc tuning guard false on FreeBSD.
+S0427	OFF	ok	high	Do not probe or tune glibc on FreeBSD.
+S0428	NONE	ok	high	Windows-only case folding is skipped; native key matching is exact.
+S0429	OWN	error	medium	FreeBSD startup env can come from sysctl CTL_KERN/KERN_PROC/KERN_PROC_ENV/pid, with a new buffer shape (sys/sys/sysctl.h).
+S0430	OFF	ok	high	Linux /proc/self/environ open binding stays gated by design.
+S0431	OFF	ok	high	Linux procfs-specific chunk reader binding stays gated.
+S0432	OFF	ok	high	Linux procfs-specific close binding stays gated; common close exists elsewhere.
+S0433	OWN	error	high	sysctl signature is shared, but FreeBSD environment query needs a four-int MIB (sys/sys/sysctl.h), not DarwinMib3.
+S0434	OFF	ok	high	Linux procfs chunk reader remains disabled; FreeBSD port does not depend on procfs.
+S0435	OFF	ok	high	Linux procfs runner stays disabled; FreeBSD port does not depend on procfs.
+S0436	DARWIN	wrong	medium	FreeBSD can reuse the Darwin trap-safe temporary buffer wrapper with a separate MIB/parser; this guard prevents reuse.
+S0437	OFF	ok	high	Do not use the Linux /proc/self/environ path.
+S0438	OFF	ok	high	Keep the Linux-specific procfs hook excluded.
+S0439	OWN	wrong	medium	Use KERN_PROC_ENV=35, MIB {CTL_KERN,KERN_PROC,KERN_PROC_ENV,pid} (sys/sys/sysctl.h); returns environment only (sys/kern/kern_proc.c).
+S0440	OWN	wrong	medium	Query a four-int KERN_PROC_ENV MIB and parse NUL-separated entries, not Darwin procargs (sys/sys/sysctl.h, sys/kern/kern_proc.c).
+S0441	OFF	ok	high	Keep Linux /proc/self/environ dispatch exclusive to Linux.
+S0442	OWN	wrong	medium	Add FreeBSD sysctl KERN_PROC_ENV path for safe multithreaded startup (sys/sys/sysctl.h); current fallback misses BLOOD_THREADS.
+S0443	NONE	ok	high	Windows-only sanitizer variable casing is already skipped.
+S0444	NONE	ok	high	Wasm single-threaded fallback is skipped.
+S0445	NONE	ok	high	Windows pool-state shortcut is already skipped.
+S0446	OWN	error	high	Detect threading via libc int __isthreaded, not glibc byte or Darwin function (lib/libc/include/libc_private.h, lib/libthr/thread/thr_kern.c).
+S0447	NONE	ok	high	Wasm no-sanitizer branch already excludes FreeBSD.
+S0448	POSIX	wrong	high	Include FreeBSD in profiling exit and lockdep pthread_atfork registration (include/pthread.h).
+S0449	POSIX	wrong	high	FreeBSD should read its native profile control word instead of zeroing it.
+S0450	NONE	ok	high	Wasm no-sanitizer default already excludes FreeBSD.
+S0451	NONE	ok	high	Wasm-only skip of slow-free latch already excludes FreeBSD.
+S0452	NONE	ok	high	Wasm-only scrub disable is skipped.
+S0453	NONE	ok	high	Wasm-only cache-disable fallback is skipped.
+S0454	POSIX	wrong	high	Include FreeBSD when adding allocation records to the native profiler.
+S0455	NONE	ok	high	Wasm-only checked-aligned allocator dispatch is skipped.
+S0456	NONE	ok	high	Wasm-only fresh allocation is skipped; native guard/cache selection remains.
+S0457	NONE	ok	high	Wasm fresh allocation is skipped; native sanitizer-aware allocation remains selected.
+S0458	NONE	ok	high	Wasm direct free is skipped; native cache/sanitizer free remains selected.
+S0459	NONE	ok	high	Wasm direct free is skipped; native sanitized free remains selected.
+S0460	POSIX	wrong	high	Guarded free should remove FreeBSD allocations from the live profile.
+S0461	POSIX	wrong	high	Native normal free should remove FreeBSD allocations from the live profile.
+S0462	NONE	ok	high	Wasm simple-free branch is skipped; native FFI-retired buffer handling remains selected.
+S0463	NONE	ok	high	Wasm no-cache flush is skipped; native class flush remains selected.
+S0464	NONE	ok	high	Wasm no-op flush is skipped; FreeBSD retains native flush.
+S0465	POSIX	wrong	high	Include FreeBSD in flushing and late initialization of allocation profiling.
+S0466	POSIX	wrong	high	Include FreeBSD when tracking this allocation site.
+S0467	NONE	ok	high	Windows manual allocation/zero path is already skipped.
+S0468	NONE	ok	high	Wasm-specific calloc path is skipped; native zeroed-buffer path remains selected.
+S0469	NONE	ok	high	Wasm-only slow-path trigger does not disable the native grow optimization.
+S0470	NONE	ok	high	Wasm-only slow-path trigger does not disable the native aligned grow optimization.
+S0471	NONE	ok	high	Windows-only realloc prohibition already excludes FreeBSD.
+S0472	NONE	ok	high	Wasm-only reduced eligibility already excludes FreeBSD.
+S0473	POSIX	wrong	high	Tag 4 drops TLS allocator flags from reallocation eligibility; use the native POSIX branch.
+S0474	NONE	ok	high	Windows-only realloc exclusion already admits FreeBSD.
+S0475	NONE	ok	high	Wasm warm-cache exclusion already admits FreeBSD.
+S0476	NONE	ok	high	Windows-only realloc trap already excludes FreeBSD.
+S0477	NONE	ok	high	Native FreeBSD already uses cache-class allocation span.
+S0478	POSIX	wrong	high	Remove old FreeBSD allocation from live tracking before realloc can release/reuse it.
+S0479	POSIX	wrong	high	Mark FreeBSD allocation profiles incomplete on native realloc failure.
+S0480	POSIX	wrong	high	Record successful FreeBSD realloc in native allocation profiler.
+S0481	NONE	ok	high	Wasm-only slow-path branch is already skipped.
+S0482	NONE	ok	high	Wasm-only exclusion already admits native small aligned regrow.
+S0483	POSIX	error	high	Enable native Blood profile exit symbol reference on FreeBSD with its ELF runtime export.
+S0484	POSIX	error	high	atexit has the shared callback ABI (include/stdlib.h).
+S0485	POSIX	error	high	getpid/getppid have shared pid_t ABI (include/unistd.h).
+S0486	OFF	ok	high	Darwin proc_pid_rusage indirect call stays excluded.
+S0487	POSIX	error	medium	Indirect C callback can be shared; lib/Makefile lists libexecinfo, so default dlsym needs that library loaded for frame capture.
+S0488	POSIX	error	medium	Same native callback shape as frame capture; loading libexecinfo is needed before resolving and warming backtrace (lib/Makefile).
+S0489	POSIX	error	high	dladdr and four-pointer Dl_info match the shared ABI (include/dlfcn.h).
+S0490	POSIX	wrong	high	Include FreeBSD for F_SETFD/FD_CLOEXEC on profiling output (sys/sys/fcntl.h).
+S0491	POSIX	wrong	high	FreeBSD otherwise rejects native environment-driven profiling.
+S0492	POSIX	wrong	high	Use getppid on FreeBSD to validate inherited profiler ownership (include/unistd.h).
+S0493	POSIX	wrong	high	Use getpid on FreeBSD to establish profiler output ownership (include/unistd.h).
+S0494	POSIX	wrong	high	Register the native FreeBSD profiler exit callback through atexit (include/stdlib.h).
+S0495	POSIX	wrong	high	Allow FreeBSD late profiler initialization once the safe threading check is in place.
+S0496	POSIX	wrong	high	Stop treating FreeBSD's native profiler as always inactive.
+S0497	POSIX	wrong	high	Allow native FreeBSD in-process allocation counters.
+S0498	POSIX	wrong	high	Include FreeBSD in native profiler in-flight job accounting.
+S0499	POSIX	wrong	high	Include FreeBSD when leaving profiler jobs, paired with job enter.
+S0500	POSIX	wrong	high	Include FreeBSD in native profiler symbol setup; choose correct dlsym handle separately.
+S0501	DARWIN	wrong	high	RTLD_DEFAULT=(void*)-2 on FreeBSD too (include/dlfcn.h); zero means a different lookup mode.
+S0502	OFF	ok	high	Keep Darwin proc_pid_rusage lookup exclusive to Darwin.
+S0503	POSIX	wrong	high	Allocate FreeBSD native profiler live-pointer aggregate when requested.
+S0504	POSIX	wrong	high	Permit retrieval of the retained FreeBSD profiler state.
+S0505	POSIX	wrong	high	Enable native cold profiler initialization on FreeBSD.
+S0506	OFF	ok	high	Keep Darwin-specific PMU sampling off; it requires proc_pid_rusage.
+S0507	POSIX	wrong	medium	Allow native frame capture once the FreeBSD backtrace function is made available.
+S0508	POSIX	wrong	high	Record native FreeBSD allocation sites and live allocations.
+S0509	POSIX	wrong	high	Allow FreeBSD allocation site table updates.
+S0510	POSIX	wrong	high	Use the native profiling lock on FreeBSD instead of always timing out.
+S0511	POSIX	wrong	high	Include FreeBSD in periodic sched_yield during profiler lock contention (include/sched.h).
+S0512	POSIX	wrong	high	Flush native FreeBSD per-thread profiling state.
+S0513	POSIX	wrong	high	Emit completed FreeBSD profiler output at native process exit.
+S0514	POSIX	wrong	high	Apply profiler owner PID guard to FreeBSD exit as well (include/unistd.h).
+S0515	POSIX	error	high	FreeBSD getpagesize(void) returns int (include/unistd.h).
+S0516	NONE	ok	high	Win32 reservation already skips FreeBSD; POSIX map remains selected.
+S0517	NONE	ok	high	Wasm no-mmap arm is already skipped; fix MAP_NORESERVE at its definition.
+S0518	NONE	ok	high	Win32 page-size arm is already skipped; FreeBSD uses getpagesize.
+S0519	NONE	ok	high	Wasm no-page-size arm is already skipped.
+S0520	NONE	ok	high	Win32 owner-page commit arm is already skipped; native uses mprotect.
+S0521	NONE	ok	high	Wasm owner-page failure branch is skipped; native uses mprotect.
+S0522	NONE	ok	high	Win32 failed-map cleanup is skipped; native uses munmap.
+S0523	NONE	ok	high	Wasm-only exclusion already allows FreeBSD to unmap failed owner mappings.
+S0524	NONE	ok	high	Win32 decommit arm is already skipped; native uses madvise/mprotect.
+S0525	NONE	ok	high	Wasm-only exclusion lets FreeBSD reclaim/protect retired pages via POSIX calls.
+S0526	NONE	ok	high	Win32 slot-commit path is already skipped.
+S0527	NONE	ok	high	Wasm slot-commit rejection is skipped; native mprotect is selected.
+S0528	POSIX	error	high	Enable Blood's native deterministic callback symbols for FreeBSD with corresponding compiler output.
+S0529	POSIX	wrong	medium	Enable the native deterministic runtime once FreeBSD pthread and parking support and ext512 TLS are wired.
+S0530	NONE	ok	high	Wasm-only exclusion already admits FreeBSD's native guarded cleanup.
+S0531	POSIX	wrong	high	FreeBSD otherwise returns a null deterministic worker entry instead of the emitted callback.
+S0532	POSIX	wrong	high	Enable POSIX attr/create/join and raw parking lifecycle on FreeBSD (include/pthread.h).
+S0533	POSIX	wrong	high	Enable FreeBSD pthread_create and commit its pointer-width pthread_t (include/pthread.h and sys/sys/_pthreadtypes.h).
+S0534	POSIX	wrong	high	Enable FreeBSD deterministic hook callback reference.
+S0535	NONE	ok	high	Wasm-only early exit already skips FreeBSD; null run remains independently guarded.
+S0536	OWN	error	high	Add FreeBSD _umtx_op timed-wait binding alongside shared nanosleep (sys/sys/umtx.h, include/time.h).
+S0537	OFF	ok	high	Keep Linux raw futex syscall binding gated; FreeBSD uses _umtx_op (sys/sys/umtx.h).
+S0538	OFF	ok	high	Keep Darwin ulock callback binding gated; FreeBSD uses _umtx_op (sys/sys/umtx.h).
+S0539	POSIX	error	high	nanosleep uses the same two timespec pointers (include/time.h, sys/sys/_timespec.h).
+S0540	OFF	ok	high	Keep Darwin-only __ulock_wait lookup gated off.
+S0541	NONE	ok	high	Win32 sleep fallback is already skipped.
+S0542	POSIX	error	high	The nanosleep path admits FreeBSD already; it needs the FreeBSD libc binding enabled (include/time.h).
+S0543	NONE	ok	high	Win32 WaitOnAddress path already skips FreeBSD.
+S0544	OWN	wrong	high	Native FreeBSD wait uses UMTX_OP_WAIT_UINT_PRIVATE=15, not raw Linux futex (sys/sys/umtx.h and sys/sys/_umtx.h).
+S0545	OWN	wrong	high	Add FreeBSD timed wait using _umtx_op and _umtx_time, not Darwin ulock's microseconds ABI (sys/sys/umtx.h, sys/sys/_umtx.h).
+S0546	NONE	ok	high	Wasm early return already excludes FreeBSD.
+S0547	LINUX	ok	medium	The Linux-style bounded nanosecond chunk fits FreeBSD _umtx_time's 64-bit timespec (sys/sys/_umtx.h); no Win/Darwin clamping required.
+S0548	POSIX	error	high	getpagesize(void) returns int (include/unistd.h).
+S0549	NONE	ok	high	Win32 guard RW mapping is already skipped.
+S0550	NONE	ok	high	Wasm no-map branch is skipped; POSIX mmap applies with FreeBSD flags.
+S0551	NONE	ok	high	Win32 vault reservation is already skipped.
+S0552	NONE	ok	high	Wasm no-vault branch is skipped; use POSIX mmap with corrected flags.
+S0553	NONE	ok	high	Windows/Wasm-only false arm is skipped; FreeBSD uses mprotect.
+S0554	NONE	ok	high	Win32 guard commit is already skipped.
+S0555	NONE	ok	high	Wasm guard commit rejection is already skipped; native mprotect path applies.
+S0556	NONE	ok	high	Win32 guard decommit branch is already skipped.
+S0557	NONE	ok	high	Wasm no-op release is skipped; native fixed-map release applies with corrected MAP_NORESERVE (sys/sys/mman.h).
+S0558	NONE	ok	high	Win32 whole-vault release is already skipped.
+S0559	NONE	ok	high	Wasm-only exclusion still allows FreeBSD munmap.
+S0560	NONE	ok	high	FreeBSD already reads guard knobs with case-sensitive keys.
+S0561	NONE	ok	high	Wasm-only fallback bypass is skipped; native secure-env and threading checks still need correct bindings.
+S0562	NONE	ok	high	Wasm early return is skipped; native page-size query applies.
+S0563	NONE	ok	high	Win32 system-info code already skips FreeBSD; use getpagesize.
+S0564	NONE	ok	high	Wasm-only vault-init bypass is skipped.
+S0565	NONE	ok	high	Wasm-only vault-readiness bypass is skipped.
+S0566	POSIX	error	high	Expose libc write for native runtime diagnostics (include/unistd.h).
+S0567	POSIX	wrong	high	Tag 4 currently drops all diagnostic FD writes silently; permit native FreeBSD write.
+S0568	NONE	ok	high	Win32 diagnostic WriteFile branch already skips FreeBSD.
+S0569	NONE	ok	high	Wasm diagnostic no-op branch already skips FreeBSD; native write needs its target gate extended.
+S0570	NONE	ok	high	Wasm diagnostic formatter bypass is already skipped.
+S0571	POSIX	error	high	clock_gettime takes clockid_t and timespec pointer with 64-bit fields (include/time.h, sys/sys/_timespec.h).
+S0572	OFF	ok	high	Darwin clock_gettime_nsec_np stays gated; use FreeBSD clock_gettime with the native clock ID (sys/sys/_clock_id.h).
+S0573	POSIX	error	high	posix_memalign(void**,size_t,size_t) has the shared ABI (include/stdlib.h).
+S0574	POSIX	error	high	realloc(void*,size_t) has the shared ABI (include/stdlib.h).
+S0575	POSIX	error	high	calloc(size_t,size_t) has the shared ABI (include/stdlib.h).
+S0576	POSIX	error	high	mmap has a shared machine ABI, with signed 64-bit off_t; flags need separate handling (sys/sys/mman.h).
+S0577	POSIX	error	high	mprotect(void*,size_t,int) has the shared ABI (sys/sys/mman.h).
+S0578	POSIX	error	high	munmap(void*,size_t) has the shared ABI (sys/sys/mman.h).
+S0579	POSIX	error	high	madvise has shared ABI; use FreeBSD advice constants (sys/sys/mman.h), notably DONTNEED=4 versus AUTOSYNC=7.
+S0580	POSIX	error	high	dlsym has shared ABI; RTLD_DEFAULT is -2 as on Darwin (include/dlfcn.h).
+S0581	OFF	ok	high	glibc malloc_trim indirect call stays disabled on FreeBSD.
+S0582	OFF	ok	high	Darwin malloc_zone_pressure_relief indirect call stays disabled on FreeBSD.
+S0583	OFF	ok	high	Keep Linux __errno_location gated; FreeBSD uses __error (sys/sys/errno.h).
+S0584	DARWIN	error	high	Reuse thread-local __error(void) symbol and return shape (sys/sys/errno.h).
+S0585	OFF	ok	high	Linux errno accessor arm stays exclusive to Linux.
+S0586	DARWIN	wrong	high	Add FreeBSD to __error arm; otherwise helper returns generic fallback errno (sys/sys/errno.h).
+S0587	NONE	ok	high	Windows-only file mapping already skips FreeBSD.
+S0588	NONE	ok	high	Wasm-only file mapping rejection already skips FreeBSD.
+S0589	NONE	ok	high	Win32 shared-file mapping already skips FreeBSD.
+S0590	NONE	ok	high	Wasm-only shared-file mapping rejection already skips FreeBSD.
+S0591	NONE	ok	high	Windows/Wasm-only writable-file mapping rejection already skips FreeBSD.
+S0592	NONE	ok	high	Win32 file unmap already skips FreeBSD.
+S0593	NONE	ok	high	Wasm-only unmap rejection is skipped; native munmap selected.
+S0594	NONE	ok	high	Windows-only madvise bypass already excludes FreeBSD.
+S0595	NONE	ok	high	Wasm-only madvise bypass already excludes FreeBSD.
+S0596	NONE	ok	high	Win32 read-view table allocation already skips FreeBSD.
+S0597	NONE	ok	high	Wasm no-table arm is skipped; native mmap selected.
+S0598	NONE	ok	high	Windows no-POSIX-trim resolver branch already skips FreeBSD.
+S0599	NONE	ok	high	Wasm no-POSIX-trim resolver branch already skips FreeBSD.
+S0600	OFF	ok	medium	Skip both foreign trim symbols and return zero; jemalloc mallctl purge is separate and does not report bytes released (include/malloc_np.h).
+S0601	NONE	ok	high	Win32 HeapCompact branch already skips FreeBSD.
+S0602	NONE	ok	high	Wasm-only trim bypass already skips FreeBSD; optional fallback can be selected separately.
+S0603	OFF	error	high	Keep optional trim on false/no-op; current branch references a macOS-only callback. Native mallctl has a different contract (include/malloc_np.h).

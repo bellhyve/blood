@@ -10,15 +10,17 @@ namespace std;
 /// entries into one call, each answering how many bytes of `buf` it filled.
 pub shareable extern service std.sys.FsSys {
     @target(os = "linux", os = "macos", os = "wasm") fn mkdir(path: str, mode: u32) -> i32 fails { std.os.Errno } = "mkdir";
-    @target(os = "linux", os = "macos", os = "wasm") fn rmdir(path: str) -> i32 fails { std.os.Errno } = "rmdir";
-    @target(os = "linux", os = "macos", os = "wasm") fn readlink(path: str, mut buf: [u8]) -> i64 fails { std.os.Errno } = "readlink";
-    @target(os = "linux", os = "macos", os = "wasm") fn getpid() -> i32 = "getpid";
-    @target(os = "linux", os = "macos", os = "wasm") fn lstat(path: str, mut st: std.sys.CStat) -> i32 fails { std.os.Errno } = "lstat";
+    @target(os = "freebsd") fn mkdir_freebsd(path: str, mode: u16) -> i32 fails { std.os.Errno } = "mkdir";
+    @target(os = "linux", os = "macos", os = "wasm", os = "freebsd") fn rmdir(path: str) -> i32 fails { std.os.Errno } = "rmdir";
+    @target(os = "linux", os = "macos", os = "wasm", os = "freebsd") fn readlink(path: str, mut buf: [u8]) -> i64 fails { std.os.Errno } = "readlink";
+    @target(os = "linux", os = "macos", os = "wasm", os = "freebsd") fn getpid() -> i32 = "getpid";
+    @target(os = "linux", os = "macos", os = "wasm", os = "freebsd") fn lstat(path: str, mut st: std.sys.CStat) -> i32 fails { std.os.Errno } = "lstat";
     @target(os = "macos") fn getdirentries(fd: i32, mut buf: [u8], mut base: std.sys.DirSeek) -> i64 fails { std.os.Errno } = "__getdirentries64";
-    @target(os = "linux", os = "macos", os = "wasm") fn getcwd(mut buf: [u8]) -> u64 = "getcwd";
-    @target(os = "linux", os = "macos", os = "wasm") fn link(from: str, to: str) -> i32 fails { std.os.Errno } = "link";
-    @target(os = "linux", os = "macos", os = "wasm") fn ftruncate(fd: i32, len: i64) -> i32 fails { std.os.Errno } = "ftruncate";
+    @target(os = "linux", os = "macos", os = "wasm", os = "freebsd") fn getcwd(mut buf: [u8]) -> u64 = "getcwd";
+    @target(os = "linux", os = "macos", os = "wasm", os = "freebsd") fn link(from: str, to: str) -> i32 fails { std.os.Errno } = "link";
+    @target(os = "linux", os = "macos", os = "wasm", os = "freebsd") fn ftruncate(fd: i32, len: i64) -> i32 fails { std.os.Errno } = "ftruncate";
     @target(os = "linux", os = "macos", os = "wasm") fn fchmod(fd: i32, mode: u32) -> i32 fails { std.os.Errno } = "fchmod";
+    @target(os = "freebsd") fn fchmod_freebsd(fd: i32, mode: u16) -> i32 fails { std.os.Errno } = "fchmod";
     /// Clones the file open as `src_fd` to the new path `dst`, under `dst_dirfd` (`AT_FDCWD` for
     /// a path): the clone shares the source's bytes copy-on-write and copies its mode. `dst` must
     /// not exist (`EEXIST`), and `src_fd` is left open. `0` on success.
@@ -26,10 +28,10 @@ pub shareable extern service std.sys.FsSys {
     /// Copies up to `len` bytes from `fd_in` to `fd_out` in the kernel, advancing `off_in` and
     /// `off_out` rather than either descriptor's own offset: how many bytes it moved, `0` at end
     /// of file.
-    @target(os = "linux") fn copy_file_range(fd_in: i32, mut off_in: i64, fd_out: i32, mut off_out: i64, len: u64, flags: u32) -> i64 fails { std.os.Errno } = "copy_file_range";
-    /// Reserves disk space for `[offset, offset + len)` on Linux, returning `0` on success or
+    @target(os = "linux", os = "freebsd") fn copy_file_range(fd_in: i32, mut off_in: i64, fd_out: i32, mut off_out: i64, len: u64, flags: u32) -> i64 fails { std.os.Errno } = "copy_file_range";
+    /// Reserves disk space for `[offset, offset + len)`, returning `0` on success or
     /// a positive POSIX error code directly (never `-1` + `errno`).
-    @target(os = "linux") fn posix_fallocate(fd: i32, offset: i64, len: i64) -> i32 = "posix_fallocate";
+    @target(os = "linux", os = "freebsd") fn posix_fallocate(fd: i32, offset: i64, len: i64) -> i32 = "posix_fallocate";
     /// Atomically renames/exchanges `from` and `to` on macOS (`<sys/stdio.h>`).
     @target(os = "macos") fn renamex_np(from: str, to: str, flags: u32) -> i32 fails { std.os.Errno } = "renamex_np";
 }
@@ -53,7 +55,7 @@ pub const std.os.O_APPEND: i32 = if std.os.linux() { 1024 } else { 8 };
 pub const std.os.O_CREAT: i32 = if std.os.linux() { 64 } else { 512 };
 pub const std.os.O_TRUNC: i32 = if std.os.linux() { 512 } else { 1024 };
 pub const std.os.O_EXCL: i32 = if std.os.linux() { 128 } else { 2048 };
-pub const std.os.O_CLOEXEC: i32 = if std.os.linux() { 524288 } else { 16777216 };
+pub const std.os.O_CLOEXEC: i32 = if std.os.linux() { 524288 } else if std.os.freebsd() { 1048576 } else { 16777216 };
 /// Darwin's `open` flag that takes `flock(LOCK_EX)` on the file as it opens it.
 pub const std.os.O_EXLOCK: i32 = 32;
 
@@ -103,7 +105,13 @@ pub fn std.os.mkdir(path: str, mode: u32) needs { std.os.Libc } fails { std.os.E
         std.rt.win_mkdir(path)?;
         return
     };
-    provide { std.sys.FsSys } { let _ = std.sys.FsSys.mkdir(path, mode)?; }
+    provide { std.sys.FsSys } {
+        let _ = if std.os.target() is .FreeBsd {
+            std.sys.FsSys.mkdir_freebsd(path, mode.to_u16())?
+        } else {
+            std.sys.FsSys.mkdir(path, mode)?
+        };
+    }
 }
 
 /// Removes an empty directory at `path`.
@@ -124,7 +132,13 @@ pub fn std.os.fchmod(raw_fd: i32, mode: u32) needs { std.os.Libc } fails { std.o
     };
     loop {
         let got: std.os.Attempt<()> = try {
-            provide { std.sys.FsSys } { let _ = std.sys.FsSys.fchmod(raw_fd, mode)?; }
+            provide { std.sys.FsSys } {
+                let _ = if std.os.target() is .FreeBsd {
+                    std.sys.FsSys.fchmod_freebsd(raw_fd, mode.to_u16())?
+                } else {
+                    std.sys.FsSys.fchmod(raw_fd, mode)?
+                };
+            }
             std.os.Attempt.Done { value: () }
         } catch {
             std.os.Errno { code } => std.os.interrupted(code),
@@ -155,7 +169,7 @@ pub fn std.os.open(path: str, flags: i32, mode: u32) -> std.os.Fd needs { std.os
         let got: std.os.Attempt<i32> = try {
             std.os.Attempt.Done { value: std.os.Libc.open(path, open_flags, mode)? }
         } catch {
-            std.os.Errno { code } => std.os.interrupted(code),
+            std.os.Errno { code } => std.os.interrupted(std.os.open_errno(code, open_flags)),
         };
         if std.os.settle(got)? is Option.Some(raw) { break std.os.from_raw(raw) } else { continue }
     }
@@ -423,11 +437,11 @@ pub fn std.os.rename(from: str, to: str) needs { std.os.Libc } fails { std.os.Er
 /// `renamex_np(..., RENAME_SWAP)` on macOS), retrying `EINTR`. Both entries must already exist
 /// and may differ in kind (for example a regular file and a directory, or a file and a symbolic
 /// link). Exchanging a path with itself is a no-op when it exists and fails `ENOENT` when missing.
-/// Never falls back to a non-atomic three-way rename: Windows fails `ENOTSUP`, WASM fails
+/// Never falls back to a non-atomic three-way rename: FreeBSD and Windows fail `ENOTSUP`, WASM fails
 /// `ENOSYS`, and filesystems without swap support propagate the kernel error unchanged. Rejects
 /// embedded NUL bytes with `EINVAL` and empty paths with `ENOENT`.
 pub fn std.os.exchange(from: str, to: str) needs { std.os.Libc } fails { std.os.Errno } {
-    if std.os.target() is .Windows {
+    if std.os.target() is .Windows | .FreeBsd {
         fail std.os.Errno { code: std.os.ENOTSUP }
     };
     if std.os.target() is .Wasm {
@@ -513,12 +527,16 @@ pub fn std.os.link(from: str, to: str) needs { std.os.Libc } fails { std.os.Errn
 /// while interoperating in the kernel VFS lock table with foreign processes' `F_SETLK`.
 pub const std.os.F_OFD_GETLK: i32 = if std.os.linux() { 36 } else { 92 };
 pub const std.os.F_OFD_SETLK: i32 = if std.os.linux() { 37 } else { 90 };
+priv const FREEBSD_F_GETLK: i32 = 11;
+priv const FREEBSD_F_SETLK: i32 = 12;
 pub const std.os.F_RDLCK: i32 = if std.os.linux() { 0 } else { 1 };
 pub const std.os.F_WRLCK: i32 = if std.os.linux() { 1 } else { 3 };
 pub const std.os.F_UNLCK: i32 = 2;
 
-/// An advisory lock ask: whole-file (`flock`) or non-blocking Open File Description byte-range
-/// (`fcntl` `F_OFD_SETLK` / `F_OFD_GETLK`) operations.
+/// An advisory lock ask: whole-file (`flock`) or non-blocking byte-range (`fcntl`) operations.
+/// A range belongs to the descriptor that took it: Linux and macOS use open-file-description
+/// locks, and FreeBSD, whose `F_SETLK` ranges belong to the process, keeps the same rule with an
+/// in-process table and a deferred `close` (`std/os/range_lock.blood`).
 @derive(Copy)
 pub enum std.os.FlockMode {
     Shared,
@@ -548,9 +566,9 @@ pub fn std.os.flock_flags(mode: std.os.FlockMode) -> i32 {
 @overflow(trap)
 priv fn flock_u64_mut_slice_ptr(mut s: [u64]) -> u64 = @intrinsic("rt_slice_ptr");
 
-/// Non-blocking POSIX Open File Description advisory byte-range lock (`F_OFD_SETLK` /
-/// `F_OFD_GETLK`, `l_pid = 0`) over an 8-byte-aligned stack `struct flock` on Linux (`32`B)
-/// and Darwin (`24`B). Contention (`EACCES` or `EAGAIN`) always reports `EAGAIN`.
+/// Non-blocking advisory byte-range lock over an 8-byte-aligned stack `struct flock`:
+/// Linux and FreeBSD need 32 bytes, Darwin needs 24. The zeroed FreeBSD `l_sysid` is at byte 24.
+/// Contention (`EACCES` or `EAGAIN`) always reports `EAGAIN`.
 priv fn posix_range_lock(raw: i32, start: u64, len: u64, kind: u8) needs { std.os.Libc } fails { std.os.Errno } {
     if std.os.target() is .Windows | .Wasm {
         fail std.os.Errno { code: std.os.ENOSYS }
@@ -563,7 +581,11 @@ priv fn posix_range_lock(raw: i32, start: u64, len: u64, kind: u8) needs { std.o
     let f_wrlck: u64 = std.os.F_WRLCK.to_u64();
     let f_unlck: u64 = std.os.F_UNLCK.to_u64();
     let l_type: u64 = if kind == 0u8 { f_rdlck } else if kind == 3u8 { f_unlck } else { f_wrlck };
-    let cmd: i32 = if kind == 2u8 { std.os.F_OFD_GETLK } else { std.os.F_OFD_SETLK };
+    let cmd: i32 = if std.os.target() is .FreeBsd {
+        if kind == 2u8 { FREEBSD_F_GETLK } else { FREEBSD_F_SETLK }
+    } else {
+        if kind == 2u8 { std.os.F_OFD_GETLK } else { std.os.F_OFD_SETLK }
+    };
     loop {
         let raw_fl: [u64; 4] = [0u64; 4];
         if linux {
@@ -596,6 +618,16 @@ priv fn posix_range_lock(raw: i32, start: u64, len: u64, kind: u8) needs { std.o
     }
 }
 
+/// A byte-range ask owned by descriptor `raw`: the kernel's own rule on Linux and Darwin,
+/// `std/os/range_lock.blood`'s table over the process-owned ranges of FreeBSD.
+priv fn range_lock(raw: i32, start: u64, len: u64, kind: u8) needs { std.os.Libc } fails { std.os.Errno } {
+    if std.os.target() is .FreeBsd {
+        freebsd_range_lock(raw, start, len, kind)?
+    } else {
+        posix_range_lock(raw, start, len, kind)?
+    }
+}
+
 /// Takes or probes the advisory lock `mode` names on the file open as `fd`. Fails `ENOSYS`
 /// cleanly on targets without OS file locking (`wasm`).
 pub fn std.os.flock(fd: std.os.Fd, mode: std.os.FlockMode) needs { std.os.Libc } fails { std.os.Errno } {
@@ -608,10 +640,10 @@ pub fn std.os.flock(fd: std.os.Fd, mode: std.os.FlockMode) needs { std.os.Libc }
     };
     let raw: i32 = fd.borrow().raw_fd();
     match mode {
-        std.os.FlockMode.RangeShared { start, len } => { posix_range_lock(raw, start, len, 0u8)?; return },
-        std.os.FlockMode.RangeExclusive { start, len } => { posix_range_lock(raw, start, len, 1u8)?; return },
-        std.os.FlockMode.RangeTestExclusive { start, len } => { posix_range_lock(raw, start, len, 2u8)?; return },
-        std.os.FlockMode.RangeUnlock { start, len } => { posix_range_lock(raw, start, len, 3u8)?; return },
+        std.os.FlockMode.RangeShared { start, len } => { range_lock(raw, start, len, 0u8)?; return },
+        std.os.FlockMode.RangeExclusive { start, len } => { range_lock(raw, start, len, 1u8)?; return },
+        std.os.FlockMode.RangeTestExclusive { start, len } => { range_lock(raw, start, len, 2u8)?; return },
+        std.os.FlockMode.RangeUnlock { start, len } => { range_lock(raw, start, len, 3u8)?; return },
         _ => (),
     };
     loop {
@@ -626,9 +658,9 @@ pub fn std.os.flock(fd: std.os.Fd, mode: std.os.FlockMode) needs { std.os.Libc }
 }
 
 /// How hard a flush pushes the file's bytes out: `Ordered` lands the data blocks in a
-/// crash-consistent order for a fraction of the stable flush's cost (Linux `fdatasync`,
+/// crash-consistent order for a fraction of the stable flush's cost (Linux/FreeBSD `fdatasync`,
 /// macOS `F_BARRIERFSYNC`); `Stable` also pushes metadata through the drive's own cache
-/// (Linux `fsync`, macOS `F_FULLFSYNC` — `std.os.sync`). A local edit asks `Ordered`;
+/// (Linux/FreeBSD `fsync`, macOS `F_FULLFSYNC` — `std.os.sync`). A local edit asks `Ordered`;
 /// a seal others may build on asks `Stable`.
 @derive(Copy)
 pub enum std.os.SyncMode {
@@ -681,16 +713,16 @@ priv fn ftruncate_raw(raw: i32, len: i64) fails { std.os.Errno } {
     }
 }
 
-/// Reserves backing storage and extends regular file `fd` to `len` bytes when shorter: Linux uses
-/// `posix_fallocate(fd, 0, len)` over `[0, len)`, while macOS uses `fcntl(F_PREALLOCATE)` with
+/// Reserves backing storage and extends regular file `fd` to `len` bytes when shorter: Linux and
+/// FreeBSD use `posix_fallocate(fd, 0, len)` over `[0, len)`, while macOS uses `fcntl(F_PREALLOCATE)` with
 /// `F_PEOFPOSMODE` + `ftruncate`, reserving `[cur, len)` past EOF (where `cur` is the current
 /// size) without materializing pre-existing sparse holes (so `cur >= len` is a no-op after
 /// validation, and a failed `ftruncate` trims best-effort back to `cur`). Leaves `fd`'s cursor
-/// unchanged and never shrinks a file already at least `len` bytes long. On Linux and macOS,
-/// `len == 0` still validates `fd` without extending the file or calling `posix_fallocate` with a
-/// zero length. Fails `EBADF` on a negative, invalid, or non-writable descriptor, `EINVAL` on a
-/// non-regular file or when `len` exceeds `std.sys.MAX_FILE_LEN`, and `ENOSYS` on Windows and
-/// WASM.
+/// unchanged and never shrinks a file already at least `len` bytes long. A `len` of zero still
+/// validates `fd` without extending the file. Filesystems without space reservation (such as
+/// ZFS on FreeBSD) return the native error. Fails `EBADF` on a negative, invalid, or non-writable
+/// descriptor, `EINVAL` on a non-regular file or when `len` exceeds `std.sys.MAX_FILE_LEN`, and
+/// `ENOSYS` on Windows and WASM.
 pub fn std.os.preallocate(fd: std.os.Fd, len: u64) needs { std.os.Libc } fails { std.os.Errno } {
     let raw: i32 = fd.borrow().raw_fd();
     if raw < 0 {
@@ -699,7 +731,7 @@ pub fn std.os.preallocate(fd: std.os.Fd, len: u64) needs { std.os.Libc } fails {
     if len > std.sys.MAX_FILE_LEN {
         fail std.os.Errno { code: std.os.EINVAL }
     };
-    if !(std.os.target() is .Linux | .MacOs) {
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
         fail std.os.Errno { code: std.os.ENOSYS }
     };
     let fl: i32 = loop {
@@ -719,7 +751,7 @@ pub fn std.os.preallocate(fd: std.os.Fd, len: u64) needs { std.os.Libc } fails {
         fail std.os.Errno { code: std.os.EINVAL }
     };
     if len == 0u64 { return };
-    if std.os.target() is .Linux {
+    if std.os.target() is .Linux | .FreeBsd {
         loop {
             let rc: i32 = provide { std.sys.FsSys } { std.sys.FsSys.posix_fallocate(raw, 0i64, len.to_i64()) };
             if rc == 0 {
@@ -790,13 +822,13 @@ priv fn fcntl_or_fsync(raw: i32, cmd: i32) needs { std.os.Libc } fails { std.os.
     };
 }
 
-/// Flushes `fd`'s written bytes to stable storage: `fsync` on Linux, `fcntl(F_FULLFSYNC)` on
+/// Flushes `fd`'s written bytes to stable storage: `fsync` on Linux and FreeBSD, `fcntl(F_FULLFSYNC)` on
 /// macOS, and `FlushFileBuffers` on Windows.
 pub fn std.os.sync(fd: std.os.Fd) needs { std.os.Libc } fails { std.os.Errno } {
     let raw: i32 = fd.borrow().raw_fd();
     if std.os.target() is .Windows {
         std.rt.win_sync(raw)?
-    } else if std.os.linux() {
+    } else if std.os.target() is .Linux | .FreeBsd {
         loop {
             let got: std.os.Attempt<()> = try {
                 std.os.Libc.fsync(raw)?;
@@ -811,13 +843,13 @@ pub fn std.os.sync(fd: std.os.Fd) needs { std.os.Libc } fails { std.os.Errno } {
     }
 }
 
-/// The ordered flush `std.os.sync_as`'s `Ordered` asks for: `fdatasync` on Linux,
+/// The ordered flush `std.os.sync_as`'s `Ordered` asks for: `fdatasync` on Linux and FreeBSD,
 /// `fcntl(F_BARRIERFSYNC)` on macOS, `FlushFileBuffers` on Windows.
 pub fn std.os.sync_ordered(fd: std.os.Fd) needs { std.os.Libc } fails { std.os.Errno } {
     let raw: i32 = fd.borrow().raw_fd();
     if std.os.target() is .Windows {
         std.rt.win_sync(raw)?
-    } else if std.os.linux() {
+    } else if std.os.target() is .Linux | .FreeBsd {
         loop {
             let got: std.os.Attempt<()> = try {
                 std.os.Libc.fdatasync(raw)?;
@@ -1100,12 +1132,16 @@ pub struct std.os.SelfBuf {
     bytes: [u8; 1024],
 }
 
-/// The one process call C answers for std.os directly: Darwin's own way of naming the running
-/// program. A Linux build never runs it (`std.os.linux()` gates the call) but still names the
-/// symbol at link, so the emitter's Darwin-only stub list carries it
-/// (`compiler/llvm/llvm_runtime_c.blood`).
+/// Native executable-path queries.
 priv shareable extern service std.os.ProcSys {
     @target(os = "macos") fn exec_path(mut buf: std.os.SelfBuf, mut size: u32) -> i32 = "_NSGetExecutablePath";
+    @target(os = "freebsd") fn sysctl(mib: SelfPathMib, namelen: u32, mut buf: std.os.SelfBuf, mut size: u64, newp: u64, newlen: u64) -> i32 fails { std.os.Errno } = "sysctl";
+}
+
+@derive(Copy)
+@repr(C)
+priv struct SelfPathMib {
+    cells: [i32; 4],
 }
 
 /// The place of the first NUL among `b`'s bytes, or none: `_NSGetExecutablePath` writes no
@@ -1125,8 +1161,8 @@ priv fn self_path_canonicalize(raw: str) -> str needs { std.os.Libc } {
 }
 
 /// The running program's own path as the platform states it: `/proc/self/exe` on Linux, read
-/// like any link (`read_link_text`; not UTF-8 fails `EINVAL`), `_NSGetExecutablePath` canonicalized
-/// through symlink resolution on macOS. The macOS read fills one
+/// like any link (`read_link_text`; not UTF-8 fails `EINVAL`), `KERN_PROC_PATHNAME` on FreeBSD,
+/// or `_NSGetExecutablePath` canonicalized through symlink resolution on macOS. The macOS read fills one
 /// `std.os.SELF_BUF_LEN`-byte buffer and writes no length back on success, so the path is
 /// the bytes up to its first NUL: no NUL there fails `EINVAL`.
 pub fn std.os.self_path() -> str needs { std.os.Libc } fails { std.os.Errno } {
@@ -1134,6 +1170,16 @@ pub fn std.os.self_path() -> str needs { std.os.Libc } fails { std.os.Errno } {
         std.rt.win_self_path()?
     } else if std.os.linux() {
         read_link_text("/proc/self/exe")?
+    } else if std.os.target() is .FreeBsd {
+        // CTL_KERN, KERN_PROC, KERN_PROC_PATHNAME, self. FreeBSD's PATH_MAX is 1024.
+        let mib: SelfPathMib = SelfPathMib { cells: [1, 14, 12, -1] };
+        let b: std.os.SelfBuf = std.os.SelfBuf { bytes: [0; 1024] };
+        let size: u64 = std.os.SELF_BUF_LEN.to_u64();
+        provide { std.os.ProcSys } { let _ = std.os.ProcSys.sysctl(mib, 4, mut b, mut size, 0, 0)?; };
+        if size <= 1u64 || size > std.os.SELF_BUF_LEN.to_u64() || b.bytes[size - 1u64] != 0u8 {
+            fail std.os.Errno { code: std.os.EINVAL }
+        };
+        self_path_text(b, size - 1u64)?
     } else if std.os.target() is .MacOs {
         let b: std.os.SelfBuf = std.os.SelfBuf { bytes: [0; 1024] };
         let size: u32 = std.os.SELF_BUF_LEN;
@@ -1144,23 +1190,27 @@ pub fn std.os.self_path() -> str needs { std.os.Libc } fails { std.os.Errno } {
             match std.os.self_end(b) {
                 Option.None => fail std.os.Errno { code: std.os.EINVAL },
                 Option.Some(at) => {
-                    let raw: str = provide { Arena } {
-                        let buf: [u8] = std.slice.new<u8>(at, 0);
-                        for i in 0..at {
-                            buf[i] = b.bytes[i]
-                        };
-                        try {
-                            std.bytes.to_str(buf)?
-                        } catch {
-                            std.Malformed { at: _ } => fail std.os.Errno { code: std.os.EINVAL },
-                        }
-                    };
+                    let raw: str = self_path_text(b, at)?;
                     self_path_canonicalize(raw)
                 },
             }
         }
     } else {
         fail std.os.Errno { code: std.os.ENOSYS }
+    }
+}
+
+priv fn self_path_text(b: std.os.SelfBuf, at: u64) -> str fails { std.os.Errno } {
+    provide { Arena } {
+        let buf: [u8] = std.slice.new<u8>(at, 0);
+        for i in 0..at {
+            buf[i] = b.bytes[i]
+        };
+        try {
+            std.bytes.to_str(buf)?
+        } catch {
+            std.Malformed { at: _ } => fail std.os.Errno { code: std.os.EINVAL },
+        }
     }
 }
 
@@ -1185,7 +1235,7 @@ pub fn std.os.copy_range_unsupported(code: i32) -> bool {
 /// (`fclonefileat`, which shares the bytes copy-on-write and copies the source's mode too).
 /// Answers `true` when the clone landed, and `false` when this host or file system cannot
 /// clone ([[std.os.clone_unsupported]]) so the caller copies the bytes; a real failure
-/// (`EEXIST`, `ENOSPC`, `EIO`) fails. Non-macOS targets (Linux, Windows, WASM) answer `false`
+/// (`EEXIST`, `ENOSPC`, `EIO`) fails. Other targets answer `false`
 /// at once without reaching the `@target(os = "macos")` symbol.
 pub fn std.os.clone_file_fd_to_path(src_fd: std.os.Fd, dst_path: str) -> bool needs { std.os.Libc } fails { std.os.Errno } {
     if std.os.target() is .MacOs {
@@ -1210,12 +1260,12 @@ pub fn std.os.clone_file_fd_to_path(src_fd: std.os.Fd, dst_path: str) -> bool ne
     }
 }
 
-/// Copies all of `src_fd`'s remaining bytes into `dst_fd` in the kernel (`copy_file_range`),
-/// answering the byte count, or `None` when the first call says this pair cannot be copied that
+/// Copies the bytes of `src_fd` into `dst_fd` in the kernel (`copy_file_range`), starting at offset
+/// zero in each file. Answers the byte count, or `None` when the first call says this pair cannot be copied that
 /// way ([[std.os.copy_range_unsupported]]) and the caller must stream the bytes instead. Neither
-/// descriptor's own offset moves; macOS has no such call and answers `None` at once.
+/// descriptor's own offset moves. Targets without this call answer `None` at once.
 pub fn std.os.copy_file_range_all(src_fd: std.os.Fd, dst_fd: std.os.Fd) -> Option<u64> needs { std.os.Libc } fails { std.os.Errno } {
-    if std.os.linux() {
+    if std.os.target() is .Linux | .FreeBsd {
         let raw_in: i32 = src_fd.borrow().raw_fd();
         let raw_out: i32 = dst_fd.borrow().raw_fd();
         let off_in: i64 = 0;

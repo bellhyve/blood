@@ -3,10 +3,10 @@ namespace blood.drive;
 /// POSIX `symlink`, `mkfifo`, `rename` and `chmod`, to plant the fixtures these cases need
 /// without a process.
 priv extern service StatV3TestFs {
-    @target(os: "linux", os: "macos") fn symlink(target: str, linkpath: str) -> i32 fails { std.os.Errno } = "symlink";
-    @target(os: "linux", os: "macos") fn mkfifo(path: str, mode: u32) -> i32 fails { std.os.Errno } = "mkfifo";
-    @target(os: "linux", os: "macos") fn rename(oldpath: str, newpath: str) -> i32 fails { std.os.Errno } = "rename";
-    @target(os: "linux", os: "macos") fn chmod(path: str, mode: u32) -> i32 fails { std.os.Errno } = "chmod";
+    @target(os: "linux", os: "macos", os: "freebsd") fn symlink(target: str, linkpath: str) -> i32 fails { std.os.Errno } = "symlink";
+    @target(os: "linux", os: "macos", os: "freebsd") fn mkfifo(path: str, mode: u32) -> i32 fails { std.os.Errno } = "mkfifo";
+    @target(os: "linux", os: "macos", os: "freebsd") fn rename(oldpath: str, newpath: str) -> i32 fails { std.os.Errno } = "rename";
+    @target(os: "linux", os: "macos", os: "freebsd") fn chmod(path: str, mode: u32) -> i32 fails { std.os.Errno } = "chmod";
 }
 
 /// A fresh directory under the machine's temp dir.

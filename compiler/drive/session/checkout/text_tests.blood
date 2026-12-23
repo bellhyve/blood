@@ -392,7 +392,7 @@ test "checkout text rejects stale pages after policy, catalog, or v4 change and 
         std.sys.Fs.write(victim_file.clone(), [42u8, 43u8])?
         let sym_cache = "$dir/sym-cache"
         std.sys.Fs.make_dir_all(sym_cache.clone())?
-        if std.os.target_os() < 2u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             kf_make_symlink(victim_dir, "$sym_cache/presentations-v2")?
             let res = checkout_text_save(sym_cache.clone(), lay1, cat1, sites, files, Set.new<str>(), QueryStd {})
             assert res.miss is .Some
@@ -727,7 +727,7 @@ test "checkout text skips publishing when directory identity is unavailable" {
 }
 
 test "checkout_text_open_host propagates EACCES on a non-searchable parent directory" {
-    if std.os.target_os() >= 2u8 || blood.drive_core.host_geteuid() == 0u32 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || blood.drive_core.host_geteuid() == 0u32 { return }
     provide { std.os.Libc, std.sys.SystemFs } {
         let dir = std.os.temp_dir(sse_tmp(), "ct-open-host-eacces")?
         defer { std.os.remove_all(dir) ?? () }
@@ -824,7 +824,7 @@ priv fn ct_no_temp_entries(dir: str) -> bool needs { std.sys.Fs } fails { std.sy
 }
 
 test "checkout_text_save pins POSIX DirFd with 0600 mode and rejects symlinked dir and presentations-v2" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs } {
         let dir = std.os.temp_dir(sse_tmp(), "ct-posix-dirfd")?
         defer { std.os.remove_all(dir) ?? () }
@@ -984,7 +984,7 @@ test "checkout_text_save pins POSIX DirFd with 0600 mode and rejects symlinked d
 }
 
 test "checkout_text_save ensures target dir once and probes ReadNonBlockNoFollow on non-native POSIX Fs" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.sim.SimDisk, CtSeedStore } {
         provide { std.sys.SimFs } {
             let lay = ct_policy(7u8)
@@ -1035,7 +1035,7 @@ priv fn ct_dir_names_sorted(dir: str) -> Vec<str> needs { std.sys.Fs } fails { s
 }
 
 test "checkout_text_save host DirFd and Fs paths match across grouped, empty, delta, and missing-digest saves" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, CtSeedStore } {
         let root = std.os.temp_dir(sse_tmp(), "ct-save-parity")?
         defer { std.os.remove_all(root) ?? () }
@@ -1109,7 +1109,7 @@ test "checkout_text_save host DirFd and Fs paths match across grouped, empty, de
 
 
 test "checkout_text_save_unpruned keeps unrelated presentation pages on both host DirFd and Fs paths" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, CtSeedStore } {
         let root = std.os.temp_dir(sse_tmp(), "ct-unpruned")?
         defer { std.os.remove_all(root) ?? () }
@@ -1152,7 +1152,7 @@ priv fn ct_many_sites(count: u64) -> ImportSites {
 }
 
 test "checkout_text_save host DirFd writes 24 pages across PoolTasks, matches the Fs path, loads back and prunes" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, CtSeedStore } {
         let root = std.os.temp_dir(sse_tmp(), "ct-many-pages")?
         defer { std.os.remove_all(root) ?? () }
@@ -1300,7 +1300,7 @@ test "checkout_text_spans partitions ranges contiguously across worker widths" {
 }
 
 test "checkout_text_save chunked scratch reuse, index sort stability, and mid-chunk miss parity" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, CtSeedStore } {
         let root = std.os.temp_dir(sse_tmp(), "ct-chunk-scratch")?
         defer { std.os.remove_all(root) ?? () }

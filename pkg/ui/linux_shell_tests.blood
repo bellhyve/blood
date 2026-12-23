@@ -453,7 +453,7 @@ test "W1-A: shell_linux.c eliminates raw pointer casts, gates off UI_CAP_A11Y, c
         src.push("\nint main(void) {\n    LinuxShell s = { 0 };\n    for (int32_t i = 0; i < 1000; i++) {\n        if (!push_core_locked(&s, (HostEvent){ .kind = EV_MOVE, .mods = 0, .a = i * 16, .b = i * 32, .t_ns = (uint64_t)i })) return 1;\n    }\n    if (s.tail != 1u || s.inbox[0].a != 999 * 16 || s.inbox[0].b != 999 * 32 || s.inbox[0].t_ns != 999u) return 2;\n    if (!push_core_locked(&s, (HostEvent){ .kind = EV_MOVE, .mods = 2, .a = 10, .b = 20, .t_ns = 1000u })) return 3;\n    if (s.tail != 2u) return 4;\n    const float uis[6] = { 0.75f, 1.0f, 1.015f, 1.1f, 1.25f, 1.6f };\n    for (uint32_t bs = 1; bs <= 4; bs++) {\n        for (int u = 0; u < 6; u++) {\n            float es = (float)bs * uis[u];\n            for (uint32_t w = 10; w <= 4096; w += 37) {\n                uint32_t gw = 0, gh = 0; float oes = 0.0f; int32_t obs = 0;\n                compute_wayland_gpu_dims(w, w + 3u, es, 4u, (float)bs, &gw, &gh, &oes, &obs);\n                float ps = oes >= 1.0f ? oes : 1.0f;\n                if (obs < 1 || gpu_px_for_pt(gw, ps) % (uint32_t)obs != 0u || gpu_px_for_pt(gh, ps) % (uint32_t)obs != 0u) return 5;\n            }\n        }\n    }\n    uint32_t gw2 = 0, gh2 = 0; float oes2 = 0.0f; int32_t obs2 = 0;\n    compute_wayland_gpu_dims(301, 201, 2.5f, 2u, 2.0f, &gw2, &gh2, &oes2, &obs2);\n    if (obs2 != 1) return 6;\n    return 0;\n}\n")
         std.sys.write_text(cpath, src)?
         let argv: Vec<str> = [cc_bin(), "-std=c23", "-Wall", "-Wextra", "-Wshadow", "-Werror", "-I.", cpath, "-o", bpath.clone()]
-        if std.os.target_os() == 0u8 { argv.push("-lm") }
+        if std.os.target_os() == 0u8 || std.os.freebsd() { argv.push("-lm") }
         let built = run(argv)?
         assert built.status is std.sys.Exit.Code { code: 0 }
         let ran = run([bpath])?
@@ -818,7 +818,7 @@ test "Linux host wake pipe drains before clearing, drops write-only IME fields, 
         ssrc.push("\nstatic uint32_t ref_px_q4(uint16_t sm, float sc) {\n    float pt = (float)sm / 16.0f;\n    if (pt < 6.0f) pt = 6.0f;\n    float q4 = roundf(pt * sc * 4.0f);\n    return q4 < 24.0f ? 24u : (q4 > 65535.0f ? 65535u : (uint32_t)q4);\n}\nint main(void) {\n    const float pts[] = { 0.0f, -1.0f, NAN, INFINITY, -INFINITY, 0.001f, 0.03125f, 4.0f, 6.0f, 13.0f, 16.0f, 16.0625f, 16.12f, 16.125f, 20.3f, 32.0625f, 32.5625f, 64.1875f, 64.25f, 128.5f, 4095.9375f, 9999.0f };\n    for (unsigned i = 0; i < (unsigned)(sizeof(pts) / sizeof(pts[0])); i++) {\n        if (ui_linux_size_milli(pts[i]) != ft_size_milli(pts[i])) return 1;\n    }\n    if (ui_linux_size_milli(16.0625f) != 257u || ui_linux_px_q4(257u, 1.0f) != 64u) return 2;\n    if (ui_linux_size_milli(16.125f) != 258u || ui_linux_px_q4(258u, 1.0f) != 65u) return 3;\n    if (ui_linux_size_milli(16.12f) != 258u || ui_linux_px_q4(258u, 1.0f) != 65u) return 4;\n    if (ui_linux_size_milli(64.25f) != 1028u || ui_linux_px_q4(1028u, 1.0f) != 257u) return 5;\n    if (ui_linux_px_q4(257u, 2.0f) != 129u) return 6;\n    const float scales[] = { 0.25f, 0.5f, 1.0f, 1.25f, 1.5f, 2.0f, 3.0f };\n    for (unsigned si = 0; si < (unsigned)(sizeof(scales) / sizeof(scales[0])); si++) {\n        for (uint32_t sm = 1u; sm <= 4096u; sm++) {\n            float pt = (float)sm / 16.0f;\n            uint16_t got_sm = ui_linux_size_milli(pt);\n            if (got_sm != (uint16_t)sm || ui_linux_px_q4(got_sm, scales[si]) != ref_px_q4((uint16_t)sm, scales[si])) return 7;\n        }\n        if (ui_linux_px_q4(65535u, scales[si]) != ref_px_q4(65535u, scales[si])) return 8;\n    }\n    if (ui_linux_px_q4(65535u, 8.0f) != 65535u || ui_linux_px_q4(1u, 0.25f) != 24u) return 9;\n    return 0;\n}\n")
         std.sys.write_text(spath, ssrc)?
         let sargv: Vec<str> = [cc_bin(), "-std=c23", "-Wall", "-Wextra", "-Wshadow", "-Werror", spath, "-o", sbin.clone()]
-        if std.os.target_os() == 0u8 { sargv.push("-lm") }
+        if std.os.target_os() == 0u8 || std.os.freebsd() { sargv.push("-lm") }
         let sbuilt = run(sargv)?
         assert sbuilt.status is std.sys.Exit.Code { code: 0 }
         let sran = run([sbin])?
@@ -864,7 +864,7 @@ test "shared ui_inbox never-drop eviction and LinuxShell quit latch preserve EV_
             "ui_inbox_finish_drain_quit(",
         ] { assert inbox_h.contains(row) }
     }
-    if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.sys.FsSys, std.sys.SystemFs, std.sys.SystemEnv, std.sys.SystemProcess } {
         let td = std.r#test.TempDir.with_prefix("ui_inbox_unit")?
         defer std.r#test.TempDir.close_quiet(move td)
@@ -1592,7 +1592,7 @@ test "Linux blood_ui_adopt rejects closing, dead, or live-poll shells without pr
         assert un > nr && ua > un && ad > ua && im > ua
         assert post_reject.contains("linux_set_resize_synthetic(host, s, false);")
     }
-    if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.sys.FsSys, std.sys.SystemFs, std.sys.SystemEnv, std.sys.SystemProcess } {
         let sh_h: str = std.sys.Fs.read_text("pkg/ui/linux/shell_linux.h")?
         let c: str = std.sys.Fs.read_text("pkg/ui/linux/shell_linux.c")?
@@ -2846,7 +2846,7 @@ int main(void) {
 "##)
         std.sys.write_text(cpath, src)?
         let argv: Vec<str> = [cc_bin(), "-std=c23", "-Wall", "-Wextra", "-Wshadow", "-Werror", "-I.", "-Ipkg/ui", "-Ipkg/ui/mac", cpath, "-o", bpath.clone()]
-        if std.os.target_os() == 0u8 { argv.push("-lm") }
+        if std.os.target_os() == 0u8 || std.os.freebsd() { argv.push("-lm") }
         let built = run(argv)?
         assert built.status is std.sys.Exit.Code { code: 0 }
         let ran = run([bpath])?

@@ -1,0 +1,1414 @@
+const	AF_INET	std/os/net.blood:207	2	2	no
+const	AF_INET6	std/os/net.blood:208	10	30	yes
+const	AF_UNIX	std/os/unix.blood:12	1	1	no
+const	AF_UNSPEC	std/os/net.blood:206	0	0	no
+const	AT_EACCESS	std/os/fd.blood:74	512	16	yes
+const	AT_EMPTY_PATH	std/os/fd.blood:80	4096	0	yes
+const	AT_FDCWD	std/os/fd.blood:63	-100	-2	yes
+const	AT_REALDEV	std/os/fd.blood:78	0	512	yes
+const	AT_REMOVEDIR	std/os/fd.blood:65	512	128	yes
+const	AT_SECURE	std/rt/buf.blood:748	23		yes
+const	AT_STATX_DONT_SYNC	std/os/fd.blood:82	16384	0	yes
+const	AT_SYMLINK_NOFOLLOW	std/os/fd.blood:67	256	32	yes
+const	BINFMTFS_MAGIC	std/os/fd/statx.blood:115	1112100429		yes
+const	BPF_FS_MAGIC	std/os/fd/statx.blood:114	3405662737		yes
+const	BRKINT	std/sys/host.blood:570	2		yes
+const	CGROUP2_SUPER_MAGIC	std/os/fd/statx.blood:104	1667723888		yes
+const	CGROUP_SUPER_MAGIC	std/os/fd/statx.blood:103	2613483		yes
+const	CLD_DUMPED	std/sys/process.blood:239	3	3	no
+const	CLD_EXITED	std/sys/process.blood:237	1	1	no
+const	CLD_KILLED	std/sys/process.blood:238	2	2	no
+const	CLOCK_MONOTONIC	std/os/poll.blood:409	1	6	yes
+const	CLOCK_MONOTONIC	std/rt/sys.blood:14	1	6	yes
+const	CLOCK_PROCESS_CPUTIME_ID	std/sys/telemetry.blood:30	2		no
+const	CLOCK_REALTIME	std/rt/sys.blood:10	0	0	no
+const	CLOCK_UPTIME_RAW	std/os/poll.blood:412		8	no
+const	CMSG_LEN(1)	std/os/ktls.blood:98	17		yes
+const	CMSG_LEN(3 * sizeof(int))	compiler/dev_x64/linux.blood:28	28		yes
+const	CMSG_SPACE(1)	std/os/ktls.blood:99	24		yes
+const	CMSG_SPACE(3 * sizeof(int))	compiler/dev_x64/run.blood:58	32		yes
+const	CONFIGFS_MAGIC	std/os/fd/statx.blood:116	1650812272		yes
+const	CS8	std/sys/host.blood:579	48		yes
+const	CSIZE	std/sys/host.blood:578	48		yes
+const	CTL_KERN	std/rt/buf.blood:1071		1	yes
+const	DEBUGFS_MAGIC	std/os/fd/statx.blood:105	1684170528		yes
+const	DEVFS_SUPER_MAGIC	std/os/fd/statx.blood:110	4979		yes
+const	DEVPTS_SUPER_MAGIC	std/os/fd/statx.blood:111	7377		yes
+const	DF_1_NOW	compiler/dev_x64/elf_dyn.blood:41	1		yes
+const	DF_1_PIE	compiler/dev_x64/elf_dyn.blood:42	134217728		yes
+const	DF_BIND_NOW	compiler/dev_x64/elf_dyn.blood:40	8		yes
+const	DT_DIR	std/os/fd/dirent.blood:600	4	4	no
+const	DT_FLAGS	compiler/dev_x64/elf_dyn.blood:36	30		yes
+const	DT_FLAGS_1	compiler/dev_x64/elf_dyn.blood:38	1879048187		yes
+const	DT_HASH	compiler/dev_x64/elf_dyn.blood:28	4		yes
+const	DT_LNK	std/os/fd/dirent.blood:602	10	10	no
+const	DT_NULL	compiler/dev_x64/elf_dyn.blood:27	0		yes
+const	DT_REG	std/os/fd/dirent.blood:598	8	8	no
+const	DT_RELA	compiler/dev_x64/elf_dyn.blood:30	7		yes
+const	DT_RELACOUNT	compiler/dev_x64/elf_dyn.blood:37	1879048185		yes
+const	DT_RELAENT	compiler/dev_x64/elf_dyn.blood:32	9		yes
+const	DT_RELASZ	compiler/dev_x64/elf_dyn.blood:31	8		yes
+const	DT_RUNPATH	compiler/dev_x64/elf_dyn.blood:35	29		yes
+const	DT_STRSZ	compiler/dev_x64/elf_dyn.blood:33	10		yes
+const	DT_SYMENT	compiler/dev_x64/elf_dyn.blood:34	11		yes
+const	DT_SYMTAB	compiler/dev_x64/elf_dyn.blood:29	6		yes
+const	DT_UNKNOWN	std/os/fd/dirent.blood:604	0	0	no
+const	EACCES	std/os/errno_gen.blood:95	13	13	yes
+const	EADDRINUSE	std/os/errno_gen.blood:108	98	48	yes
+const	EADDRNOTAVAIL	std/os/errno_gen.blood:126	99	49	yes
+const	EAFNOSUPPORT	std/os/errno_gen.blood:125	97	47	yes
+const	EAGAIN	std/os/errno_gen.blood:93	11	35	yes
+const	EAGAIN	std/rt/futex.blood:34	11		yes
+const	EAI_AGAIN	std/sys/dns.blood:88	-3	2	yes
+const	EAI_BADFLAGS	std/sys/dns.blood:86	-1	3	yes
+const	EAI_FAIL	std/sys/dns.blood:89	-4	4	yes
+const	EAI_FAMILY	std/sys/dns.blood:91	-6	5	yes
+const	EAI_MEMORY	std/sys/dns.blood:94	-10	6	yes
+const	EAI_NODATA	std/sys/dns.blood:90	-5	7	yes
+const	EAI_NONAME	std/sys/dns.blood:87	-2	8	yes
+const	EAI_OVERFLOW	std/sys/dns.blood:96	-12	14	yes
+const	EAI_SERVICE	std/sys/dns.blood:93	-8	9	yes
+const	EAI_SOCKTYPE	std/sys/dns.blood:92	-7	10	yes
+const	EAI_SYSTEM	std/sys/dns.blood:95	-11	11	yes
+const	EALREADY	std/os/errno_gen.blood:131	114	37	yes
+const	EBADF	std/os/errno_gen.blood:91	9	9	yes
+const	EBUSY	std/os/errno_gen.blood:96	16	16	yes
+const	ECANCELED	std/sys/uring.blood:65	125		yes
+const	ECHILD	std/os/errno_gen.blood:92	10	10	yes
+const	ECHO	std/sys/host.blood:583	8		yes
+const	ECHONL	std/sys/host.blood:584	64		yes
+const	ECONNABORTED	std/os/errno_gen.blood:109	103	53	yes
+const	ECONNREFUSED	std/os/errno_gen.blood:114	111	61	yes
+const	ECONNRESET	std/os/errno_gen.blood:110	104	54	yes
+const	EEXIST	std/os/errno_gen.blood:97	17	17	yes
+const	EFBIG	std/os/errno_gen.blood:132	27	27	yes
+const	EFBIG	std/sys/process.blood:129	27	27	no
+const	EFD_CLOEXEC	std/os/poll.blood:414	524288		no
+const	EFD_NONBLOCK	std/os/poll.blood:415	2048		no
+const	EFIVARFS_MAGIC	std/os/fd/statx.blood:113	3730735588		yes
+const	EHOSTUNREACH	std/os/errno_gen.blood:130	113	65	yes
+const	EINPROGRESS	std/os/errno_gen.blood:115	115	36	yes
+const	EINTR	std/os/errno_gen.blood:89	4	4	yes
+const	EINTR	std/rt/futex.blood:33	4		yes
+const	EINTR	std/rt/futex.blood:36		4	yes
+const	EINVAL	std/os/errno_gen.blood:101	22	22	yes
+const	EIO	std/os/errno_gen.blood:90	5	5	yes
+const	EISCONN	std/os/errno_gen.blood:128	106	56	yes
+const	EISDIR	std/os/errno_gen.blood:100	21	21	yes
+const	EKEYEXPIRED	std/os/ktls.blood:122	127		yes
+const	ELOOP	std/os/errno_gen.blood:116	40	62	yes
+const	EMFILE	std/os/errno_gen.blood:103	24	24	yes
+const	EMSGSIZE	std/os/errno_gen.blood:121	90	40	yes
+const	ENAMETOOLONG	std/os/errno_gen.blood:117	36	63	yes
+const	ENETUNREACH	std/os/errno_gen.blood:127	101	51	yes
+const	ENFILE	std/os/errno_gen.blood:102	23	23	yes
+const	ENOBUFS	std/os/errno_gen.blood:111	105	55	yes
+const	ENODEV	std/rt/term_exit/host.blood:41	19	19	no
+const	ENOENT	std/os/errno_gen.blood:87	2	2	yes
+const	ENOMEM	std/os/errno_gen.blood:94	12	12	yes
+const	ENOPROTOOPT	std/os/errno_gen.blood:123	92	42	yes
+const	ENOSPC	std/os/errno_gen.blood:104	28	28	yes
+const	ENOSYS	std/os/errno_gen.blood:119	38	78	yes
+const	ENOTCONN	std/os/errno_gen.blood:129	107	57	yes
+const	ENOTDIR	std/os/errno_gen.blood:99	20	20	yes
+const	ENOTEMPTY	std/os/errno_gen.blood:118	39	66	yes
+const	ENOTSOCK	std/os/errno_gen.blood:120	88	38	yes
+const	ENOTSUP	std/os/errno_gen.blood:107	95	45	yes
+const	ENOTTY	std/os/errno_gen.blood:135	25	25	yes
+const	ENOTTY	std/rt/term_exit/host.blood:39	25	25	no
+const	EOPNOTSUPP	std/rt/term_exit/host.blood:43	95	102	yes
+const	EPERM	std/os/errno_gen.blood:86	1	1	yes
+const	EPIPE	std/os/errno_gen.blood:106	32	32	yes
+const	EPOLLERR	std/os/poll.blood:403	8		yes
+const	EPOLLET	std/os/poll.blood:407	2147483648		yes
+const	EPOLLHUP	std/os/poll.blood:404	16		yes
+const	EPOLLIN	std/os/poll.blood:401	1		yes
+const	EPOLLONESHOT	std/os/poll.blood:406	1073741824		yes
+const	EPOLLOUT	std/os/poll.blood:402	4		yes
+const	EPOLLRDHUP	std/os/poll.blood:405	8192		yes
+const	EPOLL_CLOEXEC	std/os/poll.blood:397	524288		yes
+const	EPOLL_CTL_ADD	std/os/poll.blood:398	1		yes
+const	EPOLL_CTL_DEL	std/os/poll.blood:399	2		yes
+const	EPOLL_CTL_MOD	std/os/poll.blood:400	3		yes
+const	EPROTO	std/os/errno_gen.blood:112	71	100	yes
+const	EPROTONOSUPPORT	std/os/errno_gen.blood:124	93	43	yes
+const	EPROTOTYPE	std/os/errno_gen.blood:122	91	41	yes
+const	ERANGE	std/os/errno_gen.blood:134	34	34	yes
+const	EROFS	std/os/errno_gen.blood:133	30	30	yes
+const	ESPIPE	std/os/errno_gen.blood:105	29	29	yes
+const	ESRCH	std/os/errno_gen.blood:88	3	3	yes
+const	ETIME	std/sys/uring.blood:64	62		yes
+const	ETIMEDOUT	std/os/errno_gen.blood:113	110	60	yes
+const	ETIMEDOUT	std/rt/futex.blood:35	110		yes
+const	ETIMEDOUT	std/rt/futex.blood:37		60	yes
+const	EVFILT_READ	std/os/poll.blood:41		-1	no
+const	EVFILT_SIGNAL	std/os/poll.blood:43		-6	no
+const	EVFILT_TIMER	std/os/poll.blood:46		-7	no
+const	EVFILT_USER	std/os/poll.blood:48		-10	no
+const	EVFILT_WRITE	std/os/poll.blood:42		-2	no
+const	EV_ADD	std/os/poll.blood:52		1	no
+const	EV_CLEAR	std/os/poll.blood:57		32	no
+const	EV_DELETE	std/os/poll.blood:53		2	no
+const	EV_DISABLE	std/os/poll.blood:55		8	no
+const	EV_ENABLE	std/os/poll.blood:54		4	no
+const	EV_EOF	std/os/poll.blood:59		32768	no
+const	EV_ERROR	std/os/poll.blood:58		16384	no
+const	EV_ONESHOT	std/os/poll.blood:56		16	no
+const	EXDEV	std/os/errno_gen.blood:98	18	18	yes
+const	FD_CLOEXEC	std/sys/fs/os.blood:63	1	1	no
+const	FIONBIO	std/os/net.blood:588	2147772030	2147772030	no
+const	FIONREAD	std/os/net.blood:586	21531	1074030207	yes
+const	FUSE_CTL_SUPER_MAGIC	std/os/fd/statx.blood:117	1702057283		yes
+const	FUTEX_WAIT_PRIVATE	std/rt/futex.blood:26	128		yes
+const	F_ALLOCATEALL	std/sys/fs/os.blood:73		4	no
+const	F_ALLOCATECONTIG	std/sys/fs/os.blood:72		2	no
+const	F_BARRIERFSYNC	std/sys/fs/os.blood:69		85	no
+const	F_DUPFD_CLOEXEC	compiler/dev_x64/linux.blood:38	1030	67	yes
+const	F_DUPFD_CLOEXEC	compiler/emit/libllvm/os.blood:99	1030		no
+const	F_DUPFD_CLOEXEC	std/rt/term_exit/abi.blood:61	1030	67	yes
+const	F_DUPFD_CLOEXEC	std/sys/process/spawn.blood:839	1030	67	yes
+const	F_FULLFSYNC	std/sys/fs/os.blood:66		51	no
+const	F_GETFD	compiler/dev_x64/linux.blood:37	1		yes
+const	F_GETFD	std/rt/term_exit/host.blood:51	1	1	no
+const	F_GETFL	std/sys/fs/os.blood:64	3	3	no
+const	F_GETNOSIGPIPE	std/sys/host.blood:711		74	yes
+const	F_GETPATH	std/sys/pal/watch/darwin.blood:70		50	no
+const	F_NOCACHE	std/sys/advise.blood:32		48	no
+const	F_OFD_GETLK	std/sys/fs/os.blood:514	36	92	yes
+const	F_OFD_SETLK	std/sys/fs/os.blood:515	37	90	yes
+const	F_PEOFPOSMODE	std/sys/fs/os.blood:74		3	no
+const	F_PREALLOCATE	std/sys/fs/os.blood:71		42	no
+const	F_RDAHEAD	std/sys/advise.blood:31		45	no
+const	F_RDLCK	std/sys/fs/os.blood:516	0	1	yes
+const	F_SETFD	std/sys/fs/os.blood:62	2	2	no
+const	F_SETFL	std/sys/fs/os.blood:65	4	4	no
+const	F_SETNOSIGPIPE	std/sys/host.blood:710		73	yes
+const	F_UNLCK	std/sys/fs/os.blood:518	2	2	no
+const	F_WRLCK	std/sys/fs/os.blood:517	1	3	yes
+const	ICANON	std/sys/host.blood:582	2		yes
+const	ICRNL	std/sys/host.blood:575	256		yes
+const	IEXTEN	std/sys/host.blood:586	32768		yes
+const	IFF_UP	std/sys/net.blood:224	1	1	no
+const	IGNBRK	std/sys/host.blood:569	1		yes
+const	IGNCR	std/sys/host.blood:574	128		yes
+const	INLCR	std/sys/host.blood:573	64		yes
+const	INT32_MAX	std/rt/term_exit/abi.blood:74	2147483647	2147483647	no
+const	INT32_MAX	std/rt/term_exit/host.blood:53	2147483647	2147483647	no
+const	INT64_MAX	std/rt/term_exit/abi.blood:75	9223372036854775807	9223372036854775807	no
+const	INT_MAX	std/os/fd.blood:99	2147483647		yes
+const	IN_CLOEXEC	std/sys/pal/watch.blood:76	524288		yes
+const	IN_DONT_FOLLOW	std/sys/pal/watch.blood:77	33554432		yes
+const	IN_MASK_CREATE	std/sys/pal/watch.blood:78	268435456		yes
+const	IN_NONBLOCK	std/sys/pal/watch.blood:75	2048		yes
+const	IORING_REGISTER_PBUF_RING	std/sys/uring.blood:66	22		yes
+const	IORING_REGISTER_SYNC_CANCEL	std/sys/uring.blood:68	24		yes
+const	IORING_SETUP_NO_SQARRAY	std/sys/caps.blood:21	65536		yes
+const	IORING_UNREGISTER_PBUF_RING	std/sys/uring.blood:67	23		yes
+const	IOSQE_BUFFER_SELECT	std/sys/uring.blood:87	32		yes
+const	IPPROTO_IP	std/sys/net.blood:222	0	0	no
+const	IPPROTO_TCP	std/os/net.blood:557	6	6	no
+const	IPPROTO_UDP	std/os/net.blood:559	17	17	no
+const	IP_ADD_MEMBERSHIP	std/sys/net.blood:242	35	12	yes
+const	ISIG	std/sys/host.blood:581	1		yes
+const	ISTRIP	std/sys/host.blood:572	32		yes
+const	IXON	std/sys/host.blood:576	1024		yes
+const	KERN_PROC	std/sys/fs/os.blood:1099			yes
+const	KERN_PROCARGS2	std/rt/buf.blood:1072		49	yes
+const	KERN_PROC_PATHNAME	std/sys/fs/os.blood:1099			yes
+const	KEVENT_FLAG_ERROR_EVENTS	std/os/poll.blood:136		2	no
+const	LOCK_EX	std/sys/fs/os.blood:78	2	2	no
+const	LOCK_NB	std/sys/fs/os.blood:79	4	4	no
+const	LOCK_SH	std/sys/fs/os.blood:77	1	1	no
+const	LOCK_UN	std/sys/fs/os.blood:80	8	8	no
+const	MADV_DONTFORK	compiler/dev_x64/linux.blood:12	10		yes
+const	MADV_DONTNEED	std/rt/slab.blood:58	4		yes
+const	MADV_FREE	std/rt/slab.blood:58		7	yes
+const	MAP_ANON	std/rt/sys.blood:74	32	4096	yes
+const	MAP_ANON | MAP_JIT | MAP_PRIVATE	compiler/dev/wx.blood:7		6146	yes
+const	MAP_ANONYMOUS	compiler/dev/wx.blood:13	32		no
+const	MAP_ANONYMOUS	compiler/dev_x64/linux.blood:11			yes
+const	MAP_FAILED	std/rt/sys.blood:86	-1	-1	no
+const	MAP_FIXED	std/rt/sys.blood:79	16	16	no
+const	MAP_NORESERVE	std/rt/sys.blood:83	16384	64	yes
+const	MAP_PRIVATE	std/rt/sys.blood:66	2	2	no
+const	MAP_SHARED	compiler/dev_x64/linux.blood:10	1		yes
+const	MAP_SHARED	std/perf.blood:78	1		yes
+const	MAP_SHARED	std/rt/sys.blood:70	1	1	no
+const	MFD_CLOEXEC	compiler/dev_x64/linux.blood:16	1		yes
+const	MFD_EXEC	compiler/dev_x64/linux.blood:17	16		yes
+const	MSG_CMSG_CLOEXEC	compiler/dev_x64/linux.blood:27	1073741824		yes
+const	MSG_CTRUNC	compiler/dev_x64/linux.blood:25	8		yes
+const	MSG_CTRUNC	std/os/ktls.blood:96	8		yes
+const	MSG_DONTWAIT	std/os/net.blood:234	64	128	yes
+const	MSG_MORE	std/os/net.blood:232	32768	0	yes
+const	MSG_NOSIGNAL	compiler/dev_x64/linux.blood:26			yes
+const	MSG_NOSIGNAL	std/os/net.blood:229	16384	0	yes
+const	M_MMAP_THRESHOLD	std/rt/buf.blood:772	-3		no
+const	M_TRIM_THRESHOLD	std/rt/buf.blood:771	-1		no
+const	NCCS	std/sys/host.blood:566	32		yes
+const	NCCS	std/sys/host.blood:602		20	yes
+const	NOTE_ABSOLUTE	std/os/poll.blood:65		8	no
+const	NOTE_ABSTIME	std/os/poll.blood:65			yes
+const	NOTE_BACKGROUND	std/os/poll.blood:68		64	no
+const	NOTE_CRITICAL	std/os/poll.blood:67		32	no
+const	NOTE_FFNOP	std/os/poll.blood:73		0	no
+const	NOTE_LEEWAY	std/os/poll.blood:66		16	no
+const	NOTE_MACHTIME	std/os/poll.blood:70		256	no
+const	NOTE_MACH_CONTINUOUS_TIME	std/os/poll.blood:69		128	no
+const	NOTE_NSECONDS	std/os/poll.blood:64		4	no
+const	NOTE_SECONDS	std/os/poll.blood:62		1	no
+const	NOTE_TRIGGER	std/os/poll.blood:74		16777216	no
+const	NOTE_USECONDS	std/os/poll.blood:63		2	no
+const	NSFS_MAGIC	std/os/fd/statx.blood:118	1853056627		yes
+const	OPOST	std/sys/host.blood:577	1		yes
+const	O_APPEND	std/sys/fs/os.blood:52	1024	8	yes
+const	O_CLOEXEC	std/sys/fs/os.blood:56	524288	16777216	yes
+const	O_CREAT	std/sys/fs/os.blood:53	64	512	yes
+const	O_DIRECTORY	std/os/fd/dir.blood:40	65536	1048576	yes
+const	O_EXCL	std/sys/fs/os.blood:55	128	2048	yes
+const	O_EXLOCK	std/sys/fs/os.blood:58		32	no
+const	O_NOFOLLOW	std/os/fd/dir.blood:21	131072	256	yes
+const	O_NONBLOCK	std/sys/fs/os.blood:51	2048	4	yes
+const	O_PATH	std/sys/pal/watch.blood:80	2097152		yes
+const	O_RDONLY	std/sys/fs/os.blood:48	0	0	no
+const	O_RDWR	std/sys/fs/os.blood:50	2	2	no
+const	O_TRUNC	std/sys/fs/os.blood:54	512	1024	yes
+const	O_WRONLY	std/sys/fs/os.blood:49	1	1	no
+const	PARENB	std/sys/host.blood:580	256		yes
+const	PARMRK	std/sys/host.blood:571	8		yes
+const	PENDIN	std/rt/term_exit/abi.blood:65	16384		yes
+const	PENDIN	std/rt/term_exit/abi.blood:66		536870912	no
+const	PENDIN	std/sys/host.blood:585	16384		yes
+const	PENDIN	std/sys/host.blood:603		536870912	yes
+const	PERF_ATTR_SIZE_VER0	std/perf.blood:39	64		yes
+const	PERF_COUNT_HW_BRANCH_MISSES	std/perf.blood:33	5		yes
+const	PERF_COUNT_HW_CACHE_MISSES	std/perf.blood:32	3		yes
+const	PERF_COUNT_HW_CPU_CYCLES	std/perf.blood:30	0		yes
+const	PERF_COUNT_HW_INSTRUCTIONS	std/perf.blood:31	1		yes
+const	PERF_COUNT_HW_STALLED_CYCLES_FRONTEND	std/perf.blood:34	7		yes
+const	PERF_FLAG_FD_CLOEXEC	std/perf.blood:86	8		yes
+const	PERF_FORMAT_GROUP	std/perf.blood:43	8		yes
+const	PERF_FORMAT_TOTAL_TIME_ENABLED	std/perf.blood:40	1		yes
+const	PERF_FORMAT_TOTAL_TIME_ENABLED | PERF_FORMAT_TOTAL_TIME_RUNNING	std/perf.blood:42	3		yes
+const	PERF_FORMAT_TOTAL_TIME_RUNNING	std/perf.blood:41	2		yes
+const	PERF_RECORD_LOST	std/perf.blood:60	2		yes
+const	PERF_RECORD_MMAP	std/perf.blood:59	1		yes
+const	PERF_RECORD_MMAP2	std/perf.blood:64	10		yes
+const	PERF_RECORD_SAMPLE	std/perf.blood:63	9		yes
+const	PERF_RECORD_THROTTLE	std/perf.blood:61	5		yes
+const	PERF_RECORD_UNTHROTTLE	std/perf.blood:62	6		yes
+const	PERF_SAMPLE_CALLCHAIN	std/perf.blood:50	32		yes
+const	PERF_SAMPLE_IP	std/perf.blood:49	1		yes
+const	PERF_TYPE_HARDWARE	std/perf.blood:27	0		yes
+const	PERF_TYPE_HW_CACHE	std/perf.blood:28	3		yes
+const	PERF_TYPE_RAW	std/perf.blood:29	4		yes
+const	PF_R	compiler/dev_x64/elf.blood:20	4		yes
+const	PF_W	compiler/dev_x64/elf.blood:19	2		yes
+const	PF_X	compiler/dev_x64/elf.blood:18	1		yes
+const	POLLERR	std/os/net.blood:593	8	8	no
+const	POLLHUP	std/os/net.blood:594	16	16	no
+const	POLLIN	std/os/net.blood:591	1	1	no
+const	POLLIN	std/perf.blood:79	1		yes
+const	POLLIN	std/sys/pal/watch/darwin.blood:73		1	no
+const	POLLNVAL	compiler/dev/packet.blood:167	32	32	no
+const	POLLNVAL	std/rt/term_exit/host.blood:49	32	32	no
+const	POLLOUT	std/os/net.blood:592	4	4	no
+const	POSIX_SPAWN_CLOEXEC_DEFAULT	compiler/dev/worker.blood:15		16384	yes
+const	POSIX_SPAWN_SETPGROUP	std/sys/process.blood:167	2	2	no
+const	POSIX_SPAWN_SETSID	std/sys/process.blood:180	128	1024	yes
+const	POSIX_SPAWN_SETSIGDEF	std/sys/process.blood:171	4	4	no
+const	POSIX_SPAWN_SETSIGMASK	std/sys/process.blood:175	8	8	no
+const	PROC_SUPER_MAGIC	std/os/fd/statx.blood:101	40864		yes
+const	PROT_EXEC	compiler/dev/wx.blood:12	4	4	no
+const	PROT_EXEC	compiler/dev_x64/linux.blood:9			yes
+const	PROT_NONE	compiler/dev/wx.blood:11	0	0	no
+const	PROT_NONE	compiler/dev_x64/linux.blood:8			yes
+const	PROT_NONE	std/rt/sys.blood:61	0	0	no
+const	PROT_READ	std/rt/sys.blood:62	1	1	no
+const	PROT_READ | PROT_WRITE	compiler/llvm/llvm_crash_unwind.blood:230	3	3	no
+const	PROT_READ | PROT_WRITE | PROT_EXEC	compiler/dev/wx.blood:6		7	yes
+const	PROT_WRITE	std/rt/sys.blood:63	2	2	no
+const	PR_SET_PDEATHSIG	compiler/dev/cases.blood:6	1		no
+const	PR_SET_PDEATHSIG	compiler/dev_x64/linux.blood:39			yes
+const	PSTOREFS_MAGIC	std/os/fd/statx.blood:112	1634035564		yes
+const	PT_GNU_RELRO	compiler/dev_x64/elf_dyn.blood:19	1685382482		yes
+const	PT_GNU_STACK	compiler/dev_x64/elf.blood:17	1685382481		yes
+const	PT_PHDR	compiler/dev_x64/elf_dyn.blood:18	6		yes
+const	P_ALL	std/sys/process.blood:225	0	0	no
+const	P_PGID	std/sys/process.blood:227	2	2	no
+const	P_PID	std/sys/process.blood:226	1	1	no
+const	QOS_CLASS_USER_INITIATED	std/rt/sync.blood:53		25	yes
+const	RENAME_EXCHANGE	std/sys/fs/os.blood:83	2		no
+const	RENAME_SWAP	std/sys/fs/os.blood:86		2	no
+const	RLIMIT_NOFILE	std/os/fd/limits.blood:16	7	8	yes
+const	RLIMIT_NPROC	std/os/fd/limits.blood:26	6	7	yes
+const	RLIMIT_STACK	std/os/fd/limits.blood:33	3	3	no
+const	RTLD_DEFAULT	compiler/comptime/wx.blood:15		-2	no
+const	RTLD_DEFAULT	compiler/emit/libllvm/os.blood:105	0	-2	yes
+const	RTLD_DEFAULT	std/perf.blood:113		-2	yes
+const	RTLD_DEFAULT	std/rt/buf.blood:769		-2	yes
+const	RTLD_DEFAULT	std/rt/libc.blood:752	0		yes
+const	RTLD_DEFAULT	std/sys/caps.blood:15		-2	yes
+const	RTLD_DI_LINKMAP	compiler/emit/libllvm/os.blood:100	2	2	no
+const	RTLD_GLOBAL	compiler/emit/libllvm/os.blood:106	256	8	yes
+const	RTLD_LAZY	compiler/emit/libllvm/os.blood:103	1	1	no
+const	RTLD_LOCAL	compiler/dev/wx.blood:8		4	yes
+const	RTLD_MAIN_ONLY	compiler/comptime/wx.blood:17		-5	no
+const	RTLD_NEXT	compiler/comptime/wx.blood:14	-1	-1	no
+const	RTLD_NOLOAD	compiler/dev_x64/linux.blood:32	4		yes
+const	RTLD_NOLOAD	compiler/emit/libllvm/os.blood:107	4	16	yes
+const	RTLD_NOW	compiler/dev/wx.blood:14	2	2	no
+const	RTLD_NOW	compiler/dev_x64/linux.blood:31			yes
+const	RTLD_NOW	compiler/emit/libllvm/os.blood:104	2	2	no
+const	RTLD_NOW | RTLD_LOCAL	compiler/dev/wx.blood:8		6	yes
+const	RTLD_NOW | RTLD_LOCAL	std/sys/pal/watch/darwin.blood:66		6	no
+const	RTLD_SELF	compiler/comptime/wx.blood:16		-3	no
+const	RUSAGE_INFO_V4	std/perf.blood:107		4	yes
+const	RUSAGE_SELF	std/perf.blood:93	0	0	no
+const	R_X86_64_64	compiler/asm/obj_elf64.blood:106	1	1	no
+const	R_X86_64_GLOB_DAT	compiler/dev_x64/elf_dyn.blood:44	6		yes
+const	R_X86_64_GOTPCREL	compiler/asm/obj_elf64.blood:109	9	9	no
+const	R_X86_64_PC32	compiler/asm/obj_elf64.blood:107	2	2	no
+const	R_X86_64_PLT32	compiler/asm/obj_elf64.blood:108	4	4	no
+const	R_X86_64_RELATIVE	compiler/dev_x64/elf_dyn.blood:45	8		yes
+const	SA_ONSTACK	compiler/llvm/llvm_crash_unwind.blood:20	134217728	1	yes
+const	SA_ONSTACK | SA_SIGINFO | SA_RESETHAND	compiler/llvm/llvm_crash_unwind.blood:21	-2013265916	69	yes
+const	SA_RESETHAND	compiler/llvm/llvm_crash_unwind.blood:20	2147483648	4	yes
+const	SA_RESTART	std/rt/term_exit/host.blood:47	268435456	2	yes
+const	SA_SIGINFO	compiler/llvm/llvm_crash_unwind.blood:20	4	64	yes
+const	SA_SIGINFO	std/rt/term_exit/abi.blood:59	4	64	yes
+const	SCM_RIGHTS	compiler/dev_x64/linux.blood:24	1		yes
+const	SECURITYFS_MAGIC	std/os/fd/statx.blood:107	1935894131		yes
+const	SEEK_CUR	std/os/fd.blood:86	1	1	no
+const	SEEK_END	std/os/fd.blood:87	2	2	no
+const	SEEK_SET	std/os/fd.blood:85	0	0	no
+const	SELINUX_MAGIC	std/os/fd/statx.blood:108	4185718668		yes
+const	SFD_CLOEXEC	std/os/poll.blood:418	524288		yes
+const	SFD_NONBLOCK	std/os/poll.blood:419	2048		yes
+const	SHF_ALLOC	compiler/asm/obj_elf64.blood:99	2	2	no
+const	SHF_EXECINSTR	compiler/asm/obj_elf64.blood:100	4	4	no
+const	SHF_WRITE	compiler/dev_x64/elf_dyn.blood:25	1		yes
+const	SHT_DYNAMIC	compiler/dev_x64/elf_dyn.blood:22	6		yes
+const	SHT_DYNSYM	compiler/dev_x64/elf_dyn.blood:23	11		yes
+const	SHT_HASH	compiler/dev_x64/elf_dyn.blood:21	5		yes
+const	SHT_PROGBITS	compiler/asm/obj_elf64.blood:94	1	1	no
+const	SHT_RELA	compiler/asm/obj_elf64.blood:97	4	4	no
+const	SHT_STRTAB	compiler/asm/obj_elf64.blood:96	3	3	no
+const	SHT_SYMTAB	compiler/asm/obj_elf64.blood:95	2	2	no
+const	SHUT_RD	std/sys/uring.blood:82	0		yes
+const	SHUT_RDWR	std/sys/uring.blood:83	2		yes
+const	SHUT_WR	std/os/net.blood:553	1	1	no
+const	SIGABRT	compiler/llvm/llvm_crash_unwind.blood:115			no
+const	SIGBUS	compiler/llvm/llvm_crash_unwind.blood:48	7	10	yes
+const	SIGCHLD	std/os/poll.blood:87	17	20	yes
+const	SIGCONT	std/os/poll.blood:83	18	19	yes
+const	SIGFPE	compiler/llvm/llvm_crash_unwind.blood:113			no
+const	SIGHUP	std/os/poll.blood:79	1	1	no
+const	SIGILL	compiler/llvm/llvm_crash_unwind.blood:112			no
+const	SIGINT	std/os/poll.blood:80	2	2	no
+const	SIGKILL	std/sys/process.blood:139	9	9	no
+const	SIGPIPE	std/os/net.blood:556	13	13	no
+const	SIGPIPE	std/sys/process.blood:142	13	13	no
+const	SIGQUIT	std/os/poll.blood:89	3	3	no
+const	SIGSEGV	compiler/llvm/llvm_crash_unwind.blood:110			no
+const	SIGSTOP	std/os/poll.blood:84	19	17	yes
+const	SIGTERM	std/os/poll.blood:81	15	15	no
+const	SIGTRAP	compiler/llvm/llvm_crash_unwind.blood:114			no
+const	SIGTSTP	std/os/poll.blood:82	20	18	yes
+const	SIGUSR1	std/os/poll.blood:90	10	30	yes
+const	SIGUSR2	std/os/poll.blood:91	12	31	yes
+const	SIGWINCH	std/os/poll.blood:85	28	28	no
+const	SIG_BLOCK	std/os/net.blood:508	0		yes
+const	SIG_BLOCK	std/sys/process.blood:162	0	1	yes
+const	SIG_DFL	std/os/poll.blood:94	0	0	no
+const	SIG_IGN	std/os/poll.blood:96	1	1	no
+const	SIG_IGN	std/sys/process.blood:145	1	1	no
+const	SIG_SETMASK	std/sys/process.blood:163	2	3	yes
+const	SIG_UNBLOCK	std/os/net.blood:509	1		yes
+const	SIG_UNBLOCK	std/os/poll.blood:122	1	2	yes
+const	SIZE_MAX	std/rt/term_exit/abi.blood:77	18446744073709551615	18446744073709551615	no
+const	SMACK_MAGIC	std/os/fd/statx.blood:109	1128357203		yes
+const	SOCK_CLOEXEC	std/os/net.blood:214	524288	0	yes
+const	SOCK_DGRAM	std/os/net.blood:210	2	2	no
+const	SOCK_NONBLOCK	std/os/net.blood:216	2048	0	yes
+const	SOCK_STREAM	std/os/net.blood:209	1	1	no
+const	SOL_SOCKET	std/os/net.blood:217	1	65535	yes
+const	SOL_TLS	std/os/ktls.blood:82	282		yes
+const	SO_ACCEPTCONN	std/os/net.blood:240	30	0	yes
+const	SO_ACCEPTCONN	std/os/unix.blood:24	30		no
+const	SO_ERROR	std/os/net.blood:223	4	4103	yes
+const	SO_MARK	std/os/net.blood:227	36	0	yes
+const	SO_NOSIGPIPE	std/os/net.blood:225		4130	no
+const	SO_NWRITE	std/os/net.blood:555		4132	no
+const	SO_PEERCRED	std/os/unix.blood:19	17		no
+const	SO_RCVBUF	std/os/net.blood:576	8	4098	yes
+const	SO_RCVTIMEO	std/os/net.blood:236	20	4102	yes
+const	SO_REUSEADDR	std/os/net.blood:218	2	4	yes
+const	SO_REUSEPORT	std/os/net.blood:221	15	512	yes
+const	SO_SNDBUF	std/os/net.blood:575	7	4097	yes
+const	SO_SNDTIMEO	std/os/net.blood:238	21	4101	yes
+const	SO_TYPE	std/os/net.blood:244	3	4104	yes
+const	SS_DISABLE	compiler/llvm/llvm_crash_unwind.blood:51	2	4	yes
+const	STATX_BLOCKS	std/os/fd/statx.blood:77	1024		yes
+const	STATX_INO	std/os/fd/statx.blood:75	256		yes
+const	STATX_MTIME	std/os/fd/statx.blood:74	64		yes
+const	STATX_NLINK	std/os/fd/statx.blood:73	4		yes
+const	STATX_SIZE	std/os/fd/statx.blood:76	512		yes
+const	STATX_TYPE	std/os/fd/statx.blood:72	1		yes
+const	STB_GLOBAL	compiler/asm/obj_elf64.blood:103	1	1	no
+const	STB_LOCAL	compiler/asm/obj_elf64.blood:102	0	0	no
+const	STT_NOTYPE	compiler/asm/obj_elf64.blood:104	0	0	no
+const	SYSFS_MAGIC	std/os/fd/statx.blood:102	1650812274		yes
+const	SYS_accept4	std/os/net.blood:541	288		yes
+const	SYS_epoll_pwait2	std/os/poll.blood:366	441		no
+const	SYS_epoll_pwait2	std/os/poll.blood:366	441		yes
+const	SYS_fstatfs	std/os/fd/statx.blood:86	138		yes
+const	SYS_futex	std/rt/futex.blood:83	202		yes
+const	SYS_getdents64	std/os/fd.blood:95	217		yes
+const	SYS_io_uring_enter	std/sys/uring.blood:35	426		yes
+const	SYS_io_uring_register	std/sys/uring.blood:36	427		yes
+const	SYS_io_uring_setup	std/sys/caps.blood:16	425		yes
+const	SYS_io_uring_setup	std/sys/uring.blood:34	425		yes
+const	SYS_perf_event_open	std/perf.blood:87	298		yes
+const	SYS_pidfd_open	compiler/dev/cases.blood:7	434		no
+const	SYS_pidfd_open	compiler/dev_x64/linux.blood:40			yes
+const	SYS_pidfd_send_signal	compiler/dev_x64/channel.blood:20	424		yes
+const	SYS_renameat2	std/sys/fs/os.blood:447	316		yes
+const	SYS_statx	std/os/fd/statx.blood:82	332		yes
+const	S_IFCHR	std/rt/term_exit/abi.blood:69	8192	8192	no
+const	S_IFDIR	std/sys/fs/stat.blood:360	16384	16384	no
+const	S_IFDIR	std/sys/pal/watch.blood:82	16384	16384	no
+const	S_IFLNK	std/sys/fs/stat.blood:362	40960	40960	no
+const	S_IFMT	std/rt/term_exit/abi.blood:68	61440	61440	no
+const	S_IFMT	std/sys/fs/stat.blood:357	61440	61440	no
+const	S_IFMT	std/sys/pal/watch.blood:81	61440	61440	no
+const	S_IFREG	std/sys/fs/stat.blood:358	32768	32768	no
+const	S_IFREG	std/sys/fs/stat.blood:470	32768	32768	no
+const	S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH	std/sys/process.blood:250	420	420	no
+const	TCGETS	std/sys/host.blood:554	21505		yes
+const	TCIFLUSH	std/rt/term_exit/host.blood:45	0	1	yes
+const	TCPS_LISTEN	std/os/net.blood:242		1	no
+const	TCP_CONNECTION_INFO	std/os/net.blood:581		262	no
+const	TCP_CORK	std/os/net.blood:562	3	0	yes
+const	TCP_DEFER_ACCEPT	std/os/net.blood:566	9	0	yes
+const	TCP_FASTOPEN	std/os/net.blood:570	23	261	yes
+const	TCP_INFO	std/os/net.blood:580	11		no
+const	TCP_NODELAY	std/os/net.blood:560	1	1	no
+const	TCP_NOPUSH	std/os/net.blood:564	0	4	yes
+const	TCP_NOTSENT_LOWAT	std/os/net.blood:577	25	513	yes
+const	TCP_QUICKACK	std/os/net.blood:568	12	0	yes
+const	TCP_ULP	std/os/ktls.blood:81	31		yes
+const	TCSADRAIN	std/sys/host.blood:547	1	1	no
+const	TCSAFLUSH	std/sys/host.blood:549	2	2	no
+const	TCSANOW	std/sys/host.blood:546	0	0	no
+const	TCSETSF	std/sys/host.blood:555	21508		yes
+const	TIOCGPTN	std/rt/term_exit/abi.blood:63	2147767344		yes
+const	TIOCGPTN	std/sys/host.blood:556	2147767344		yes
+const	TIOCGWINSZ	std/sys/host.blood:544	21523	1074295912	yes
+const	TIOCOUTQ	std/os/net.blood:585	21521	1074033779	yes
+const	TLS_1_3_VERSION	std/os/ktls.blood:86	772		yes
+const	TLS_GET_RECORD_TYPE	std/os/ktls.blood:93	2		yes
+const	TLS_RX	std/os/ktls.blood:84	2		yes
+const	TLS_SET_RECORD_TYPE	std/os/ktls.blood:92	1		yes
+const	TLS_TX	std/os/ktls.blood:83	1		yes
+const	TRACEFS_MAGIC	std/os/fd/statx.blood:106	1953653091		yes
+const	UDP_GRO	std/os/net.blood:574	104	0	yes
+const	UDP_SEGMENT	std/os/net.blood:572	103	0	yes
+const	UL_COMPARE_AND_WAIT | ULF_NO_ERRNO	std/rt/futex.blood:27		16777217	yes
+const	UMTX_OP_WAIT_UINT_PRIVATE	std/rt/futex.blood:9			yes
+const	UMTX_OP_WAKE_PRIVATE	std/rt/futex.blood:9			yes
+const	UTIME_NOW	std/os/fd.blood:69	1073741823	-1	yes
+const	UTIME_OMIT	std/os/fd.blood:71	1073741822	-2	yes
+const	VMIN	std/sys/host.blood:568	6		yes
+const	VTIME	std/sys/host.blood:567	5		yes
+const	WEXITED	std/sys/process.blood:230	4	4	no
+const	WEXITSTATUS(0x5a00)	std/sys/process/capture/drain.blood:325	90	90	no
+const	WIFSTOPPED(0x137f)	std/sys/process/capture/drain.blood:326	1	1	no
+const	WNOHANG	std/sys/process.blood:222	1	1	no
+const	WNOWAIT	std/sys/process.blood:234	16777216	32	yes
+const	WTERMSIG(0x89)	std/sys/process/capture/drain.blood:327	9	9	no
+const	X_OK	std/os/fd.blood:76	1	1	no
+const	_SC_NPROCESSORS_ONLN	std/rt/sync.blood:1395	84	58	yes
+const	_SC_PAGESIZE	compiler/drive_core/host.blood:347	30	29	yes
+const	_SC_PHYS_PAGES	compiler/drive_core/host.blood:346	85	200	yes
+const	sizeof(sun_path)-1	std/os/unix.blood:16	107	103	yes
+size	Dl_info	compiler/emit/libllvm/os.blood:34	32	32	yes
+size	Dl_info	std/rt/buf.blood:2635	32	32	yes
+size	Elf64_Dyn	compiler/dev_x64/elf_dyn.blood:12	16		yes
+size	Elf64_Phdr	compiler/dev_x64/elf_dyn.blood:9	56		yes
+size	cpu_set_t	std/rt/sync.blood:794	128		yes
+size	eventfd_t	std/os/poll.blood:352	8		yes
+size	fstore_t	std/sys/fs/os.blood:652		32	yes
+size	int	std/os.blood:172	4	4	no
+size	jmp_buf	compiler/llvm/runtime/sigs.blood:456	256	256	yes
+size	mcontext_t	compiler/llvm/llvm_crash_unwind.blood:50			yes
+size	mode_t	std/os/fd.blood:32	4	4	no
+size	nfds_t	std/os.blood:306			no
+size	off_t	std/os/fd.blood:39	8	8	no
+size	off_t	std/sys/fs/stat.blood:426	8	8	no
+size	pid_t	std/sys/process.blood:42	4	4	no
+size	posix_spawn_file_actions_t	std/sys/process.blood:19	80	8	no
+size	posix_spawnattr_t	std/sys/process.blood:27	336	8	no
+size	pthread_attr_t	std/rt/sync.blood:86	64	64	no
+size	pthread_key_t	compiler/llvm/llvm_crash_unwind.blood:221	4	8	yes
+size	pthread_t	std/rt/sync.blood:21	8	8	no
+size	siginfo_t	compiler/dev/cases.blood:14	128	104	yes
+size	siginfo_t	compiler/llvm/llvm_crash_unwind.blood:49			yes
+size	siginfo_t	std/sys/process.blood:60	128	104	no
+size	sigset_t	std/sys/process.blood:35	128	4	no
+size	socklen_t	std/os.blood:165	4	4	no
+size	stack_t	compiler/llvm/llvm_crash_unwind.blood:224	24	24	yes
+size	struct addrinfo	std/sys/dns.blood:126	48	48	yes
+size	struct cmsghdr	compiler/dev_x64/run.blood:54	16		yes
+size	struct cmsghdr	std/os/ktls.blood:97	16		yes
+size	struct dirent	std/sys/fs/stat.blood:97	1048	1048	no
+size	struct dirent	std/sys/fs/stat.blood:115	280	1048	yes
+size	struct epoll_event	std/os/poll.blood:344	12		yes
+size	struct flock	std/sys/fs/os.blood:568	32	24	yes
+size	struct ifaddrs	std/sys/net.blood:225	56	56	no
+size	struct io_uring_buf_reg	std/sys/uring.blood:677	64		yes
+size	struct io_uring_cqe	std/sys/uring.blood:773	16		yes
+size	struct io_uring_getevents_arg	std/sys/uring.blood:60	24		yes
+size	struct io_uring_params	std/sys/uring.blood:521	128		yes
+size	struct io_uring_sqe	std/sys/uring.blood:1286	64		yes
+size	struct io_uring_sync_cancel_reg	std/sys/uring.blood:919	64		yes
+size	struct iovec	compiler/dev_x64/run.blood:79	16		yes
+size	struct iovec	std/os/ktls.blood:37	16		yes
+size	struct iovec	std/os/net.blood:421	16	16	no
+size	struct ip_mreq	std/sys/net.blood:234	8	8	no
+size	struct kevent	std/os.blood:243		48	no
+size	struct link_map	compiler/emit/libllvm/os.blood:246			yes
+size	struct msghdr	compiler/dev_x64/run.blood:11	56		yes
+size	struct msghdr	std/os/ktls.blood:44	56		yes
+size	struct msghdr	std/os/net.blood:432	56	48	yes
+size	struct pollfd	std/os.blood:213	8	8	no
+size	struct rlimit	std/os/fd/limits.blood:6	16	16	no
+size	struct rusage	std/perf.blood:169	144	144	no
+size	struct rusage_info_v4	std/perf.blood:183		296	yes
+size	struct sigaction	std/os/poll.blood:102	152	16	yes
+size	struct signalfd_siginfo	std/os/poll.blood:360	128		yes
+size	struct sockaddr	std/sys/net.blood:268	16	16	yes
+size	struct sockaddr_in	std/os.blood:153	16	16	no
+size	struct sockaddr_in6	std/sys/dns.blood:18	28	28	yes
+size	struct sockaddr_storage	std/os.blood:158	128	128	no
+size	struct sockaddr_un	compiler/comptime/worker/os.blood:15	110	106	yes
+size	struct sockaddr_un	std/os/unix.blood:60	110	106	yes
+size	struct stat	std/sys/fs/stat.blood:13	144	144	no
+size	struct stat	std/sys/fs/stat.blood:68	144	144	yes
+size	struct statfs	std/os/fd/statx.blood:6	160		yes
+size	struct statx	std/os/fd/statx.blood:12	256		yes
+size	struct tcp_connection_info	std/os/net.blood:581			yes
+size	struct tcp_info	std/os/net.blood:580	104		yes
+size	struct termios	std/sys/host.blood:557	60	72	yes
+size	struct timespec	std/rt/libc.blood:19	16	16	no
+size	struct timeval	std/os/net.blood:279	16	16	yes
+size	struct timeval	std/rt/term_exit/abi.blood:33	16	16	yes
+size	struct tm	std/sys.blood:22	56	56	no
+size	struct ucred	std/os/unix.blood:21	12		yes
+size	struct utsname	std/os/poll.blood:166	390	1280	yes
+size	struct winsize	std/sys/host.blood:513	8	8	no
+size	ucontext_t	compiler/llvm/llvm_crash_unwind.blood:49			yes
+field	Dl_info.dli_fbase	compiler/emit/libllvm/os.blood:36	8:8	8:8	yes
+field	Dl_info.dli_fbase	std/rt/buf.blood:2635	8:8	8:8	yes
+field	Dl_info.dli_fname	compiler/emit/libllvm/os.blood:35	0:8	0:8	yes
+field	Dl_info.dli_fname	std/rt/buf.blood:2635	0:8	0:8	yes
+field	Dl_info.dli_saddr	compiler/emit/libllvm/os.blood:38	24:8	24:8	yes
+field	Dl_info.dli_saddr	std/rt/buf.blood:2635	24:8	24:8	yes
+field	Dl_info.dli_sname	compiler/emit/libllvm/os.blood:37	16:8	16:8	yes
+field	Dl_info.dli_sname	std/rt/buf.blood:2635	16:8	16:8	yes
+field	fstore_t.fst_bytesalloc	std/sys/fs/os.blood:652		24:8	yes
+field	fstore_t.fst_flags	std/sys/fs/os.blood:653		0:4	yes
+field	fstore_t.fst_length	std/sys/fs/os.blood:654		16:8	yes
+field	fstore_t.fst_offset	std/sys/fs/os.blood:652		8:8	yes
+field	fstore_t.fst_posmode	std/sys/fs/os.blood:653		4:4	yes
+field	mcontext_t.mc_rbp	compiler/llvm/llvm_crash_unwind.blood:50		64:8	yes
+field	mcontext_t.mc_rip	compiler/llvm/llvm_crash_unwind.blood:50		144:8	yes
+field	mcontext_t.mc_rsp	compiler/llvm/llvm_crash_unwind.blood:50		72:8	yes
+field	siginfo_t.si_addr	compiler/llvm/llvm_crash_unwind.blood:49	16:8	24:8	yes
+field	siginfo_t.si_code	compiler/dev/cases.blood:14	8:4	8:4	yes
+field	siginfo_t.si_code	std/sys/process.blood:63	8:4	8:4	no
+field	siginfo_t.si_errno	compiler/dev/cases.blood:14	4:4	4:4	yes
+field	siginfo_t.si_errno	std/sys/process.blood:62	4:4	4:4	no
+field	siginfo_t.si_pid	compiler/dev/cases.blood:14	16:4	12:4	yes
+field	siginfo_t.si_pid	std/sys/process.blood:56	16:4	12:4	yes
+field	siginfo_t.si_signo	compiler/dev/cases.blood:14	0:4	0:4	yes
+field	siginfo_t.si_signo	std/sys/process.blood:61	0:4	0:4	no
+field	siginfo_t.si_status	compiler/dev/cases.blood:14	24:4	20:4	yes
+field	siginfo_t.si_status	std/sys/process.blood:56	24:4	20:4	yes
+field	stack_t.ss_flags	compiler/llvm/llvm_crash_unwind.blood:234	8:4	16:4	yes
+field	stack_t.ss_size	compiler/llvm/llvm_crash_unwind.blood:233	16:8	8:8	yes
+field	stack_t.ss_sp	compiler/llvm/llvm_crash_unwind.blood:233	0:8	0:8	yes
+field	struct addrinfo.ai_addr	std/sys/dns.blood:162	24:8	32:8	yes
+field	struct addrinfo.ai_addrlen	std/sys/dns.blood:131	16:4	16:4	yes
+field	struct addrinfo.ai_canonname	std/sys/dns.blood:163	32:8	24:8	yes
+field	struct addrinfo.ai_family	std/sys/dns.blood:128	4:4	4:4	yes
+field	struct addrinfo.ai_flags	std/sys/dns.blood:127	0:4	0:4	yes
+field	struct addrinfo.ai_next	std/sys/dns.blood:135	40:8	40:8	yes
+field	struct addrinfo.ai_protocol	std/sys/dns.blood:130	12:4	12:4	yes
+field	struct addrinfo.ai_socktype	std/sys/dns.blood:129	8:4	8:4	yes
+field	struct cmsghdr.cmsg_len	compiler/dev_x64/run.blood:57	0:8		yes
+field	struct cmsghdr.cmsg_len	std/os/ktls.blood:97	0:8		yes
+field	struct cmsghdr.cmsg_level	compiler/dev_x64/run.blood:54	8:4		yes
+field	struct cmsghdr.cmsg_level	std/os/ktls.blood:97	8:4		yes
+field	struct cmsghdr.cmsg_type	compiler/dev_x64/run.blood:54	12:4		yes
+field	struct cmsghdr.cmsg_type	std/os/ktls.blood:97	12:4		yes
+field	struct dirent.d_fileno	std/sys/fs/stat.blood:98	0:8	0:8	no
+field	struct dirent.d_name	std/sys/fs/stat.blood:117	19	21	yes
+field	struct dirent.d_namlen	std/sys/fs/stat.blood:119		18:2	yes
+field	struct dirent.d_off	std/sys/fs/stat.blood:115	8:8		yes
+field	struct dirent.d_reclen	std/sys/fs/stat.blood:117	16:2	16:2	yes
+field	struct dirent.d_type	std/sys/fs/stat.blood:117	18:1	20:1	yes
+field	struct epoll_event.data	std/os/poll.blood:344	4:8		yes
+field	struct epoll_event.events	std/os/poll.blood:344	0:4		yes
+field	struct flock.l_len	std/sys/fs/os.blood:572	16:8	8:8	yes
+field	struct flock.l_pid	std/sys/fs/os.blood:568	24:4	16:4	yes
+field	struct flock.l_start	std/sys/fs/os.blood:571	8:8	0:8	yes
+field	struct flock.l_sysid	std/sys/fs/os.blood:568			yes
+field	struct flock.l_type	std/sys/fs/os.blood:570	0:2	20:2	yes
+field	struct flock.l_whence	std/sys/fs/os.blood:570	2:2	22:2	yes
+field	struct ifaddrs.ifa_addr	std/sys/net.blood:228	24:8	24:8	no
+field	struct ifaddrs.ifa_flags	std/sys/net.blood:227	16:4	16:4	no
+field	struct ifaddrs.ifa_next	std/sys/net.blood:226	0:8	0:8	no
+field	struct io_uring_buf_reg.bgid	std/sys/uring.blood:680	12:2		yes
+field	struct io_uring_buf_reg.ring_addr	std/sys/uring.blood:678	0:8		yes
+field	struct io_uring_buf_reg.ring_entries	std/sys/uring.blood:679	8:4		yes
+field	struct io_uring_cqe.flags	std/sys/uring.blood:775	12:4		yes
+field	struct io_uring_cqe.res	std/sys/uring.blood:774	8:4		yes
+field	struct io_uring_cqe.user_data	std/sys/uring.blood:773	0:8		yes
+field	struct io_uring_getevents_arg.sigmask	std/sys/uring.blood:1638	0:8		yes
+field	struct io_uring_getevents_arg.sigmask_sz	std/sys/uring.blood:1639	8:4		yes
+field	struct io_uring_getevents_arg.ts	std/sys/uring.blood:1640	16:8		yes
+field	struct io_uring_params.cq_entries	std/sys/uring.blood:522	4:4		yes
+field	struct io_uring_params.cq_off.cqes	std/sys/uring.blood:591	100:4		yes
+field	struct io_uring_params.cq_off.head	std/sys/uring.blood:588	80:4		yes
+field	struct io_uring_params.cq_off.ring_mask	std/sys/uring.blood:590	88:4		yes
+field	struct io_uring_params.cq_off.tail	std/sys/uring.blood:589	84:4		yes
+field	struct io_uring_params.features	std/sys/uring.blood:577	20:4		yes
+field	struct io_uring_params.flags	std/sys/uring.blood:523	8:4		yes
+field	struct io_uring_params.sq_entries	std/sys/uring.blood:570	0:4		yes
+field	struct io_uring_params.sq_off.array	std/sys/uring.blood:587	64:4		yes
+field	struct io_uring_params.sq_off.flags	std/sys/uring.blood:586	56:4		yes
+field	struct io_uring_params.sq_off.head	std/sys/uring.blood:583	40:4		yes
+field	struct io_uring_params.sq_off.ring_mask	std/sys/uring.blood:585	48:4		yes
+field	struct io_uring_params.sq_off.tail	std/sys/uring.blood:584	44:4		yes
+field	struct io_uring_sqe.addr	std/sys/uring.blood:1348	16:8		yes
+field	struct io_uring_sqe.buf_group	std/sys/uring.blood:1324	40:2		yes
+field	struct io_uring_sqe.fd	std/sys/uring.blood:1287	4:4		yes
+field	struct io_uring_sqe.len	std/sys/uring.blood:1288	24:4		yes
+field	struct io_uring_sqe.msg_flags	std/sys/uring.blood:1350	28:4		yes
+field	struct io_uring_sqe.opcode	std/sys/uring.blood:1286	0:1		yes
+field	struct io_uring_sqe.poll32_events	std/sys/uring.blood:1289	28:4		yes
+field	struct io_uring_sqe.user_data	std/sys/uring.blood:1290	32:8		yes
+field	struct io_uring_sync_cancel_reg.addr	std/sys/uring.blood:920	0:8		yes
+field	struct io_uring_sync_cancel_reg.fd	std/sys/uring.blood:921	8:4		yes
+field	struct io_uring_sync_cancel_reg.flags	std/sys/uring.blood:922	12:4		yes
+field	struct io_uring_sync_cancel_reg.timeout.tv_nsec	std/sys/uring.blood:924	24:8		yes
+field	struct io_uring_sync_cancel_reg.timeout.tv_sec	std/sys/uring.blood:923	16:8		yes
+field	struct iovec.iov_base	compiler/dev_x64/run.blood:79	0:8		yes
+field	struct iovec.iov_base	std/os/ktls.blood:37	0:8		yes
+field	struct iovec.iov_base	std/os/net.blood:422	0:8	0:8	no
+field	struct iovec.iov_len	compiler/dev_x64/run.blood:80	8:8		yes
+field	struct iovec.iov_len	std/os/ktls.blood:37	8:8		yes
+field	struct iovec.iov_len	std/os/net.blood:423	8:8	8:8	no
+field	struct ip_mreq.imr_interface	std/sys/net.blood:234	4:4	4:4	no
+field	struct ip_mreq.imr_multiaddr	std/sys/net.blood:234	0:4	0:4	no
+field	struct kevent.data	std/os.blood:248		16:8	no
+field	struct kevent.ext	std/os.blood:250		32:16	no
+field	struct kevent.fflags	std/os.blood:247		12:4	no
+field	struct kevent.filter	std/os.blood:245		8:2	no
+field	struct kevent.flags	std/os.blood:246		10:2	no
+field	struct kevent.ident	std/os.blood:244		0:8	no
+field	struct kevent.udata	std/os.blood:249		24:8	no
+field	struct link_map.l_addr	compiler/emit/libllvm/os.blood:254	0:8		yes
+field	struct link_map.l_base	compiler/emit/libllvm/os.blood:246			yes
+field	struct link_map.l_ld	compiler/emit/libllvm/os.blood:246			yes
+field	struct link_map.l_name	compiler/emit/libllvm/os.blood:246			yes
+field	struct link_map.l_next	compiler/emit/libllvm/os.blood:246			yes
+field	struct link_map.l_prev	compiler/emit/libllvm/os.blood:246			yes
+field	struct msghdr.msg_control	compiler/dev_x64/run.blood:13	32:8		yes
+field	struct msghdr.msg_control	std/os/ktls.blood:44	32:8		yes
+field	struct msghdr.msg_control	std/os/net.blood:438	32:8	32:8	yes
+field	struct msghdr.msg_controllen	compiler/dev_x64/run.blood:13	40:8		yes
+field	struct msghdr.msg_controllen	std/os/ktls.blood:44	40:8		yes
+field	struct msghdr.msg_controllen	std/os/net.blood:439	40:8	40:4	yes
+field	struct msghdr.msg_flags	compiler/dev_x64/run.blood:14	48:4		yes
+field	struct msghdr.msg_flags	std/os/ktls.blood:44	48:4		yes
+field	struct msghdr.msg_flags	std/os/net.blood:440	48:4	44:4	yes
+field	struct msghdr.msg_iov	compiler/dev_x64/run.blood:13	16:8		yes
+field	struct msghdr.msg_iov	std/os/ktls.blood:44	16:8		yes
+field	struct msghdr.msg_iov	std/os/net.blood:436	16:8	16:8	yes
+field	struct msghdr.msg_iovlen	compiler/dev_x64/run.blood:13	24:8		yes
+field	struct msghdr.msg_iovlen	std/os/ktls.blood:44	24:8		yes
+field	struct msghdr.msg_iovlen	std/os/net.blood:437	24:8	24:4	yes
+field	struct msghdr.msg_name	compiler/dev_x64/run.blood:12	0:8		yes
+field	struct msghdr.msg_name	std/os/ktls.blood:44	0:8		yes
+field	struct msghdr.msg_name	std/os/net.blood:433	0:8	0:8	yes
+field	struct msghdr.msg_namelen	compiler/dev_x64/run.blood:12	8:4		yes
+field	struct msghdr.msg_namelen	std/os/ktls.blood:44	8:4		yes
+field	struct msghdr.msg_namelen	std/os/net.blood:434	8:4	8:4	yes
+field	struct pollfd.events	std/os.blood:215	4:2	4:2	no
+field	struct pollfd.fd	std/os.blood:214	0:4	0:4	no
+field	struct pollfd.revents	std/os.blood:216	6:2	6:2	no
+field	struct rlimit.rlim_cur	std/os/fd/limits.blood:6	0:8	0:8	no
+field	struct rlimit.rlim_max	std/os/fd/limits.blood:6	8:8	8:8	no
+field	struct rusage.ru_majflt	std/perf.blood:101	72:8	72:8	no
+field	struct rusage.ru_nivcsw	std/perf.blood:103	136:8	136:8	no
+field	struct rusage.ru_nvcsw	std/perf.blood:102	128:8	128:8	no
+field	struct rusage.ru_stime	std/perf.blood:97	16:16	16:16	no
+field	struct rusage.ru_utime	std/perf.blood:95	0:16	0:16	no
+field	struct rusage_info_v4.ri_cycles	std/perf.blood:111		256:8	yes
+field	struct rusage_info_v4.ri_instructions	std/perf.blood:110		248:8	yes
+field	struct rusage_info_v4.ri_resident_size	std/perf.blood:109		64:8	yes
+field	struct sigaction.sa_flags	std/os/poll.blood:105	136:4	12:4	yes
+field	struct sigaction.sa_handler	std/os/poll.blood:103	0:8	0:8	yes
+field	struct sigaction.sa_mask	std/os/poll.blood:104	8:128	8:4	yes
+field	struct sigaction.sa_restorer	std/os/poll.blood:117	144:8		yes
+field	struct sigaction.sa_sigaction	std/os/poll.blood:103	0:8	0:8	yes
+field	struct signalfd_siginfo.ssi_signo	std/os/poll.blood:361	0:4		yes
+field	struct sockaddr.sa_data	std/sys/net.blood:268	2		yes
+field	struct sockaddr.sa_family	std/sys/net.blood:268	0:2	1:1	yes
+field	struct sockaddr.sa_len	std/sys/net.blood:268		0:1	yes
+field	struct sockaddr_in.sin_addr	std/os.blood:157	4:4	4:4	no
+field	struct sockaddr_in.sin_family	std/os.blood:155	0:2	1:1	yes
+field	struct sockaddr_in.sin_len	std/os.blood:154		0:1	yes
+field	struct sockaddr_in.sin_port	std/os.blood:156	2:2	2:2	no
+field	struct sockaddr_in.sin_zero	std/os.blood:158	8:8	8:8	no
+field	struct sockaddr_in6.sin6_addr	std/sys/dns.blood:21	8:16	8:16	yes
+field	struct sockaddr_in6.sin6_family	std/sys/dns.blood:18	0:2	1:1	yes
+field	struct sockaddr_in6.sin6_flowinfo	std/sys/dns.blood:18	4:4	4:4	yes
+field	struct sockaddr_in6.sin6_len	std/sys/dns.blood:18		0:1	yes
+field	struct sockaddr_in6.sin6_port	std/sys/dns.blood:18	2:2	2:2	yes
+field	struct sockaddr_in6.sin6_scope_id	std/sys/dns.blood:18	24:4	24:4	yes
+field	struct sockaddr_storage.ss_family	std/os.blood:155	0:2	1:1	yes
+field	struct sockaddr_storage.ss_len	std/os.blood:154		0:1	yes
+field	struct sockaddr_un.sun_family	compiler/comptime/worker/os.blood:15	0:2	1:1	yes
+field	struct sockaddr_un.sun_family	std/os/unix.blood:60	0:2	1:1	yes
+field	struct sockaddr_un.sun_len	compiler/comptime/worker/os.blood:15		0:1	yes
+field	struct sockaddr_un.sun_len	std/os/unix.blood:60		0:1	yes
+field	struct sockaddr_un.sun_path	compiler/comptime/worker/os.blood:15	2:108	2:104	yes
+field	struct sockaddr_un.sun_path	std/os/unix.blood:60	2:108	2:104	yes
+field	struct stat.st_atim	std/sys/fs/stat.blood:68	72:16	32:16	yes
+field	struct stat.st_birthtim	std/sys/fs/stat.blood:68		80:16	yes
+field	struct stat.st_blocks	std/sys/fs/stat.blood:68	64:8	104:8	yes
+field	struct stat.st_ctim	std/sys/fs/stat.blood:68	104:16	64:16	yes
+field	struct stat.st_dev	std/sys/fs/stat.blood:68	0:8	0:4	yes
+field	struct stat.st_flags	std/sys/fs/stat.blood:68		116:4	yes
+field	struct stat.st_gid	std/sys/fs/stat.blood:68	32:4	20:4	yes
+field	struct stat.st_ino	std/sys/fs/stat.blood:68	8:8	8:8	yes
+field	struct stat.st_mode	std/sys/fs/stat.blood:68	24:4	4:2	yes
+field	struct stat.st_mtim	std/sys/fs/stat.blood:68	88:16	48:16	yes
+field	struct stat.st_nlink	std/sys/fs/stat.blood:68	16:8	6:2	yes
+field	struct stat.st_rdev	std/sys/fs/stat.blood:68	40:8	24:4	yes
+field	struct stat.st_size	std/sys/fs/stat.blood:68	48:8	96:8	yes
+field	struct stat.st_uid	std/sys/fs/stat.blood:68	28:4	16:4	yes
+field	struct statfs.f_type	std/os/fd/statx.blood:6	0:8		yes
+field	struct statx.stx_atime	std/os/fd/statx.blood:25	64:16		yes
+field	struct statx.stx_attributes	std/os/fd/statx.blood:15	8:8		yes
+field	struct statx.stx_attributes_mask	std/os/fd/statx.blood:24	56:8		yes
+field	struct statx.stx_blksize	std/os/fd/statx.blood:14	4:4		yes
+field	struct statx.stx_blocks	std/os/fd/statx.blood:23	48:8		yes
+field	struct statx.stx_btime	std/os/fd/statx.blood:28	80:16		yes
+field	struct statx.stx_ctime	std/os/fd/statx.blood:31	96:16		yes
+field	struct statx.stx_dev_major	std/os/fd/statx.blood:39	136:4		yes
+field	struct statx.stx_dev_minor	std/os/fd/statx.blood:40	140:4		yes
+field	struct statx.stx_gid	std/os/fd/statx.blood:18	24:4		yes
+field	struct statx.stx_ino	std/os/fd/statx.blood:21	32:8		yes
+field	struct statx.stx_mask	std/os/fd/statx.blood:13	0:4		yes
+field	struct statx.stx_mode	std/os/fd/statx.blood:19	28:2		yes
+field	struct statx.stx_mtime	std/os/fd/statx.blood:34	112:16		yes
+field	struct statx.stx_nlink	std/os/fd/statx.blood:16	16:4		yes
+field	struct statx.stx_rdev_major	std/os/fd/statx.blood:37	128:4		yes
+field	struct statx.stx_rdev_minor	std/os/fd/statx.blood:38	132:4		yes
+field	struct statx.stx_size	std/os/fd/statx.blood:22	40:8		yes
+field	struct statx.stx_uid	std/os/fd/statx.blood:17	20:4		yes
+field	struct tcp_connection_info.tcpi_state	std/os/net.blood:581		0:1	yes
+field	struct tcp_info.tcpi_state	std/os/net.blood:580	0:1		yes
+field	struct termios.c_cc	std/sys/host.blood:563	17:32	32:20	yes
+field	struct termios.c_cflag	std/sys/host.blood:560	8:4	16:8	yes
+field	struct termios.c_iflag	std/sys/host.blood:558	0:4	0:8	yes
+field	struct termios.c_ispeed	std/sys/host.blood:564	52:4	56:8	yes
+field	struct termios.c_lflag	std/sys/host.blood:561	12:4	24:8	yes
+field	struct termios.c_line	std/sys/host.blood:562	16:1		yes
+field	struct termios.c_oflag	std/sys/host.blood:559	4:4	8:8	yes
+field	struct termios.c_ospeed	std/sys/host.blood:565	56:4	64:8	yes
+field	struct timespec.tv_nsec	std/rt/libc.blood:21	8:8	8:8	no
+field	struct timespec.tv_sec	std/rt/libc.blood:20	0:8	0:8	no
+field	struct timeval.tv_sec	std/os/net.blood:279	0:8	0:8	yes
+field	struct timeval.tv_sec	std/rt/term_exit/abi.blood:34	0:8	0:8	yes
+field	struct timeval.tv_usec	std/os/net.blood:285	8:8	8:4	yes
+field	struct timeval.tv_usec	std/rt/term_exit/abi.blood:35	8:8	8:4	yes
+field	struct tm.tm_gmtoff	std/sys.blood:19	40:8	40:8	no
+field	struct tm.tm_zone	std/sys.blood:19	48:8	48:8	no
+field	struct ucred.gid	std/os/unix.blood:21	8:4		yes
+field	struct ucred.pid	std/os/unix.blood:21	0:4		yes
+field	struct ucred.uid	std/os/unix.blood:21	4:4		yes
+field	struct utsname.machine	std/os/poll.blood:205	260:65	1024:256	yes
+field	struct utsname.nodename	std/os/poll.blood:166	65:65	256:256	yes
+field	struct utsname.release	std/os/poll.blood:166	130:65	512:256	yes
+field	struct utsname.sysname	std/os/poll.blood:166	0:65	0:256	yes
+field	struct utsname.version	std/os/poll.blood:166	195:65	768:256	yes
+field	struct winsize.ws_col	std/sys/host.blood:515	2:2	2:2	no
+field	struct winsize.ws_row	std/sys/host.blood:514	0:2	0:2	no
+field	struct winsize.ws_xpixel	std/sys/host.blood:516	4:2	4:2	no
+field	struct winsize.ws_ypixel	std/sys/host.blood:517	6:2	6:2	no
+field	ucontext_t.uc_mcontext	compiler/llvm/llvm_crash_unwind.blood:49		48:8	yes
+sym	_Block_copy	compiler/llvm/objc/block.blood:44			no
+sym	_Block_release	compiler/llvm/objc/block.blood:45			no
+sym	_NSGetEnviron	compiler/llvm/runtime/sigs.blood:57			no
+sym	_NSGetExecutablePath	std/sys/fs/os.blood:1108			yes
+sym	__errno	compiler/llvm/runtime/sigs.blood:58			no
+sym	__errno_location	compiler/llvm/runtime/sigs.blood:59			no
+sym	__errno_location	std/os/net.blood:489			yes
+sym	__errno_location	std/rt/libc.blood:73			yes
+sym	__errno_location	std/rt/term_exit/abi.blood:115			yes
+sym	__errno_location	std/rt/term_exit/host.blood:137			yes
+sym	__errno_location	std/sys/fs/stat.blood:571			yes
+sym	__error	compiler/llvm/runtime/sigs.blood:60			no
+sym	__error	std/os/net.blood:490			yes
+sym	__error	std/rt/libc.blood:75			yes
+sym	__error	std/rt/term_exit/abi.blood:116			yes
+sym	__error	std/rt/term_exit/host.blood:138			yes
+sym	__error	std/sys/fs/stat.blood:573			yes
+sym	__getdirentries64	compiler/llvm/runtime/sigs.blood:61			no
+sym	__getdirentries64	std/os/fd.blood:43			yes
+sym	__getdirentries64	std/sys/fs/os.blood:17			yes
+sym	__libc_single_threaded	std/rt/buf.blood:1368			yes
+sym	__libc_start_main	compiler/dev_x64/layer1.blood:201			no
+sym	__objc_personality_v0	compiler/llvm/runtime/sigs.blood:291			no
+sym	__p__environ	compiler/llvm/llvm_rt_prelude.blood:139			no
+sym	__p__environ	compiler/llvm/runtime/sigs.blood:62			no
+sym	__ulock_wait	compiler/llvm/runtime/sigs.blood:63			no
+sym	__ulock_wait	std/rt/futex.blood:330			no
+sym	__ulock_wake	compiler/llvm/runtime/export_frame.blood:229			no
+sym	__ulock_wake	compiler/llvm/runtime/sigs.blood:64			no
+sym	_aligned_free	compiler/llvm/llvm_type_glue/enums_closures_runtime.blood:971			no
+sym	_aligned_free	compiler/llvm/runtime/sigs.blood:65			no
+sym	_aligned_malloc	compiler/llvm/llvm_type_glue/enums_closures_runtime.blood:970			no
+sym	_aligned_malloc	compiler/llvm/runtime/sigs.blood:66			no
+sym	_dup2	compiler/llvm/runtime/sigs.blood:67			no
+sym	_errno	compiler/llvm/runtime/sigs.blood:68			no
+sym	_exit	compiler/dev_x64/layer1.blood:204			no
+sym	_exit	compiler/llvm/llvm_unit/decls.blood:171			no
+sym	_exit	compiler/llvm/runtime/sigs.blood:69			no
+sym	_exit	std/perf.blood:253			yes
+sym	_exit	std/rt/sync.blood:39			yes
+sym	_exit	std/rt/term_exit/abi.blood:141			yes
+sym	_exit	std/sys/process.blood:301			yes
+sym	_longjmp	compiler/llvm/runtime/sigs.blood:70			no
+sym	_longjmp	compiler/llvm/runtime/sigs.blood:452			no
+sym	_setjmp	compiler/llvm/runtime/sigs.blood:71			no
+sym	_setjmp	compiler/llvm/runtime/sigs.blood:429			no
+sym	_setjmp	compiler/llvm/runtime/sigs.blood:451			no
+sym	_setjmpex	compiler/llvm/runtime/sigs.blood:72			no
+sym	_setjmpex	compiler/llvm/runtime/sigs.blood:440			no
+sym	_setmode	compiler/llvm/runtime/sigs.blood:73			no
+sym	_umtx_op	std/rt/futex.blood:9			yes
+sym	accept	std/os.blood:312			yes
+sym	accept4	std/os/net.blood:538			yes
+sym	alarm	compiler/comptime/worker/os.blood:25			yes
+sym	atexit	compiler/llvm/runtime/sigs.blood:74			no
+sym	atexit	std/rt/buf.blood:2616			yes
+sym	backtrace	std/rt/buf.blood:2977			no
+sym	bind	std/os.blood:308			yes
+sym	bind	std/os/unix.blood:79			yes
+sym	calloc	compiler/llvm/runtime/sigs.blood:76			no
+sym	calloc	compiler/llvm/runtime/sigs.blood:212			no
+sym	calloc	std/rt/libc.blood:51			yes
+sym	cfgetispeed	std/rt/term_exit/abi.blood:128			yes
+sym	cfgetispeed	std/rt/term_exit/abi.blood:130			yes
+sym	cfgetospeed	std/rt/term_exit/abi.blood:129			yes
+sym	cfgetospeed	std/rt/term_exit/abi.blood:131			yes
+sym	cfmakeraw	compiler/llvm/runtime/sigs.blood:77			no
+sym	cfmakeraw	std/rt/term_exit/abi.blood:126			yes
+sym	cfmakeraw	std/sys/host.blood:540			yes
+sym	chdir	compiler/dev/cases.blood:39			yes
+sym	chdir	compiler/drive/daemon/server.blood:21			yes
+sym	clearenv	compiler/dev/cases.blood:26			yes
+sym	clock_gettime	compiler/llvm/runtime/sigs.blood:78			no
+sym	clock_gettime	std/rt/libc.blood:36			yes
+sym	clock_gettime	std/rt/term_exit/abi.blood:123			yes
+sym	clock_gettime	std/sys/telemetry.blood:89			yes
+sym	clock_gettime_nsec_np	compiler/llvm/runtime/sigs.blood:79			no
+sym	clock_gettime_nsec_np	std/rt/libc.blood:39			yes
+sym	close	compiler/dev_x64/arena.blood:24			yes
+sym	close	compiler/llvm/runtime/sigs.blood:80			no
+sym	close	std/os/fd.blood:34			yes
+sym	close	std/perf.blood:237			yes
+sym	close	std/rt/buf.blood:1089			yes
+sym	close	std/rt/term_exit/abi.blood:119			yes
+sym	close	std/rt/term_exit/host.blood:153			yes
+sym	close	std/sys/pal/watch.blood:290			yes
+sym	connect	compiler/comptime/worker/os.blood:33			yes
+sym	connect	std/os.blood:298			yes
+sym	connect	std/os/unix.blood:80			yes
+sym	copy_file_range	std/sys/fs/os.blood:29			yes
+sym	dispatch_queue_create	std/sys/pal/watch/darwin.blood:168			yes
+sym	dispatch_release	std/sys/pal/watch/darwin.blood:170			yes
+sym	dispatch_sync_f	std/sys/pal/watch/darwin.blood:169			yes
+sym	dladdr	compiler/emit/libllvm/os.blood:48			yes
+sym	dladdr	std/rt/buf.blood:2984			no
+sym	dlclose	compiler/dev/wx.blood:22			yes
+sym	dlclose	compiler/dev_x64/arena.blood:28			yes
+sym	dlclose	compiler/emit/libllvm/os.blood:46			yes
+sym	dlclose	std/sys/pal/watch/darwin.blood:167			yes
+sym	dlinfo	compiler/emit/libllvm/os.blood:57			yes
+sym	dlopen	compiler/dev/wx.blood:21			yes
+sym	dlopen	compiler/dev_x64/arena.blood:27			yes
+sym	dlopen	compiler/emit/libllvm/os.blood:45			yes
+sym	dlopen	compiler/llvm/runtime/sigs.blood:81			no
+sym	dlopen	std/sys/darwin_tls_roots.blood:38			yes
+sym	dlopen	std/sys/pal/watch/darwin.blood:165			yes
+sym	dlsym	compiler/dev/worker.blood:53			yes
+sym	dlsym	compiler/dev/wx.blood:23			yes
+sym	dlsym	compiler/dev_x64/arena.blood:29			yes
+sym	dlsym	compiler/drive_core/link_policy.blood:131			yes
+sym	dlsym	compiler/emit/libllvm/os.blood:47			yes
+sym	dlsym	compiler/llvm/runtime/sigs.blood:82			no
+sym	dlsym	std/perf.blood:242			yes
+sym	dlsym	std/rt/libc.blood:65			yes
+sym	dlsym	std/sys/caps.blood:33			yes
+sym	dlsym	std/sys/darwin_tls_roots.blood:39			yes
+sym	dlsym	std/sys/pal/watch/darwin.blood:166			yes
+sym	dprintf	compiler/llvm/llvm_unit/decls.blood:154			no
+sym	dprintf	compiler/llvm/runtime/sigs.blood:83			no
+sym	dup2	compiler/comptime/worker/os.blood:24			yes
+sym	dup2	compiler/dev/cases.blood:38			yes
+sym	dup2	compiler/llvm/llvm_unit/decls.blood:155			no
+sym	dup2	compiler/llvm/runtime/sigs.blood:84			no
+sym	dup2	std/perf.blood:249			yes
+sym	dup3	compiler/dev_x64/arena.blood:25			yes
+sym	dup3	compiler/emit/libllvm/os.blood:56			yes
+sym	elf_aux_info	std/rt/buf.blood:748			yes
+sym	environ	compiler/llvm/llvm_rt_prelude.blood:291			yes
+sym	epoll_create1	std/os/poll.blood:376			yes
+sym	epoll_create1	std/sys/pal/watch.blood:286			yes
+sym	epoll_ctl	std/os/poll.blood:377			yes
+sym	epoll_ctl	std/sys/pal/watch.blood:287			yes
+sym	epoll_wait	std/os/poll.blood:378			yes
+sym	epoll_wait	std/os/poll.blood:379			yes
+sym	epoll_wait	std/sys/pal/watch.blood:288			yes
+sym	eventfd	std/os/poll.blood:389			yes
+sym	execv	std/perf.blood:248			yes
+sym	execve	std/sys/process.blood:307			yes
+sym	faccessat	std/os/fd.blood:49			yes
+sym	fchmod	std/sys/fs/os.blood:21			yes
+sym	fclonefileat	std/sys/fs/os.blood:25			yes
+sym	fclose	compiler/llvm/runtime/sigs.blood:85			no
+sym	fcntl	std/os.blood:270			yes
+sym	fcntl	std/os.blood:276			yes
+sym	fcntl	std/rt/term_exit/abi.blood:120			yes
+sym	fdatasync	std/os.blood:290			no
+sym	fdlopen	compiler/emit/libllvm/os.blood:44			yes
+sym	fexecve	std/sys/process.blood:257			yes
+sym	fflush	compiler/dev/worker.blood:33			yes
+sym	fflush	compiler/dev_x64/layer1.blood:144			no
+sym	fflush	compiler/dev_x64/layer1.blood:202			no
+sym	fflush	compiler/llvm/llvm_unit/decls.blood:156			no
+sym	fflush	compiler/llvm/runtime/sigs.blood:86			no
+sym	flock	std/os.blood:287			yes
+sym	fopen	compiler/llvm/runtime/sigs.blood:87			no
+sym	fork	compiler/comptime/worker/os.blood:22			yes
+sym	fork	compiler/dev/cases.blood:35			yes
+sym	fork	compiler/dev/worker.blood:23			yes
+sym	fork	compiler/dev_x64/run.blood:21			yes
+sym	fork	std/perf.blood:247			yes
+sym	fprintf	compiler/llvm/runtime/sigs.blood:88			no
+sym	free	compiler/dev_x64/layer1.blood:145			no
+sym	free	compiler/dev_x64/layer1.blood:203			no
+sym	free	compiler/llvm/llvm_unit/decls.blood:172			no
+sym	free	compiler/llvm/runtime/sigs.blood:89			no
+sym	freeaddrinfo	std/sys/dns.blood:326			yes
+sym	freeifaddrs	std/sys/net.blood:297			yes
+sym	fstat	compiler/llvm/runtime/sigs.blood:90			no
+sym	fstat	std/os.blood:282			yes
+sym	fstat	std/os/fd.blood:41			yes
+sym	fstat	std/rt/term_exit/abi.blood:155			yes
+sym	fstatat	std/os/fd.blood:42			yes
+sym	fstatat	std/os/fd.blood:48			yes
+sym	fstatfs	std/os/fd.blood:59			yes
+sym	fsync	std/os.blood:283			no
+sym	ftruncate	compiler/dev_x64/arena.blood:23			yes
+sym	ftruncate	std/sys/fs/os.blood:20			yes
+sym	futimens	std/os/fd.blood:55			yes
+sym	getaddrinfo	std/sys/dns.blood:320			yes
+sym	getauxval	compiler/llvm/llvm_crash_unwind.blood:152			no
+sym	getauxval	compiler/llvm/runtime/sigs.blood:91			no
+sym	getauxval	std/rt/buf.blood:742			yes
+sym	getcwd	std/sys/fs/os.blood:18			yes
+sym	getdents	std/os/fd.blood:57			yes
+sym	getdents64	compiler/llvm/runtime/sigs.blood:92			no
+sym	getdirentries	std/os/fd.blood:43			yes
+sym	getegid	std/os/unix.blood:83			yes
+sym	getentropy	std/rand.blood:196			yes
+sym	getenv	compiler/llvm/llvm_crash_unwind.blood:158			no
+sym	getenv	compiler/llvm/runtime/sigs.blood:93			no
+sym	getenv	std/os.blood:427			yes
+sym	getenv	std/sys/host.blood:48			yes
+sym	getenv	std/sys/host.blood:49			yes
+sym	geteuid	std/os/unix.blood:82			yes
+sym	getifaddrs	std/sys/net.blood:296			yes
+sym	getloadavg	std/perf.blood:240			yes
+sym	getpagesize	compiler/llvm/runtime/sigs.blood:94			no
+sym	getpagesize	std/perf.blood:241			yes
+sym	getpagesize	std/rt/cstr.blood:29			yes
+sym	getpagesize	std/rt/guard.blood:120			yes
+sym	getpeereid	std/os/unix.blood:85			yes
+sym	getpeername	std/os.blood:320			yes
+sym	getpgid	compiler/dev_x64/run.blood:22			yes
+sym	getpid	compiler/llvm/runtime/sigs.blood:95			no
+sym	getpid	std/os.blood:622			yes
+sym	getpid	std/rt/buf.blood:2621			yes
+sym	getpid	std/rt/term_exit/abi.blood:139			yes
+sym	getpid	std/sys/fs/os.blood:15			yes
+sym	getppid	compiler/comptime/worker/os.blood:21			yes
+sym	getppid	compiler/dev/cases.blood:30			yes
+sym	getppid	compiler/dev_x64/run.blood:24			yes
+sym	getppid	std/rt/buf.blood:2622			yes
+sym	getrlimit	std/os/fd.blood:44			yes
+sym	getrusage	std/perf.blood:238			yes
+sym	getsid	compiler/dev_x64/channel.blood:42			yes
+sym	getsockname	std/os.blood:318			yes
+sym	getsockopt	std/os.blood:302			yes
+sym	inotify_add_watch	std/sys/pal/watch.blood:284			yes
+sym	inotify_init1	std/sys/pal/watch.blood:283			yes
+sym	inotify_rm_watch	std/sys/pal/watch.blood:285			yes
+sym	ioctl	std/os.blood:304			yes
+sym	ioctl	std/rt/term_exit/abi.blood:157			yes
+sym	isatty	compiler/llvm/runtime/sigs.blood:96			no
+sym	isatty	std/rt/term_exit/abi.blood:156			yes
+sym	isatty	std/rt/term_exit/host.blood:154			yes
+sym	isatty	std/sys/host.blood:274			yes
+sym	issetugid	compiler/llvm/llvm_crash_unwind.blood:168			no
+sym	issetugid	std/rt/buf.blood:743			yes
+sym	kevent	std/os/poll.blood:141			yes
+sym	kevent64	compiler/llvm/runtime/sigs.blood:97			no
+sym	kevent64	std/os/poll.blood:143			yes
+sym	kevent64	std/os/poll.blood:144			yes
+sym	kevent64	std/os/poll.blood:145			yes
+sym	kill	compiler/llvm/runtime/sigs.blood:98			no
+sym	kill	std/rt/term_exit/abi.blood:138			yes
+sym	kill	std/sys/process.blood:282			yes
+sym	kill	std/sys/process.blood:286			yes
+sym	kqueue	compiler/llvm/runtime/sigs.blood:99			no
+sym	kqueue	std/os/poll.blood:142			yes
+sym	link	std/sys/fs/os.blood:19			yes
+sym	linkat	std/os/fd.blood:51			yes
+sym	listen	std/os.blood:310			yes
+sym	localtime_r	std/sys.blood:31			yes
+sym	longjmp	compiler/llvm/llvm_rt_prelude.blood:141			no
+sym	longjmp	compiler/llvm/runtime/sigs.blood:100			no
+sym	longjmp	compiler/llvm/runtime/sigs.blood:430			no
+sym	longjmp	compiler/llvm/runtime/sigs.blood:441			no
+sym	lseek	std/os/fd.blood:39			yes
+sym	lstat	std/sys/fs/os.blood:16			yes
+sym	madvise	compiler/dev_x64/arena.blood:21			yes
+sym	madvise	compiler/llvm/runtime/sigs.blood:101			no
+sym	madvise	std/rt/libc.blood:63			yes
+sym	main	compiler/dev_arm64/veneer.blood:59			no
+sym	main	compiler/dev_x64/provider.blood:132			no
+sym	malloc	compiler/llvm/llvm_unit/decls.blood:168			no
+sym	malloc	compiler/llvm/llvm_unit/decls.blood:169			no
+sym	malloc	compiler/llvm/runtime/sigs.blood:102			no
+sym	malloc	compiler/llvm/runtime/sigs.blood:213			no
+sym	malloc_trim	std/rt/libc.blood:765			no
+sym	malloc_zone_pressure_relief	std/rt/libc.blood:767			no
+sym	mallopt	std/rt/buf.blood:842			no
+sym	memchr	compiler/llvm/runtime/sigs.blood:103			no
+sym	memchr	compiler/llvm/runtime/sigs.blood:214			no
+sym	memcmp	compiler/llvm/llvm_unit/decls.blood:157			no
+sym	memcmp	compiler/llvm/llvm_unit/decls.blood:158			no
+sym	memcmp	compiler/llvm/runtime/sigs.blood:104			no
+sym	memcmp	compiler/llvm/runtime/sigs.blood:215			no
+sym	memcpy	compiler/emit/libllvm/os.blood:76			no
+sym	memcpy	compiler/llvm/runtime/sigs.blood:105			no
+sym	memcpy	compiler/llvm/runtime/sigs.blood:216			no
+sym	memcpy	std/sys/darwin_tls_roots.blood:40			yes
+sym	memfd_create	compiler/dev_x64/arena.blood:22			yes
+sym	memmove	compiler/dev/wx.blood:20			yes
+sym	memmove	compiler/dev_x64/arena.blood:26			yes
+sym	memmove	compiler/llvm/runtime/sigs.blood:106			no
+sym	memmove	compiler/llvm/runtime/sigs.blood:217			no
+sym	memset	compiler/dev/wx.blood:29			yes
+sym	memset	compiler/llvm/runtime/sigs.blood:107			no
+sym	memset	compiler/llvm/runtime/sigs.blood:218			no
+sym	mkdir	compiler/llvm/runtime/sigs.blood:108			no
+sym	mkdir	std/sys/fs/os.blood:12			yes
+sym	mkdirat	std/os/fd.blood:47			yes
+sym	mmap	compiler/dev/wx.blood:18			yes
+sym	mmap	compiler/dev_x64/arena.blood:18			yes
+sym	mmap	compiler/llvm/runtime/sigs.blood:109			no
+sym	mmap	std/perf.blood:243			yes
+sym	mmap	std/rt/libc.blood:56			yes
+sym	mmap	std/sys/uring.blood:29			yes
+sym	mprotect	compiler/dev_x64/arena.blood:20			yes
+sym	mprotect	compiler/llvm/runtime/sigs.blood:110			no
+sym	mprotect	std/rt/libc.blood:58			yes
+sym	munmap	compiler/dev/wx.blood:19			yes
+sym	munmap	compiler/dev_x64/arena.blood:19			yes
+sym	munmap	compiler/llvm/llvm_crash_unwind.blood:151			no
+sym	munmap	compiler/llvm/runtime/sigs.blood:111			no
+sym	munmap	std/perf.blood:244			yes
+sym	munmap	std/rt/libc.blood:60			yes
+sym	munmap	std/sys/uring.blood:30			yes
+sym	nanosleep	std/rt/futex.blood:20			yes
+sym	objc_autoreleasePoolPop	compiler/llvm/objc/block.blood:47			no
+sym	objc_autoreleasePoolPop	compiler/llvm/objc/try.blood:175			no
+sym	objc_autoreleasePoolPush	compiler/llvm/objc/block.blood:46			no
+sym	objc_begin_catch	compiler/llvm/objc/try.blood:171			no
+sym	objc_end_catch	compiler/llvm/objc/try.blood:172			no
+sym	objc_msgSend	compiler/llvm/objc/try.blood:176			no
+sym	objc_release	compiler/llvm/objc/try.blood:174			no
+sym	objc_retain	compiler/llvm/objc/try.blood:173			no
+sym	open	compiler/llvm/runtime/sigs.blood:112			no
+sym	open	std/os.blood:267			no
+sym	open	std/os.blood:268			no
+sym	open	std/os/fd.blood:32			yes
+sym	open	std/perf.blood:235			yes
+sym	open	std/rt/buf.blood:1087			yes
+sym	openat	std/os/fd.blood:33			yes
+sym	openat	std/os/fd.blood:46			yes
+sym	os_sync_wait_on_address	std/sys/caps.blood:261			no
+sym	pipe	compiler/llvm/runtime/sigs.blood:113			no
+sym	pipe	std/perf.blood:246			yes
+sym	pipe	std/sys/process.blood:275			yes
+sym	pipe2	std/sys/process.blood:279			yes
+sym	poll	std/os.blood:306			yes
+sym	poll	std/perf.blood:245			yes
+sym	poll	std/rt/term_exit/abi.blood:121			yes
+sym	posix_fadvise	std/sys/advise.blood:18			yes
+sym	posix_fallocate	std/sys/fs/os.blood:32			yes
+sym	posix_memalign	compiler/llvm/llvm_unit/decls.blood:159			no
+sym	posix_memalign	compiler/llvm/llvm_unit/decls.blood:160			no
+sym	posix_memalign	compiler/llvm/runtime/sigs.blood:114			no
+sym	posix_memalign	compiler/llvm/runtime/sigs.blood:219			no
+sym	posix_memalign	std/rt/libc.blood:43			yes
+sym	posix_spawn_file_actions_addchdir_np	std/sys/process.blood:273			yes
+sym	posix_spawn_file_actions_adddup2	std/sys/process.blood:270			yes
+sym	posix_spawn_file_actions_addopen	std/sys/process.blood:267			yes
+sym	posix_spawn_file_actions_destroy	std/sys/process.blood:264			yes
+sym	posix_spawn_file_actions_init	std/sys/process.blood:262			yes
+sym	posix_spawnattr_destroy	std/sys/process.blood:311			yes
+sym	posix_spawnattr_init	std/sys/process.blood:309			yes
+sym	posix_spawnattr_setflags	std/sys/process.blood:313			yes
+sym	posix_spawnattr_setpgroup	std/sys/process.blood:315			yes
+sym	posix_spawnattr_setsigdefault	std/sys/process.blood:319			yes
+sym	posix_spawnattr_setsigmask	std/sys/process.blood:317			yes
+sym	posix_spawnp	std/sys/process.blood:304			yes
+sym	ppoll	std/rt/term_exit/host.blood:165			yes
+sym	prctl	compiler/comptime/worker/os.blood:38			yes
+sym	prctl	compiler/dev/cases.blood:32			yes
+sym	prctl	compiler/dev_x64/run.blood:25			yes
+sym	pread	compiler/llvm/runtime/sigs.blood:115			no
+sym	pread	std/os.blood:278			no
+sym	pread	std/os/fd.blood:36			yes
+sym	printf	compiler/llvm/llvm_unit/decls.blood:161			no
+sym	printf	compiler/llvm/runtime/sigs.blood:116			no
+sym	printf	std/rt/print.blood:11			no
+sym	printf	std/rt/print.blood:12			no
+sym	printf	std/rt/print.blood:13			no
+sym	proc_pid_rusage	std/perf.blood:384			no
+sym	proc_pid_rusage	std/rt/buf.blood:2973			no
+sym	pthread_atfork	std/rt/lockdep.blood:326			yes
+sym	pthread_attr_destroy	compiler/llvm/runtime/sigs.blood:117			no
+sym	pthread_attr_destroy	std/rt/sync.blood:49			yes
+sym	pthread_attr_init	compiler/llvm/runtime/sigs.blood:118			no
+sym	pthread_attr_init	std/rt/sync.blood:45			yes
+sym	pthread_attr_set_qos_class_np	std/rt/sync.blood:48			yes
+sym	pthread_attr_setguardsize	std/rt/sync.blood:47			yes
+sym	pthread_attr_setstacksize	compiler/llvm/runtime/sigs.blood:119			no
+sym	pthread_attr_setstacksize	std/rt/sync.blood:46			yes
+sym	pthread_create	compiler/llvm/runtime/sigs.blood:120			no
+sym	pthread_create	std/rt/sync.blood:21			yes
+sym	pthread_detach	compiler/llvm/runtime/sigs.blood:121			no
+sym	pthread_detach	std/rt/sync.blood:22			yes
+sym	pthread_getspecific	std/sys/signals/linux_tid.blood:14			yes
+sym	pthread_is_threaded_np	compiler/dev/worker.blood:45			yes
+sym	pthread_is_threaded_np	std/rt/buf.blood:765			yes
+sym	pthread_jit_write_protect_np	compiler/dev/wx.blood:28			yes
+sym	pthread_join	compiler/llvm/runtime/sigs.blood:122			no
+sym	pthread_join	std/rt/sync.blood:25			yes
+sym	pthread_key_create	compiler/llvm/ffi/cdylib_embed.blood:79			no
+sym	pthread_key_create	compiler/llvm/llvm_crash_unwind.blood:174			no
+sym	pthread_key_create	std/rt/lockdep.blood:314			yes
+sym	pthread_key_create	std/rt/lockdep.blood:320			yes
+sym	pthread_key_create	std/sys/signals/linux_tid.blood:13			yes
+sym	pthread_mutex_destroy	compiler/llvm/runtime/sigs.blood:123			no
+sym	pthread_mutex_init	compiler/llvm/runtime/sigs.blood:124			no
+sym	pthread_mutex_lock	compiler/llvm/runtime/sigs.blood:125			no
+sym	pthread_mutex_unlock	compiler/llvm/runtime/sigs.blood:126			no
+sym	pthread_self	std/rt/sync.blood:27			yes
+sym	pthread_self	std/rt/term_exit/abi.blood:136			yes
+sym	pthread_setspecific	compiler/llvm/ffi/cdylib_embed.blood:80			no
+sym	pthread_setspecific	compiler/llvm/llvm_crash_unwind.blood:175			no
+sym	pthread_setspecific	std/rt/lockdep.blood:315			yes
+sym	pthread_setspecific	std/rt/lockdep.blood:321			yes
+sym	pthread_setspecific	std/sys/signals/linux_tid.blood:15			yes
+sym	pthread_sigmask	std/os/net.blood:499			yes
+sym	pthread_sigmask	std/os/net.blood:500			yes
+sym	pthread_sigmask	std/rt/term_exit/abi.blood:134			yes
+sym	pthread_sigmask	std/rt/term_exit/host.blood:158			yes
+sym	pthread_sigmask	std/sys/host.blood:702			yes
+sym	putchar	compiler/llvm/runtime/sigs.blood:127			no
+sym	putchar	std/rt/print.blood:15			no
+sym	pwrite	std/os/fd.blood:38			yes
+sym	raise	compiler/llvm/runtime/sigs.blood:128			no
+sym	raise	std/rt/term_exit/abi.blood:137			yes
+sym	read	compiler/llvm/llvm_crash_unwind.blood:150			no
+sym	read	compiler/llvm/runtime/sigs.blood:129			no
+sym	read	compiler/llvm/runtime/sigs.blood:220			no
+sym	read	std/os.blood:277			no
+sym	read	std/os/fd.blood:35			yes
+sym	read	std/os/poll.blood:390			yes
+sym	read	std/os/poll.blood:393			yes
+sym	read	std/perf.blood:232			yes
+sym	read	std/perf.blood:233			yes
+sym	read	std/perf.blood:234			yes
+sym	read	std/perf.blood:236			yes
+sym	read	std/perf.blood:250			yes
+sym	read	std/rt/buf.blood:1088			yes
+sym	read	std/rt/term_exit/abi.blood:118			yes
+sym	read	std/rt/term_exit/host.blood:156			yes
+sym	read	std/sys/pal/watch.blood:289			yes
+sym	readlink	std/sys/fs/os.blood:14			yes
+sym	readlinkat	std/os/fd.blood:53			yes
+sym	realloc	compiler/llvm/runtime/sigs.blood:130			no
+sym	realloc	compiler/llvm/runtime/sigs.blood:221			no
+sym	realloc	std/rt/libc.blood:47			yes
+sym	recv	std/os/net.blood:320			yes
+sym	recvfrom	std/os/net.blood:324			yes
+sym	recvmsg	compiler/dev_x64/run.blood:20			yes
+sym	recvmsg	std/os/ktls.blood:68			yes
+sym	rename	compiler/llvm/runtime/sigs.blood:131			no
+sym	rename	std/os.blood:293			no
+sym	rename	std/os.blood:294			no
+sym	renameat	std/os/fd.blood:52			yes
+sym	renamex_np	std/sys/fs/os.blood:34			yes
+sym	rmdir	std/sys/fs/os.blood:13			yes
+sym	sched_getaffinity	compiler/llvm/runtime/sigs.blood:132			no
+sym	sched_getaffinity	std/rt/sync.blood:33			yes
+sym	sched_yield	compiler/llvm/runtime/sigs.blood:133			no
+sym	sched_yield	std/rt/sync.blood:28			yes
+sym	sched_yield	std/rt/term_exit/abi.blood:140			yes
+sym	select	std/rt/term_exit/abi.blood:122			yes
+sym	send	std/os/net.blood:318			yes
+sym	sendfile	std/os/net.blood:473			yes
+sym	sendfile	std/os/net.blood:483			yes
+sym	sendmsg	compiler/dev_x64/run.blood:19			yes
+sym	sendmsg	std/os/ktls.blood:69			yes
+sym	sendmsg	std/os/net.blood:469			yes
+sym	sendmsg	std/os/net.blood:482			yes
+sym	sendto	std/os/net.blood:322			yes
+sym	setenv	compiler/dev/cases.blood:40			yes
+sym	setenv	compiler/drive_core/host.blood:211			yes
+sym	setpgid	compiler/comptime/worker/os.blood:23			yes
+sym	setpgid	compiler/dev/cases.blood:37			yes
+sym	setpgid	compiler/dev/worker.blood:24			yes
+sym	setpgid	compiler/dev_x64/run.blood:23			yes
+sym	setrlimit	std/os/fd.blood:45			yes
+sym	setsockopt	std/os.blood:300			yes
+sym	setsockopt	std/os/ktls.blood:67			yes
+sym	setsockopt	std/sys/net.blood:298			yes
+sym	shutdown	std/os.blood:316			yes
+sym	shutdown	std/sys/uring.blood:31			yes
+sym	sigaction	compiler/llvm/runtime/sigs.blood:134			no
+sym	sigaction	std/rt/term_exit/abi.blood:132			yes
+sym	sigaction	std/rt/term_exit/abi.blood:133			yes
+sym	sigaction	std/sys/process.blood:294			yes
+sym	sigaction	std/sys/process.blood:298			yes
+sym	sigaltstack	compiler/llvm/runtime/sigs.blood:135			no
+sym	signal	std/sys/process.blood:289			yes
+sym	signalfd	std/os/poll.blood:392			yes
+sym	sigpending	std/os/net.blood:501			yes
+sym	sigpending	std/rt/term_exit/abi.blood:135			yes
+sym	sigpending	std/rt/term_exit/host.blood:159			yes
+sym	sigpending	std/sys/host.blood:703			yes
+sym	sigpending	std/sys/process.blood:325			yes
+sym	sigprocmask	compiler/llvm/runtime/sigs.blood:136			no
+sym	sigprocmask	std/sys/process.blood:322			yes
+sym	sigtimedwait	std/os/net.blood:502			yes
+sym	sigtimedwait	std/rt/term_exit/abi.blood:158			yes
+sym	sigtimedwait	std/rt/term_exit/host.blood:171			yes
+sym	sigtimedwait	std/sys/host.blood:704			yes
+sym	sigwait	std/rt/term_exit/abi.blood:159			yes
+sym	sigwait	std/rt/term_exit/host.blood:177			yes
+sym	snprintf	compiler/llvm/llvm_rt_prelude.blood:138			no
+sym	snprintf	compiler/llvm/runtime/sigs.blood:137			no
+sym	snprintf	compiler/llvm/runtime/sigs.blood:222			no
+sym	socket	std/os.blood:296			yes
+sym	socketpair	std/os/unix.blood:81			yes
+sym	stat	std/os/fd.blood:40			yes
+sym	strcmp	compiler/llvm/llvm_unit/decls.blood:162			no
+sym	strcmp	compiler/llvm/runtime/sigs.blood:138			no
+sym	strlen	compiler/llvm/runtime/sigs.blood:139			no
+sym	strlen	compiler/llvm/runtime/sigs.blood:223			no
+sym	strlen	std/rt/libc.blood:34			no
+sym	strtod	compiler/llvm/llvm_unit/decls.blood:153			no
+sym	strtod	compiler/llvm/runtime/sigs.blood:140			no
+sym	strtoll	compiler/llvm/llvm_unit/decls.blood:166			no
+sym	strtoll	compiler/llvm/runtime/sigs.blood:141			no
+sym	strtoull	compiler/llvm/llvm_unit/decls.blood:167			no
+sym	strtoull	compiler/llvm/runtime/sigs.blood:142			no
+sym	symlinkat	std/os/fd.blood:54			yes
+sym	sys_icache_invalidate	compiler/dev/wx.blood:30			yes
+sym	syscall	compiler/dev/cases.blood:34			yes
+sym	syscall	compiler/dev_x64/channel.blood:47			yes
+sym	syscall	compiler/dev_x64/channel.blood:48			yes
+sym	syscall	compiler/dev_x64/run.blood:26			yes
+sym	syscall	compiler/llvm/runtime/export_frame.blood:228			no
+sym	syscall	compiler/llvm/runtime/sigs.blood:143			no
+sym	syscall	std/os/fd.blood:57			yes
+sym	syscall	std/os/fd.blood:58			yes
+sym	syscall	std/os/fd.blood:59			yes
+sym	syscall	std/os/net.blood:311			yes
+sym	syscall	std/os/poll.blood:380			yes
+sym	syscall	std/perf.blood:224			yes
+sym	syscall	std/rt/futex.blood:10			yes
+sym	syscall	std/sys/caps.blood:27			yes
+sym	syscall	std/sys/caps.blood:28			yes
+sym	syscall	std/sys/fs/os.blood:41			yes
+sym	syscall	std/sys/uring.blood:26			yes
+sym	syscall	std/sys/uring.blood:27			yes
+sym	syscall	std/sys/uring.blood:28			yes
+sym	sysconf	compiler/drive_core/host.blood:322			yes
+sym	sysconf	compiler/llvm/runtime/sigs.blood:144			no
+sym	sysconf	std/rt/sync.blood:29			yes
+sym	sysctl	std/rt/buf.blood:1090			yes
+sym	sysctlbyname	std/sys/telemetry.blood:95			yes
+sym	tcflush	std/rt/term_exit/abi.blood:127			yes
+sym	tcflush	std/rt/term_exit/host.blood:155			yes
+sym	tcgetattr	compiler/llvm/runtime/sigs.blood:145			no
+sym	tcgetattr	std/rt/term_exit/abi.blood:124			yes
+sym	tcgetattr	std/sys/host.blood:538			yes
+sym	tcsetattr	compiler/llvm/runtime/sigs.blood:146			no
+sym	tcsetattr	std/rt/term_exit/abi.blood:125			yes
+sym	tcsetattr	std/sys/host.blood:539			yes
+sym	uname	std/os/poll.blood:173			yes
+sym	unlink	compiler/llvm/runtime/sigs.blood:147			no
+sym	unlink	std/os.blood:291			no
+sym	unlink	std/os.blood:292			no
+sym	unlinkat	std/os/fd.blood:50			yes
+sym	unsetenv	compiler/dev/cases.blood:28			yes
+sym	unsetenv	compiler/drive_core/host.blood:213			yes
+sym	usleep	compiler/comptime/worker/os.blood:32			yes
+sym	usleep	std/sys.blood:39			yes
+sym	utimensat	std/os/fd.blood:56			yes
+sym	wait4	std/perf.blood:239			yes
+sym	waitid	compiler/dev/cases.blood:36			yes
+sym	waitid	std/sys/process.blood:332			yes
+sym	waitpid	compiler/llvm/runtime/sigs.blood:148			no
+sym	waitpid	std/perf.blood:252			yes
+sym	waitpid	std/sys/process.blood:260			yes
+sym	write	compiler/llvm/llvm_rt_prelude.blood:136			no
+sym	write	compiler/llvm/llvm_rt_prelude.blood:137			no
+sym	write	compiler/llvm/runtime/sigs.blood:149			no
+sym	write	compiler/llvm/runtime/sigs.blood:224			no
+sym	write	std/os.blood:279			no
+sym	write	std/os/fd.blood:37			yes
+sym	write	std/os/poll.blood:391			yes
+sym	write	std/perf.blood:251			yes
+sym	write	std/rt/io.blood:25			yes
+sym	write	std/rt/term_exit/abi.blood:117			yes
+sym	write	std/rt/term_exit/host.blood:139			yes
+sym	write	std/rt/term_exit/host.blood:157			yes
+sym	writev	std/os.blood:280			no
+sym	writev	std/os/net.blood:481			yes

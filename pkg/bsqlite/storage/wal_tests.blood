@@ -295,6 +295,7 @@ priv fn wal_peer_full(path: str) needs { std.sys.Fs } fails { Error } {
 }
 
 test "wal a peer's completed backfill retires stale main frames when this writer truncates or restarts" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         // A caches row 1 from main and updates it in its log, a peer
         // backfills the whole log, and A then retires the log with each mode.
@@ -359,6 +360,7 @@ test "wal_cksum unrolled loop matches scalar reference across endianness, tails 
 }
 
 test "count_cells memo keeps WAL snapshot isolation, warms hits, and bypasses uncommitted edits" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         let a = Database.open_writer("/cnt-iso", "/")?
         defer Database.close(move a)

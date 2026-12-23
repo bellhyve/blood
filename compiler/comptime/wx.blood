@@ -33,7 +33,7 @@ pub linear struct WxLib {
 
 priv fn wx_u16_slice_ptr(s: [u16]) -> u64 = @intrinsic("rt_slice_ptr");
 
-@target(os: "linux", os: "macos", os: "windows")
+@target(os: "linux", os: "macos", os: "windows", os: "freebsd")
 priv extern service WxCallSys {
     @indirect fn call0(fp: u64) -> u64
     @indirect fn call2(fp: u64, a0: u64, a1: u64) -> u64
@@ -44,6 +44,7 @@ priv extern service WxCallSys {
 /// On Windows, queries `GetSystemInfo` (executing process ISA, not native host hardware under
 /// emulation) rather than `std.os.host_arch()` which returns `None` on Windows.
 pub fn wx_host_target() -> Option<compiler.ObjTarget> {
+    if std.os.target() is .FreeBsd { return .Some(compiler.ObjTarget.X86_64) }
     if std.os.target() == std.os.Os.MacOs {
         return match std.os.host_arch_raw() {
             Option.Some(.Aarch64) => Option.Some(compiler.ObjTarget.Aarch64),
@@ -89,7 +90,7 @@ priv fn wx_check_name(name: str, what: str) fails { WxFault } {
 /// Open an explicit shared library for resolving comptime runtime symbols.
 pub fn wx_open_lib(path: str) -> WxLib fails { WxFault } {
     wx_check_name(path, "library path")?
-    if std.os.target() is std.os.Os.Linux | std.os.Os.MacOs {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         let flags = if std.os.target() == std.os.Os.MacOs { blood.dev.MAC_RTLD_NOW_LOCAL } else { blood.dev.RTLD_NOW }
         let h = blood.dev.posix_dlopen(path, flags)
         if h == 0u64 { fail WxFault.Symbol("dlopen failed for $path") }
@@ -156,7 +157,7 @@ pub fn wx_close_lib(move lib: WxLib) -> bool {
     if handle == 0u64 { return true }
     if (try wx_check_handle(handle)) is .Err(_) { return false }
     if !owned { return true }
-    if std.os.target() is std.os.Os.Linux | std.os.Os.MacOs {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         blood.dev.posix_dlclose(handle)
     } else if std.os.target() == std.os.Os.Windows {
         provide { std.rt.WinKernelSys } { std.rt.WinKernelSys.free_library(handle) != 0i32 }
@@ -183,7 +184,7 @@ priv fn wx_check_handle(handle: u64) fails { WxFault } {
 pub fn wx_sym(lib: WxLib, name: str) -> u64 fails { WxFault } {
     wx_check_handle(lib.handle)?
     wx_check_name(name, "symbol name")?
-    if std.os.target() is std.os.Os.Linux | std.os.Os.MacOs {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         let addr = blood.dev.posix_dlsym(lib.handle, name)
         if addr == 0u64 { fail WxFault.Symbol("unresolved symbol $name") }
         return addr

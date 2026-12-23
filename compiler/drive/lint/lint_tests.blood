@@ -966,7 +966,7 @@ test "lint_k2 stream faults, env rollback, contract corruption, and cold prefetc
 }
 
 test "lint --frozen store open errors include the store cannot be opened prefix" {
-    if std.os.target_os() >= 2u8 || blood.drive_core.host_geteuid() == 0u32 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || blood.drive_core.host_geteuid() == 0u32 { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let dir = std.os.temp_dir(sse_tmp(), "lint-frozen-open")?
         let root = "$dir/ws"

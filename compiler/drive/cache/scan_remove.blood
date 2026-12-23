@@ -246,7 +246,7 @@ priv fn hc_remove_prepared_dir(root: std.os.DirFd, name: str, target: str, resto
             if saved.len() > 0u64 {
                 hc_restore_dir_modes(root, saved)
             }
-            if std.os.target() is .Linux | .MacOs {
+            if std.os.target() is .Linux | .MacOs | .FreeBsd {
                 hc_restore_retired_posix(root, target, name)
             }
         }
@@ -641,7 +641,7 @@ priv fn hc_merge_physical_roots(
 }
 
 priv fn hc_allow_trash_for_target(os: std.os.Os, spec: HostCacheRoot, overlaps_pkgs: bool, overlaps_thinlto: bool) -> bool {
-    if os is .Linux | .MacOs {
+    if os is .Linux | .MacOs | .FreeBsd {
         spec.allow_k2_std || spec.allow_pkgs || spec.allow_pkg_git || spec.allow_thinlto
     } else if os is .Windows {
         spec.allow_pkgs || (spec.allow_k2_std && (overlaps_pkgs || overlaps_thinlto)) || spec.allow_pkg_git || spec.allow_thinlto

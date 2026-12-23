@@ -216,7 +216,7 @@ test "r4 Host.from_fds isolates mismatched ExitCleanup slot and normalizes Host 
     }
     assert neg_stopped == std.os.EIO
 
-    if std.os.target_os() >= 2u8 {
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
         let hw: Host = Host.from_fds(0i32, 1i32)
         assert !hw.is_tty() && hw.status() == std.os.ENOSYS
         let rcw: i32 = provide { HostSys, std.os.Libc, std.os.ExitCleanup } { Host.close(move hw) }
@@ -293,7 +293,7 @@ test "r5 paste timeout expiry delivers deferred resize and synthetic reports kee
         host_disarm(mut hp)
         let _ = Host.close(move hp)
 
-        if std.os.target_os() >= 2u8 {
+        if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
             p1 && p2 && p3 && p4 && p5
         } else {
             let fds: std.sys.PipePair = std.sys.PipePair { read: -1i32, write: -1i32 }
@@ -327,8 +327,8 @@ test "r5 paste timeout expiry delivers deferred resize and synthetic reports kee
 }
 
 test "r5 Host.read_from returns waiting input for short buffer while keeping pending_resize" {
-    if std.os.target_os() >= 2u8 {
-        assert std.os.target_os() >= 2u8
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
+        assert !(std.os.target() is .Linux | .MacOs | .FreeBsd)
     } else {
         let ok: bool = provide { HostSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys } {
             let fds: std.sys.PipePair = std.sys.PipePair { read: -1i32, write: -1i32 }
@@ -360,8 +360,8 @@ test "r5 Host.read_from returns waiting input for short buffer while keeping pen
 }
 
 test "r5 Host.apply tracks only successful mode writes and Modes.hear preserves preexisting modes" {
-    if std.os.target_os() >= 2u8 {
-        assert std.os.target_os() >= 2u8
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
+        assert !(std.os.target() is .Linux | .MacOs | .FreeBsd)
     } else {
         let ok: bool = provide { HostSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys, std.mem.Arena } {
             let fds: std.sys.PipePair = std.sys.PipePair { read: -1i32, write: -1i32 }
@@ -409,8 +409,8 @@ test "r5 Host.apply tracks only successful mode writes and Modes.hear preserves 
 }
 
 test "r5 term_exit rejects reused fd number after close and dup onto same slot" {
-    if std.os.target_os() >= 2u8 {
-        assert std.os.target_os() >= 2u8
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
+        assert !(std.os.target() is .Linux | .MacOs | .FreeBsd)
     } else {
         let ok: bool = provide { HostSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys, std.mem.Arena } {
             let pa: std.sys.PipePair = std.sys.PipePair { read: -1i32, write: -1i32 }
@@ -423,7 +423,7 @@ test "r5 term_exit rejects reused fd number after close and dup onto same slot" 
                 let n_fd: i32 = pa.write
                 ht_close_fd(pa.write)
                 pa.write = -1i32
-                let f_dupfd_cloexec: i32 = if std.os.linux() { 1030i32 } else { 67i32 }
+                let f_dupfd_cloexec: i32 = if std.os.linux() { 1030i32 } else if std.os.freebsd() { 17i32 } else { 67i32 }
                 dup_fd = try { std.os.Libc.fcntl(pb.write, f_dupfd_cloexec, n_fd)? } catch { std.os.Errno { .. } => -1i32 }
                 if dup_fd != n_fd {
                     false
@@ -521,7 +521,7 @@ test "r6 Host.size and host_size_report_code normalize partial cell dimensions i
     assert u.cols == 120u16 && u.rows == 24u16 && u.stale(1u64) && u.present(1u64) > 0u64
 
     let host_ok: bool = provide { HostSys, std.os.Libc, std.os.ExitCleanup } {
-        let fallback_ok: bool = if std.os.target_os() >= 2u8 {
+        let fallback_ok: bool = if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
             true
         } else {
             let h: Host = Host.from_fds(-1i32, -1i32)
@@ -536,7 +536,7 @@ test "r6 Host.size and host_size_report_code normalize partial cell dimensions i
                 && n48 > 0i64 && std.bytes.eq(buf48[0..n48.to_u64()], b"\x1b[=48;24;80;0;0t")
                 && n49 > 0i64 && std.bytes.eq(buf49[0..n49.to_u64()], b"\x1b[=49;24;80;0;0t")
         }
-        let pty_ok: bool = if std.os.target_os() < 2u8 {
+        let pty_ok: bool = if std.os.target() is .Linux | .MacOs | .FreeBsd {
             try { ht_pty_partial_resize()? } catch { std.os.Errno { .. } => false }
         } else {
             true
@@ -592,7 +592,7 @@ test "r6 Modes.hear cancels queued enable on later preexisting or unavailable DE
     assert mr.want == MODE_PIXELS
 
     // 4. Host.apply emits nothing and registers no resets after 2 -> 1 or when preexisting bits are set directly.
-    let apply_ok: bool = if std.os.target_os() >= 2u8 {
+    let apply_ok: bool = if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
         true
     } else {
         provide { HostSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys, std.mem.Arena } {
@@ -664,7 +664,7 @@ test "Host.read_from and Host.write propagate real errno into host_stop" {
     assert host_write_loop(b"hi", { _ => -std.os.EAGAIN.to_i64() }, { => -std.os.EBADF }) == std.os.EBADF
 
     match std.os.target() {
-        .Linux | .MacOs => {
+        .Linux | .MacOs | .FreeBsd => {
             let ok: bool = provide { HostSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys, std.mem.Arena } {
                 let empty: [u8] = std.slice.new<u8>(0u64, 0u8)
                 let buf: [u8; 64] = [0u8; 64]
@@ -752,7 +752,7 @@ test "Host.read_from and Host.write propagate real errno into host_stop" {
 }
 
 test "r10 host_inline_reserve records real errno and rolls back via bounded abort_enter" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let ok: bool = provide { HostSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys } {
         // 1. Closed pipe read end -> set_prop_for fails with EPIPE (not EIO).
         let pc = std.sys.PipePair { read: -1i32, write: -1i32 }

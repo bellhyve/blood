@@ -238,8 +238,8 @@ priv fn prune_fold(op: BirOp, f: BirFunction, has: Vec<bool>, val: Vec<u64>, sig
 }
 
 priv fn target_os_mask_text(mask: u8) -> str {
-    let names = ["\"linux\"", "\"macos\"", "\"windows\"", "\"wasm\""]
+    let names = ["\"linux\"", "\"macos\"", "\"windows\"", "\"wasm\"", "\"freebsd\""]
     let out: Vec<str> = []
-    for i in 0..4 { if ((mask.to_u64() >> i) & 1) != 0 { out.push(names[i].clone()) } }
+    for i in 0..5 { if ((mask.to_u64() >> i) & 1) != 0 { out.push(names[i].clone()) } }
     std.text.join(out, ", os = ")
 }

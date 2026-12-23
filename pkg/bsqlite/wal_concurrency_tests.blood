@@ -115,6 +115,7 @@ priv fn wc_contend_elapsed(path: str, scratch: str, timeout_ms: i64, hold_ns: u6
 }
 
 test "wal concurrency: idle WAL writers coexist and refresh after each other's commits" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         wc_seed("/db", "/")?
         let a = Database.open_writer("/db", "/")?
@@ -139,6 +140,7 @@ test "wal concurrency: idle WAL writers coexist and refresh after each other's c
 }
 
 test "wal concurrency: reader statement keeps its snapshot while a writer commits" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         wc_seed("/db", "/")?
         let reader = Database.open("/db")?
@@ -167,6 +169,7 @@ test "wal concurrency: reader statement keeps its snapshot while a writer commit
 }
 
 test "wal concurrency: BEGIN IMMEDIATE holds the WAL write lock before any page edit" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         wc_seed("/db", "/")?
         let a = Database.open_writer("/db", "/")?
@@ -188,6 +191,7 @@ test "wal concurrency: BEGIN IMMEDIATE holds the WAL write lock before any page 
 }
 
 test "wal concurrency: stale BEGIN DEFERRED snapshot fails Busy on first write and keeps newer WAL frames" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         wc_seed("/db", "/")?
         let a = Database.open_writer("/db", "/")?
@@ -224,6 +228,7 @@ priv fn wc_close_pending_tx(path: str, scratch: str) -> bool needs { std.sys.Fs 
 }
 
 test "wal concurrency: WAL write lock releases on rollback, failed statement, close and stale error" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         wc_seed("/db", "/")?
         let a = Database.open_writer("/db", "/")?
@@ -251,6 +256,7 @@ test "wal concurrency: WAL write lock releases on rollback, failed statement, cl
 }
 
 test "wal concurrency: busy_timeout retries a live WAL write lock and times out cleanly" {
+    if !shared_wal_supported() { return }
     if std.os.target_os() == 2u8 || std.os.target_os() == 3u8 { return }
     provide { std.sys.SystemFs, std.sys.SystemEnv } {
         let tmp = std.r#test.TempDir.with_prefix("bsq-wal-busy")?
@@ -313,6 +319,7 @@ priv fn wc_checkpoint(mut db: Database, sql: str) -> (i64, i64, i64) needs { std
 }
 
 test "wal concurrency: repinning keeps the same physical read slot across commits" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         wc_seed("/db", "/")?
         let db = Database.open_writer("/db", "/")?
@@ -335,6 +342,7 @@ test "wal concurrency: repinning keeps the same physical read slot across commit
 }
 
 test "wal concurrency: publishing frames preserves WalCkptInfo and a live reader mark" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         wc_seed("/db", "/")?
         let reader = Database.open("/db")?
@@ -436,6 +444,7 @@ test "wal concurrency: shm_append clears region one and rehashes stale slots pre
 }
 
 test "wal concurrency: idle sibling finish and reset keep an active row read slot" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         wc_seed("/db", "/")?
         let db = Database.open("/db")?
@@ -519,6 +528,7 @@ test "wal concurrency: idle sibling finish and reset keep an active row read slo
 }
 
 test "wal concurrency: failed sibling step keeps an active row read slot" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         wc_seed("/db", "/")?
         let db = Database.open_writer("/db", "/")?
@@ -578,6 +588,7 @@ test "wal concurrency: failed sibling step keeps an active row read slot" {
 }
 
 test "wal concurrency: DMS opener rechecks exclusive crash while holding shared lock" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         wc_seed("/db", "/")?
         let zero = std.bytes.Bytes.zeroed(32768)
@@ -615,7 +626,7 @@ test "wal concurrency: DMS opener rechecks exclusive crash while holding shared 
 }
 
 test "wal concurrency: read-only shm fails closed instead of joining unserialized" {
-    if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.sys.SystemFs, std.sys.SystemEnv } {
         let tmp = std.r#test.TempDir.with_prefix("bsq-wal-dms-ro")?
         defer std.r#test.TempDir.close_quiet(move tmp)
@@ -678,6 +689,7 @@ test "wal concurrency: read-only shm fails closed instead of joining unserialize
 }
 
 test "wal concurrency: recover lock serializes provisional DMS openers" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         wc_seed("/db", "/")?
         let zero = std.bytes.Bytes.zeroed(32768)
@@ -717,6 +729,7 @@ test "wal concurrency: recover lock serializes provisional DMS openers" {
 }
 
 test "wal concurrency: reset_index_truncate bumps change and resets read marks" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         wc_seed("/db", "/")?
         let db = Database.open_writer("/db", "/")?
@@ -741,6 +754,7 @@ test "wal concurrency: reset_index_truncate bumps change and resets read marks" 
 }
 
 test "wal concurrency: multi-connection checkpoints honor read marks and idle peers" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         wc_seed("/db", "/")?
         let a = Database.open_writer("/db", "/")?
@@ -779,6 +793,7 @@ test "wal concurrency: multi-connection checkpoints honor read marks and idle pe
 }
 
 test "wal concurrency: auto-checkpoint with two open connections never stalls" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         wc_seed("/db", "/")?
         let a = Database.open_writer("/db", "/")?
@@ -878,6 +893,7 @@ priv fn wc_prepared_ddl_check(path: str, scratch: str, ddl: str, verify: str, ex
 }
 
 test "wal concurrency: prepared DML behind concurrent DDL rebinds to the refreshed catalog" {
+    if !shared_wal_supported() { return }
     if std.os.target_os() == 2u8 || std.os.target_os() == 3u8 { return }
     provide { std.sys.SystemFs, std.sys.SystemEnv } {
         let tmp = std.r#test.TempDir.with_prefix("bsq-wal-ddl")?
@@ -893,6 +909,7 @@ test "wal concurrency: prepared DML behind concurrent DDL rebinds to the refresh
 }
 
 test "wal concurrency: poisoned pager releases the WAL write lock" {
+    if !shared_wal_supported() { return }
     provide { TraceDisk } {
         provide { std.sys.SimFs } {
             let _ = write_test_script("PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0; CREATE TABLE q(k); INSERT INTO q VALUES(0)")?
@@ -916,6 +933,7 @@ test "wal concurrency: poisoned pager releases the WAL write lock" {
 }
 
 test "wal concurrency: VACUUM succeeds with an idle open peer" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         wc_seed("/db", "/")?
         let a = Database.open_writer("/db", "/")?
@@ -932,6 +950,7 @@ test "wal concurrency: VACUUM succeeds with an idle open peer" {
 }
 
 test "wal concurrency: an already-open peer adopts the first WAL created later" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         let _ = write_test_script("CREATE TABLE t(k INTEGER PRIMARY KEY, v INT); INSERT INTO t VALUES(1,0); PRAGMA journal_mode=WAL")?
         assert !std.sys.Fs.exists("/db-wal")?
@@ -950,7 +969,7 @@ test "wal concurrency: an already-open peer adopts the first WAL created later" 
 }
 
 test "wal concurrency: a SystemFs connection samples its pin through one live index map that follows other writers" {
-    if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.sys.SystemFs, std.sys.SystemEnv } {
         let tmp = std.r#test.TempDir.with_prefix("bsq-wal-map")?
         defer std.r#test.TempDir.close_quiet(move tmp)
@@ -986,6 +1005,7 @@ test "wal concurrency: a SystemFs connection samples its pin through one live in
 }
 
 test "wal concurrency: a virtual Fs index snapshot is never cached as a live map across other writers' commits" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         wc_seed("/db", "/")?
         let reader = Database.open("/db")?
@@ -1017,7 +1037,7 @@ test "wal concurrency: a virtual Fs index snapshot is never cached as a live map
 }
 
 test "wal concurrency: a retired and recreated index drops the old map and maps the new file" {
-    if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.sys.SystemFs, std.sys.SystemEnv } {
         let tmp = std.r#test.TempDir.with_prefix("bsq-wal-remap")?
         defer std.r#test.TempDir.close_quiet(move tmp)
@@ -1041,6 +1061,7 @@ test "wal concurrency: a retired and recreated index drops the old map and maps 
 }
 
 test "wal concurrency: a shared writer's reads, COMMIT and new writes keep to its pinned files under a replaced name" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         wc_seed("/db", "/")?
         let db = Database.open_writer("/db", "/")?
@@ -1066,7 +1087,7 @@ test "wal concurrency: a shared writer's reads, COMMIT and new writes keep to it
 }
 
 test "wal concurrency: prepared and failing scripted journal_mode switches keep the index map in step" {
-    if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.sys.SystemFs, std.sys.SystemEnv } {
         let tmp = std.r#test.TempDir.with_prefix("bsq-wal-mode-map")?
         defer std.r#test.TempDir.close_quiet(move tmp)
@@ -1096,7 +1117,7 @@ test "wal concurrency: prepared and failing scripted journal_mode switches keep 
 }
 
 test "wal concurrency: a poisoned connection drops its index map and refuses to use one" {
-    if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.sys.SystemFs, std.sys.SystemEnv } {
         let tmp = std.r#test.TempDir.with_prefix("bsq-wal-poison-map")?
         defer std.r#test.TempDir.close_quiet(move tmp)
@@ -1139,6 +1160,7 @@ priv fn wc_returning_completed(mut db: Database, end: u8, key: i64) -> bool need
 }
 
 test "wal concurrency: a prepared autocommit RETURNING parked on its row commits through its pinned files after a rename" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         wc_seed("/db", "/")?
         let ends: Vec<u8> = [0u8, 1u8, 2u8]
@@ -1180,6 +1202,7 @@ priv fn wc_direct_published(mut db: Database, fail_prefix: bool) -> bool needs {
 }
 
 test "wal concurrency: a direct automatic write or RAISE(FAIL) prefix publishes through the pinned files of a renamed database" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         wc_seed("/db", "/")?
         let db = Database.open_writer("/db", "/")?
@@ -1198,6 +1221,7 @@ test "wal concurrency: a direct automatic write or RAISE(FAIL) prefix publishes 
 }
 
 test "wal concurrency: a shared writer's refresh after a rename never adopts the replacement's journal" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         wc_seed("/db", "/")?
         let a = Database.open_writer("/db", "/")?
@@ -1218,6 +1242,7 @@ test "wal concurrency: a shared writer's refresh after a rename never adopts the
 }
 
 test "wal concurrency: read-only BEGIN and BEGIN DEFERRED pin snapshots and release read locks cleanly" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         wc_seed("/db", "/")?
         let reader = Database.open("/db")?
@@ -1257,6 +1282,7 @@ test "wal concurrency: read-only BEGIN and BEGIN DEFERRED pin snapshots and rele
 }
 
 test "wal concurrency: read-only SAVEPOINT pins snapshots, supports ROLLBACK TO and releases on outermost RELEASE" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         wc_seed("/db", "/")?
         let reader = Database.open("/db")?
@@ -1298,6 +1324,7 @@ test "wal concurrency: read-only SAVEPOINT pins snapshots, supports ROLLBACK TO 
 }
 
 test "wal concurrency: read-only connection refuses write transactions and writes inside BEGIN/SAVEPOINT cleanly" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         wc_seed("/db", "/")?
         let reader = Database.open("/db")?
@@ -1369,6 +1396,7 @@ priv fn wc_integrity_ok(mut db: Database) -> bool needs { std.sys.Fs } fails { E
 }
 
 test "wal concurrency: unowned non-region-length truncated shm repairs on both reader and writer opens" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         wc_seed("/db", "/")?
         // Commit additional WAL rows (no checkpoint) so recovery must index real WAL frames.
@@ -1428,7 +1456,7 @@ test "wal concurrency: unowned non-region-length truncated shm repairs on both r
 }
 
 test "wal concurrency: contended truncated shm refuses Busy without clobbering and read-only truncated shm fails closed" {
-    if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.sys.SystemFs, std.sys.SystemEnv } {
         let tmp = std.r#test.TempDir.with_prefix("bsq-wal-shm-trunc")?
         defer std.r#test.TempDir.close_quiet(move tmp)
@@ -1671,7 +1699,7 @@ test "wal concurrency: shm helpers reject region-0 past SHM_FIRST, underflow fra
     shm_append_prepared(mut ok1, 1u64, SHM_FIRST + SHM_PAGES, 12u32)?
     assert le32(ok1.view_of(), 0u64)? == 11u32 && le32(ok1.view_of(), (SHM_PAGES - 1u64) * 4u64)? == 12u32
 
-    if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.sys.SystemFs, std.sys.SystemEnv } {
         let base = std.sys.Env.var("TMPDIR") ?? "/tmp"
         let (pid, nonce) = std.sys.Fs.temp_seed("bsq-shm-bounds")
@@ -1706,6 +1734,7 @@ priv layer WcShortWalHeaderFs: std.sys.Fs needs { std.sys.Fs } {
 }
 
 test "wal concurrency: partial passive backfill keeps pages within mxSafe db_size after later shrink" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         let path = "/db"
         let writer = Database.open_writer(path, "/")?
@@ -1775,6 +1804,7 @@ test "wal concurrency: partial passive backfill keeps pages within mxSafe db_siz
 }
 
 test "wal concurrency: non-passive checkpoint fails Busy immediately under tx_write_lock when CKPT_LOCK held" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         wc_seed("/db", "/")?
         let db = Database.open_writer("/db", "/")?
@@ -1799,6 +1829,7 @@ test "wal concurrency: non-passive checkpoint fails Busy immediately under tx_wr
 }
 
 test "wal concurrency: unpinned scan_wal treats header Truncated as empty_log and spilled shrink prunes bounded" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         wc_seed("/db", "/")?
         let db = Database.open_writer("/db", "/")?
@@ -1894,6 +1925,7 @@ priv fn wc_passive_rejects_bad_mark(mut writer: Database, path: str, k: u32) -> 
 }
 
 test "wal concurrency: passive checkpoint rejects non-commit aReadMark without writing GUARD_SHM_ATTEMPTED" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         let path = "/db"
         let writer = Database.open_writer(path, "/")?
@@ -1941,5 +1973,153 @@ test "wal concurrency: passive checkpoint rejects non-commit aReadMark without w
         let peer = Database.open_writer(path, "/")?
         defer Database.close(move peer)
         assert wc_int(mut peer, "SELECT count(*) FROM t")? == rows
+    }
+}
+
+/// The nine index lock bytes of `shm`, write lock to DMS, as another process's classic
+/// `fcntl(F_GETLK)` sees them: `-` free, `r` held shared, `w` held exclusive.
+priv fn wc_peer_view(shm: str) -> str needs { std.sys.Process } fails { Error } {
+    let py: str = "import fcntl, os, struct, sys\n"
+    py.push("linux = sys.platform.startswith('linux')\n")
+    py.push("freebsd = sys.platform.startswith('freebsd')\n")
+    py.push("F_GETLK = 5 if linux else 11 if freebsd else 7\n")
+    py.push("F_RDLCK, F_WRLCK, F_UNLCK = (0, 1, 2) if linux else (1, 3, 2)\n")
+    py.push("fmt = 'hh4xqqi4x' if linux else 'qqihh8x' if freebsd else 'qqihh'\n")
+    py.push("fd = os.open(sys.argv[1], os.O_RDWR)\n")
+    py.push("seen = ''\n")
+    py.push("for at in range(120, 129):\n")
+    py.push("    ask = struct.pack(fmt, F_WRLCK, 0, at, 1, 0) if linux else struct.pack(fmt, at, 1, 0, F_WRLCK, 0)\n")
+    py.push("    got = struct.unpack(fmt, fcntl.fcntl(fd, F_GETLK, ask))[0 if linux else 3]\n")
+    py.push("    seen += '-' if got == F_UNLCK else 'r' if got == F_RDLCK else 'w'\n")
+    py.push("sys.stdout.write(seen)\n")
+    let cmd: std.sys.Command = std.sys.command("/usr/bin/env")
+    std.sys.arg(mut cmd, "python3")
+    std.sys.arg(mut cmd, "-c")
+    std.sys.arg(mut cmd, py)
+    std.sys.arg(mut cmd, shm)
+    let out: std.sys.Output = try { std.sys.Process.run_status(cmd)? } catch { _ => fail Error.Io }
+    if !(out.status is std.sys.Exit.Code { code: 0 }) || out.stdout.len() != 9 { fail Error.Io }
+    out.stdout
+}
+
+/// What a [[wc_peer_view]] says of index lock byte `at`.
+priv fn wc_view_at(view: str, at: u64) -> u8 {
+    let bytes: [u8] = view
+    bytes[at - GUARD_WAL_WRITE_LOCK]
+}
+
+/// Whether a fresh descriptor of `shm` in this process is refused index byte `at` exclusively.
+priv fn wc_byte_refused(shm: str, at: u64) -> bool needs { std.sys.Fs } fails { Error } {
+    let fd: std.os.Fd = try { std.sys.Fs.open(shm, .ReadWrite)? } catch { _ => fail Error.Io }
+    defer std.sys.close_quiet(move fd)
+    try {
+        std.sys.Fs.lock(fd, .RangeExclusive { start: at, len: 1 })?
+        false
+    } catch {
+        std.sys.IoError { kind: std.sys.IoKind.WouldBlock, .. } => true,
+        std.sys.IoError { .. } => fail Error.Io,
+    }
+}
+
+test "wal concurrency: host connections of one process exclude each other's WAL write lock" {
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
+    provide { std.sys.SystemFs, std.sys.SystemEnv } {
+        let tmp = std.r#test.TempDir.with_prefix("bsq-wal-excl")?
+        defer std.r#test.TempDir.close_quiet(move tmp)
+        let dir = std.r#test.TempDir.path(tmp)
+        let path = "$dir/db"
+        wc_seed(path, dir)?
+        let a = Database.open_writer(path, dir)?
+        defer Database.close(move a)
+        let b = Database.open_writer(path, dir)?
+        defer Database.close(move b)
+        let _ = a.exec("BEGIN IMMEDIATE; UPDATE t SET v=1 WHERE k=1")?
+        assert (try b.exec("BEGIN IMMEDIATE")) is .Err(.Busy)
+        assert (try b.exec("UPDATE t SET v=9 WHERE k=1")) is .Err(.Busy)
+        assert wc_int(mut b, "SELECT v FROM t WHERE k=1")? == 0
+        assert wc_byte_refused("$path-shm", GUARD_WAL_WRITE_LOCK)?
+        let _ = a.exec("COMMIT")?
+        let _ = b.exec("BEGIN IMMEDIATE; UPDATE t SET v=v+1 WHERE k=1")?
+        assert (try a.exec("BEGIN IMMEDIATE")) is .Err(.Busy)
+        assert (try a.exec("UPDATE t SET v=9 WHERE k=1")) is .Err(.Busy)
+        let _ = b.exec("COMMIT")?
+        let _ = a.exec("UPDATE t SET v=v+1 WHERE k=1")?
+        assert wc_int(mut b, "SELECT v FROM t WHERE k=1")? == 3
+        assert wc_write_lock_free(path, dir)
+    }
+}
+
+test "wal concurrency: closing a sibling connection or descriptor keeps this connection's index locks in another process's view" {
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
+    provide { std.sys.SystemFs, std.sys.SystemEnv, std.sys.SystemProcess } {
+        let tmp = std.r#test.TempDir.with_prefix("bsq-wal-peer")?
+        defer std.r#test.TempDir.close_quiet(move tmp)
+        let dir = std.r#test.TempDir.path(tmp)
+        let path = "$dir/db"
+        let shm = "$path-shm"
+        wc_seed(path, dir)?
+        let a = Database.open_writer(path, dir)?
+        defer Database.close(move a)
+        let _ = a.exec("BEGIN IMMEDIATE; UPDATE t SET v=1 WHERE k=1")?
+        let held = wc_peer_view(shm)?
+        assert wc_view_at(held, GUARD_WAL_WRITE_LOCK) == 'w' && wc_view_at(held, GUARD_SQLITE_SHM_DMS) == 'r'
+        {
+            let b = Database.open_writer(path, dir)?
+            let seen: Result<i64, Error> = try wc_int(mut b, "SELECT v FROM t WHERE k=1")
+            let refused: bool = (try b.exec("BEGIN IMMEDIATE")) is .Err(.Busy)
+            Database.close(move b)
+            assert seen is .Ok(0) && refused
+        }
+        assert wc_peer_view(shm)? == held
+        for suffix in ["", "-wal", "-shm"] {
+            let fd: std.os.Fd = std.sys.Fs.open("$path$suffix", .ReadWrite)?
+            std.sys.Fs.close(move fd)?
+        }
+        assert wc_peer_view(shm)? == held
+        assert !wc_write_lock_free(path, dir)
+        assert wc_peer_view(shm)? == held
+        let _ = a.exec("COMMIT")?
+        let idle = wc_peer_view(shm)?
+        assert wc_view_at(idle, GUARD_WAL_WRITE_LOCK) == '-' && wc_view_at(idle, GUARD_SQLITE_SHM_DMS) == 'r'
+        assert wc_write_lock_free(path, dir)
+    }
+}
+
+test "wal concurrency: a read slot shared by two host connections stays held until both release it" {
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
+    provide { std.sys.SystemFs, std.sys.SystemEnv, std.sys.SystemProcess } {
+        let tmp = std.r#test.TempDir.with_prefix("bsq-wal-slot")?
+        defer std.r#test.TempDir.close_quiet(move tmp)
+        let dir = std.r#test.TempDir.path(tmp)
+        let path = "$dir/db"
+        let shm = "$path-shm"
+        wc_seed(path, dir)?
+        let a = Database.open_writer(path, dir)?
+        defer Database.close(move a)
+        let b = Database.open_writer(path, dir)?
+        defer Database.close(move b)
+        let _ = a.exec("UPDATE t SET v=4 WHERE k=1")?
+        let _ = a.exec("BEGIN")?
+        assert wc_int(mut a, "SELECT v FROM t WHERE k=1")? == 4
+        let _ = b.exec("BEGIN")?
+        assert wc_int(mut b, "SELECT v FROM t WHERE k=1")? == 4
+        assert a.session.pager.read_lock_held && b.session.pager.read_lock_held
+        let .Live(pin_a) = a.session.pager.lease.guard else { fail Error.Busy }
+        let .Live(pin_b) = b.session.pager.lease.guard else { fail Error.Busy }
+        let .Positive(slot, _) = pin_a.slot else { fail Error.Busy }
+        let .Positive(slot_b, _) = pin_b.slot else { fail Error.Busy }
+        assert slot == slot_b
+        let at: u64 = GUARD_WAL_READ_LOCK + slot.to_u64()
+        let both = wc_peer_view(shm)?
+        assert wc_view_at(both, at) == 'r'
+        assert wc_byte_refused(shm, at)?
+        let _ = b.exec("COMMIT")?
+        assert !b.session.pager.read_lock_held && a.session.pager.read_lock_held
+        assert wc_peer_view(shm)? == both
+        assert wc_byte_refused(shm, at)?
+        assert wc_int(mut a, "SELECT v FROM t WHERE k=1")? == 4
+        let _ = a.exec("COMMIT")?
+        assert wc_view_at(wc_peer_view(shm)?, at) == '-'
+        assert !wc_byte_refused(shm, at)?
     }
 }

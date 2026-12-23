@@ -1,0 +1,290 @@
+S2084	compiler/drive/cli/run.blood	425	let is_win = std.os.target() is .Windows
+S2085	compiler/drive/cli/run.blood	490	if std.os.target() is .Windows { return true }
+S2086	compiler/drive/cli/run.blood	531	if std.os.target() is .Windows { return .Some(move pfd) }
+S2087	compiler/drive/cli/run.blood	564	if std.os.target() is .Windows { return .Some(move d) }
+S2088	compiler/drive/cli/run.blood	617	if std.os.target() is .Windows { return true }
+S2089	compiler/drive/cli/run.blood	624	if std.os.target() is .Windows { return true }
+S2090	compiler/drive/cli/run.blood	688	if std.os.target() is .Windows | .Wasm {
+S2091	compiler/drive/cli.blood	895	if std.os.linux() && fast_args.len() > 0 {
+S2092	compiler/drive/cli_parse.blood	863	if profile_validate_with(req.clone(), explicit, std.os.target_os(), blood.drive_core.host_target_triple()) is Option.Some((flag, why)) {
+S2093	compiler/drive/daemon/client.blood	27	if std.os.target_os() > 1u8 { return .Unavailable }
+S2094	compiler/drive/daemon/client.blood	49	if std.os.target_os() > 1u8 { return .None }
+S2095	compiler/drive/daemon/client.blood	57	if std.os.target_os() > 1u8 { return .Err("blood daemon requires Linux or macOS") }
+S2096	compiler/drive/daemon/client.blood	70	if std.os.target_os() > 1u8 { return false }
+S2097	compiler/drive/daemon/client.blood	84	if std.os.target_os() > 1u8 || pid <= 0i32 { return }
+S2098	compiler/drive/daemon/client.blood	92	if std.os.target_os() > 1u8 { return .Err("blood daemon requires Linux or macOS") }
+S2099	compiler/drive/daemon/client.blood	127	if std.os.target_os() > 1u8 { return .Err("blood daemon requires Linux or macOS") }
+S2100	compiler/drive/daemon/client.blood	151	if std.os.target_os() > 1u8 { return .Err { reason: "blood daemon requires Linux or macOS" } }
+S2101	compiler/drive/daemon/client.blood	184	if std.os.target_os() > 1u8 { return .Err("blood daemon requires Linux or macOS") }
+S2102	compiler/drive/daemon/client.blood	219	if std.os.target_os() > 1u8 || ready_rd < 0i32 { return false }
+S2103	compiler/drive/daemon/client.blood	233	if std.os.target_os() > 1u8 || ready_rd < 0i32 { return false }
+S2104	compiler/drive/daemon/client.blood	250	if std.os.target_os() > 1u8 { return false }
+S2105	compiler/drive/daemon/client.blood	272	if std.os.target_os() > 1u8 { return .Err("blood daemon requires Linux or macOS") }
+S2106	compiler/drive/daemon/client.blood	344	if std.os.target_os() > 1u8 { return .Err("blood daemon requires Linux or macOS") }
+S2107	compiler/drive/daemon/client.blood	532	if std.os.target_os() > 1u8 || !disk.is_system() { return .None }
+S2108	compiler/drive/daemon/client.blood	617	if std.os.target_os() > 1u8 || !disk.is_system() {
+S2109	compiler/drive/daemon/server.blood	21	@target(os: "linux", os: "macos") fn chdir(dir: str) -> i32 fails { std.os.Errno } = "chdir";
+S2110	compiler/drive/daemon/server.blood	25	if std.os.target_os() > 1u8 || dir.len() == 0u64 { return false }
+S2111	compiler/drive/daemon/server.blood	167	if std.os.target_os() > 1u8 {
+S2112	compiler/drive/daemon/server.blood	333	if std.os.target_os() > 1u8 {
+S2113	compiler/drive/daemon/server.blood	367	if std.os.target_os() > 1u8 { return true }
+S2114	compiler/drive/daemon/server.blood	405	if std.os.target_os() > 1u8 { return .Err("blood daemon requires Linux or macOS") }
+S2115	compiler/drive/daemon/server.blood	515	if std.os.target_os() > 1u8 { return 2u8 }
+S2116	compiler/drive/daemon/server.blood	550	if std.os.target_os() > 1u8 { return 2u8 }
+S2117	compiler/drive/daemon/server.blood	626	if std.os.target_os() > 1u8 || endpoint.len() <= 33u64 || !endpoint.starts_with("/") { return false }
+S2118	compiler/drive/daemon/server.blood	651	if std.os.target_os() > 1u8 || args.len() != 5u64 { return 2u8 }
+S2119	compiler/drive/daemon/wire.blood	23	priv const DAEMON_PIPE_CHUNK_BYTES: u64 = if std.os.linux() { 4096u64 } else { 512u64 }
+S2120	compiler/drive/daemon/wire.blood	72	priv const DAEMON_F_DUPFD_CLOEXEC: i32 = if std.os.linux() { 1030i32 } else { 67i32 }
+S2121	compiler/drive/daemon/wire.blood	406	if std.os.target_os() > 1u8 { return .None }
+S2122	compiler/drive/daemon/wire.blood	513	if std.os.target_os() > 1u8 || dir.len() == 0u64 || !dir.starts_with("/") { return false }
+S2123	compiler/drive/daemon/wire.blood	546	if std.os.target_os() > 1u8 { return .Err("blood daemon requires Linux or macOS") }
+S2124	compiler/drive/daemon/wire.blood	580	if std.os.target_os() > 1u8 { return .Err(std.os.Errno { code: std.os.ENOSYS }) }
+S2125	compiler/drive/daemon/wire.blood	590	if std.os.target_os() > 1u8 { return false }
+S2126	compiler/drive/daemon/wire.blood	600	if std.os.target_os() > 1u8 { return false }
+S2127	compiler/drive/daemon/wire.blood	635	if std.os.target_os() > 1u8 { return false }
+S2128	compiler/drive/daemon/wire.blood	652	if std.os.target_os() > 1u8 || fd < 0i32 { return false }
+S2129	compiler/drive/daemon/wire.blood	665	if std.os.target_os() > 1u8 || fd < 0i32 { return false }
+S2130	compiler/drive/daemon/wire.blood	686	if std.os.target_os() > 1u8 || fd < 0i32 { return false }
+S2131	compiler/drive/daemon/wire.blood	702	if std.os.target_os() > 1u8 { return .Err("daemon framing requires POSIX") }
+S2132	compiler/drive/daemon/wire.blood	756	if std.os.target_os() > 1u8 { return .Err("daemon framing requires POSIX") }
+S2133	compiler/drive/daemon/wire.blood	771	if std.os.target_os() > 1u8 { return .Err("daemon framing requires POSIX") }
+S2134	compiler/drive/daemon/wire.blood	782	if std.os.target_os() > 1u8 { return .Failed { reason: "daemon framing requires POSIX" } }
+S2135	compiler/drive/daemon/wire.blood	850	if std.os.target_os() > 1u8 { return .Failed { reason: "daemon framing requires POSIX" } }
+S2136	compiler/drive/daemon/wire.blood	874	if std.os.target_os() > 1u8 { return .Err("daemon framing requires POSIX") }
+S2137	compiler/drive/daemon/wire.blood	880	if std.os.target_os() > 1u8 { return .Err("daemon framing requires POSIX") }
+S2138	compiler/drive/packages/graph_dispatch.blood	811	if !(std.os.target() is .Windows) { let _ = try pkg_process("/bin/chmod", ["-R", "--", "u+w", path.clone()]) }
+S2139	compiler/drive/pkg_git/core.blood	85	if style is blood.drive_core.PathStyle.Windows || std.os.windows() { return true }
+S2140	compiler/drive/pkg_git/lock.blood	161	if !std.os.windows() {
+S2141	compiler/drive/pkg_git/tree.blood	376	if write_err is .None && mode == "100755" && !std.os.windows() {
+S2142	compiler/drive/profile/asm.blood	855	let host_os = std.os.target_os()
+S2143	compiler/drive/profile/compare.blood	227	let os = std.os.target_os()
+S2144	compiler/drive/profile/exec.blood	306	if !(std.os.target() is .Linux) {
+S2145	compiler/drive/profile/exec.blood	415	let should_retry = if !(std.os.target() is .Linux) || prev.samples is Option.Some || (sample_sampler ?? "auto") == "sigprof" {
+S2146	compiler/drive/profile/exec.blood	486	if std.os.target_os() != 0u8 { return Option.None }
+S2147	compiler/drive/profile/measure.blood	99	if std.os.target_os() == 2u8 { return prof_spawn_win(bin, args, io, custom_env)? }
+S2148	compiler/drive/profile/measure.blood	105	let rc: i32 = if std.os.target_os() >= 2u8 { std.os.ENOSYS } else {
+S2149	compiler/drive/profile/measure.blood	139	if std.os.target_os() >= 2u8 { return Option<ProfParsedStats>.None }
+S2150	compiler/drive/profile/measure.blood	214	if std.os.target() is .Windows | .Wasm { return Option<u64>.None }
+S2151	compiler/drive/profile/measure.blood	298	if !(std.os.target() is .Linux) { return Option<u64>.None }
+S2152	compiler/drive/profile/measure.blood	337	if !(std.os.target() is .Linux) { return false }
+S2153	compiler/drive/profile/measure.blood	426	if std.os.target_os() == 2u8 { return prof_spawn_win(bin, args, io, custom_env)? }
+S2154	compiler/drive/profile/measure.blood	431	if std.os.target_os() == 0u8 {
+S2155	compiler/drive/profile/profdata.blood	585	error: prof_k2_error("tool_missing", profdata_missing_tool_msg(std.os.target_os()), fmt),
+S2156	compiler/drive/profile/run.blood	6	if std.os.target_os() == 2u8 {
+S2157	compiler/drive/profile/run.blood	84	if (alloc || heap_live) && std.os.target_os() < 2u8 { alloc_missing_stats = true }
+S2158	compiler/drive/profile/run.blood	94	if std.os.target() is .Linux && (summary_opt is Option.Some || duel_opt is Option.Some || thr_opt is Option.Some) {
+S2159	compiler/drive/profile/run.blood	177	} else if heap_live && std.os.target_os() < 2u8 && !stats_inc && parsed_stats_present && heap_live_report_missing {
+S2160	compiler/drive/profile/run.blood	262	.None => return prof_k2_error("profiler_unavailable", prof_sample_missing_samply_msg(std.os.target_os()), fmt)
+S2161	compiler/drive/profile/run.blood	351	if std.os.target_os() == 2u8 && (eff_req.alloc || eff_req.heap_live) { alloc_win_note = true }
+S2162	compiler/drive/profile/run.blood	352	let alloc_env: Vec<str> = if std.os.target_os() < 2u8 && sum_from_threads {
+S2163	compiler/drive/profile/run.blood	461	.None => return prof_k2_error("profiler_unavailable", prof_sample_missing_samply_msg(std.os.target_os()), fmt)
+S2164	compiler/drive/profile/run.blood	541	let want_alloc_bin = req.alloc && !want_sample_lines && !(mode is ProfileBuildMode.Static) && std.os.target_os() < 2u8 && blood.emit.build_line_tables_target(target_triple)
+S2165	compiler/drive/profile/run.blood	600	return prof_k2_error("profiler_unavailable", prof_sample_missing_samply_msg(std.os.target_os()), fmt)
+S2166	compiler/drive/profile/run.blood	742	if std.os.target_os() == 2u8 && (req.alloc || req.heap_live) { alloc_win_note = true }
+S2167	compiler/drive/profile/run.blood	743	let alloc_env: Vec<str> = if std.os.target_os() < 2u8 && sum_from_threads {
+S2168	compiler/drive/profile/run.blood	811	let pre_notes: Vec<str> = if std.os.target_os() == 0u8 && (mode is ProfileBuildMode.Hybrid) && !want_sample && summary_opt is Option.Some {
+S2169	compiler/drive/profile/sample/run.blood	13	if !(std.os.target() is .MacOs) {
+S2170	compiler/drive/profile/sample/run.blood	138	if !(std.os.target() is .MacOs) {
+S2171	compiler/drive/profile/sample/run.blood	199	if !(std.os.target() is .Linux) {
+S2172	compiler/drive/profile/sample/run.blood	318	if !(std.os.target() is .Linux) { return .None }
+S2173	compiler/drive/profile/sample/run.blood	340	if !(std.os.target() is .Linux) {
+S2174	compiler/drive/profile/sample/run.blood	397	let host_os = std.os.target_os()
+S2175	compiler/drive/profile/sample/run.blood	577	if std.os.target() is .MacOs && req.bin is Option.None {
+S2176	compiler/drive/profile/sample/run.blood	597	if std.os.target() is .Linux | .MacOs {
+S2177	compiler/drive/profile/sample/sym.blood	461	if std.os.target() is .Windows | .Wasm { return std.sys.Exit.Unknown }
+S2178	compiler/drive/profile/sample/sym.blood	479	if std.os.target() is .Windows | .Wasm { return false }
+S2179	compiler/drive/profile/sample/sym.blood	497	if std.os.target() is .Windows | .Wasm { return }
+S2180	compiler/drive/profile/sample/sym.blood	509	if std.os.target() is .Windows | .Wasm { return std.sys.Exit.Unknown }
+S2181	compiler/drive/profile/sample/sym.blood	535	if !(std.os.target() is .MacOs) { return (Option.None, Option.None) }
+S2182	compiler/drive/profile/sample/sym.blood	577	let host_os = std.os.target_os()
+S2183	compiler/drive/profile/sample/validate.blood	629	prof_sample_validate_req_for(req, std.os.target_os(), blood.drive_core.host_target_triple())
+S2184	compiler/drive/profile/static.blood	255	let os = match probe { .Some(p) => p.os, .None => std.os.target_os() }
+S2185	compiler/drive/profile/static.blood	392	warning: Option.Some(prof_static_missing_tool_warning(std.os.target_os(), tinfo)),
+S2186	compiler/drive/profile/stats.blood	16	if std.os.target_os() != 0u8 {
+S2187	compiler/drive/profile/stats.blood	17	return prof_detect_cpu_for(std.os.target_os(), std.os.host_cpu()) ?? "unknown"
+S2188	compiler/drive/profile/stats.blood	510	let load_addr: u64 = if std.os.target_os() == 0u8 {
+S2189	compiler/drive/profile/stats.blood	568	if std.os.target_os() >= 2u8 { return Option<str>.None }
+S2190	compiler/drive/qv2/artifacts.blood	98	if flavor is .Windows { qv2_path_key(path) } else { cli_path_key_in(flavor, path) }
+S2191	compiler/drive/qv2/artifacts.blood	142	if flavor is .Windows { return lint_rel_key(root, arg) }
+S2192	compiler/drive/qv2/artifacts.blood	158	if arg == "." || arg.ends_with("/") || (flavor is .Windows && arg.ends_with("\\")) {
+S2193	compiler/drive/qv2/capture.blood	611	if reuse && stats.sources.len() != 0 && std.os.target_os() != 2u8 && before is .Some(stamp) {
+S2194	compiler/drive/qv2/capture.blood	679	let use_dirfd = has_saved && n != 0 && disk.is_system() && (std.os.target() is .Linux | .MacOs)
+S2195	compiler/drive/session/checkout/catalog.blood	717	if std.os.target() is .Windows {
+S2196	compiler/drive/session/checkout/catalog.blood	731	if std.os.target() is .Windows {
+S2197	compiler/drive/session/checkout/catalog.blood	822	if std.os.target() is .Windows {
+S2198	compiler/drive/session/checkout/text.blood	678	let target_dir = if std.os.target() is .Linux | .MacOs { checkout_text_trim_posix_dir(dir) } else { dir.clone() }
+S2199	compiler/drive/session/checkout/text.blood	682	if std.os.target() is .Linux | .MacOs {
+S2200	compiler/drive/session/checkout/workspace_paths.blood	11	!system || flavor is .Windows
+S2201	compiler/drive/session/checkout/workspace_paths.blood	19	if system && !(flavor is .Windows) { return cli_split_root_in(flavor, path).is_abs }
+S2202	compiler/drive/session/checkout/workspace_paths.blood	55	if !(flavor is .Windows) { return qv2_collapse_slashes_bytes(path, false) }
+S2203	compiler/drive/session/checkout/workspace_paths.blood	62	let unc = (std.path.host_flavor() is .Windows || blood.drive_core.path_is_unc(path)) && s.starts_with("//")
+S2204	compiler/drive/session/checkout/workspace_paths.blood	284	let bs_sep = flavor is .Windows
+S2205	compiler/drive/session/execute.blood	534	let frozen_build = inv.frozen && !image && request.index is .BranchGreen && cmd is .Build { .. } && std.os.target_os() != 2u8
+S2206	compiler/drive/session/root_key.blood	196	if std.path.host_flavor() is .Windows {
+S2207	compiler/drive/std_sysroot/model.blood	670	if (try std.os.validate_single_leaf_bytes_in(std.os.windows(), name_bytes.view_of())).ok() is .None { return Option.None }
+S2208	compiler/drive/std_sysroot/model.blood	684	(std.os.target() is .Linux | .MacOs) && st.ino != 0u64 && (st.mode & K2_TABLES_WRITABLE_BITS) == 0u16 && st.ctime_sec > 0i64 && now_sec > std.i64.MIN + 1i64 && st.ctime_sec < now_sec - 1i64
+S2209	compiler/drive/std_sysroot/model.blood	700	if !(std.os.target() is .Linux | .MacOs) { return Option<str>.None }
+S2210	compiler/drive/std_sysroot/model.blood	702	let clean: str = if std.os.target() is .MacOs {
+S2211	compiler/drive/std_sysroot/publish.blood	210	if std.os.target() is .Windows | .Wasm { return Option<str>.None }
+S2212	compiler/drive/std_sysroot/publish.blood	226	if std.os.target() is .Windows | .Wasm { return Option<str>.None }
+S2213	compiler/drive/std_sysroot/publish.blood	229	let is_win = std.os.windows()
+S2214	compiler/drive/std_sysroot/runtime.blood	116	let is_win = std.os.windows()
+S2215	compiler/drive/std_sysroot/seal.blood	135	(try std.os.validate_single_leaf_bytes_in(std.os.windows(), bytes.view_of())).is_ok()
+S2216	compiler/drive/std_sysroot/seal.blood	155	if std.os.target() is .Windows | .Wasm {
+S2217	compiler/drive/std_sysroot/seal.blood	246	std.os.validate_single_leaf_bytes_in(std.os.windows(), name_bytes.view_of())?
+S2218	compiler/drive/std_sysroot/seal.blood	315	if std.os.target() is .Windows {
+S2219	compiler/drive/std_sysroot/seal.blood	341	let is_win = std.os.windows()
+S2220	compiler/drive/std_sysroot/seal.blood	406	if std.os.target() is .Windows | .Wasm {
+S2221	compiler/drive/std_sysroot/seal.blood	506	if std.os.target() is .Windows | .Wasm {
+S2222	compiler/drive/std_sysroot/seal.blood	581	if touched_dest && !(std.os.target() is .Windows | .Wasm) {
+S2223	compiler/drive/std_sysroot/seal.blood	611	if std.os.target() is .Windows {
+S2224	compiler/drive/test_plan_k2.blood	396	if triple.len() == 0u64 { return blood.target_os_bit(std.os.target_os()) }
+S2225	compiler/drive/test_run/exec/batch.blood	415	.Image(.X64(_), _, _) => std.os.linux() && blood.drive_core.env_text("BLOOD_DEV_JIT") != "0"
+S2226	compiler/drive/test_run/exec/batch.blood	419	.Image(.Arm64(_), _, _) => k2_arm64_batch_eligible(std.os.macos(), tier.cacheable(), policy.jit)
+S2227	compiler/drive/test_run/exec/entry.blood	157	if !(flavor is .Windows) { return qv2_rel_under(flavor, root_abs, resolved, ".") }
+S2228	compiler/drive/test_run/exec/entry.blood	222	if !(flavor is .Windows) { return k2_under_root_exact(flavor, root_abs, resolved) }
+S2229	compiler/drive/test_run/exec/entry.blood	273	if flavor is .Windows {
+S2230	compiler/drive/test_run/exec/entry.blood	314	if disk.is_system() && std.path.host_flavor() is .Windows {
+S2231	compiler/drive/test_run/exec/entry.blood	331	if flavor is .Windows {
+S2232	compiler/drive/test_run/exec/entry.blood	371	if flavor is .Windows {
+S2233	compiler/drive/test_run/exec/entry.blood	414	let fallback_cwd = if disk.is_system() && std.path.host_flavor() is .Windows {
+S2234	compiler/drive/test_run/expect.blood	874	let use_dirfd = disk.is_system() && !(std.os.target() is .Windows | .Wasm)
+S2235	compiler/drive/test_run/log.blood	491	if std.os.target() is .Windows | .Wasm {
+S2236	compiler/drive/test_run/log.blood	587	let step = if std.os.target() is .Windows | .Wasm {
+S2237	compiler/drive/test_run/replay.blood	200	let win = std.os.target() is .Windows
+S2238	compiler/drive/test_run/replay.blood	771	let reuse = !(std.path.host_flavor() is .Windows)
+S2239	compiler/drive/test_run/replay.blood	807	let logical: Option<str> = if std.path.host_flavor() is .Windows { k2_win_logical_cwd(cwd) } else { .None }
+S2240	compiler/drive/test_run/timings.blood	52	test_timings_mode_for_os(listing, cold, frozen, system_fs, db_non_empty, std.os.target() is .Linux | .MacOs)
+S2241	compiler/drive/test_run/timings.blood	323	let eff_mode = if (std.os.target() is .Windows | .Wasm) && (mode is .ReadWrite) { TestTimingsMode.ReadOnly } else { mode }
+S2242	compiler/drive/test_run/timings.blood	325	if eff_mode is .Off || dir == "" || (std.os.target() is .Windows | .Wasm) { return out }
+S2243	compiler/drive/test_run/timings.blood	346	if dir == "" || updates.len() == 0u64 || (std.os.target() is .Windows | .Wasm) { return false }
+S2244	compiler/drive/test_run/verdicts.blood	245	if std.os.target() is .Windows {
+S2245	compiler/drive/test_run/verdicts.blood	252	if std.os.target_os() >= 2u8 { return true }
+S2246	compiler/drive/test_run/verdicts.blood	292	if !std.os.macos() || found_path != "/usr/bin/clang" { return .Some(found_path.clone()) }
+S2247	compiler/drive/test_run/verdicts.blood	327	let raw_found: Option<str> = if style is .Windows {
+S2248	compiler/drive/test_run/verdicts.blood	366	let ok = if style is .Windows { k2_cc_regular_follow(canon) } else { k2_cc_exec_follow(canon) }
+S2249	compiler/drive/test_run/verdicts.blood	373	let extra = if blood.drive_core.host_path_style() is .Windows { blood.drive_core.windows_llvm_dirs() } else { [] }
+S2250	compiler/drive/test_run/verdicts.blood	387	!std.os.windows() && gen.ino != 0 && gen.ctime_sec > 0 && gen.ctime_sec < std.rt.wall_ns() / 1_000_000_000 - 1
+S2251	compiler/drive/test_run/verdicts.blood	547	let may_use_mold: bool = if std.os.linux() && blood.drive_core.direct_ld_enabled() {
+S2252	compiler/drive/test_run/verdicts.blood	925	if std.os.windows() || gen.ino == 0 || gen.ctime_sec <= 0 { return false }
+S2253	compiler/drive/test_run/verdicts.blood	1004	let read_disk = read_memo && memo_dir != "" && !std.os.windows()
+S2254	compiler/drive/test_run/verdicts.blood	1005	let write_disk = write_memo && memo_dir != "" && !std.os.windows()
+S2255	compiler/drive/test_run/verdicts.blood	1062	if (walk.read_disk || walk.write_disk) && !std.os.windows() && is_native {
+S2256	compiler/drive/test_run/witnesses.blood	136	!(std.os.target() is .Windows | .Wasm)
+S2257	compiler/drive_core/disk.blood	552	if std.os.target() is .Windows { return () }
+S2258	compiler/drive_core/disk.blood	560	if std.os.target() is .Windows && dir { return () }
+S2259	compiler/drive_core/disk.blood	561	let how = if std.os.target() is .Windows { std.sys.OpenHow.ReadWrite } else { std.sys.OpenHow.Read }
+S2260	compiler/drive_core/host.blood	16	if std.os.windows() && path.ends_with("\\") { return false }
+S2261	compiler/drive_core/host.blood	23	if std.os.target() is .Wasm { return false }
+S2262	compiler/drive_core/host.blood	30	if !std.os.windows() {
+S2263	compiler/drive_core/host.blood	120	if std.os.target() is .Windows { return env_text_scan_ci(name) ?? "" }
+S2264	compiler/drive_core/host.blood	155	let os = std.os.target()
+S2265	compiler/drive_core/host.blood	156	let cpu = if os is .Windows { windows_host_cpu() } else { std.os.host_cpu() }
+S2266	compiler/drive_core/host.blood	210	@target(os: "linux", os: "macos", os: "wasm")
+S2267	compiler/drive_core/host.blood	212	@target(os: "linux", os: "macos", os: "wasm")
+S2268	compiler/drive_core/host.blood	214	@target(os: "windows")
+S2269	compiler/drive_core/host.blood	222	if std.os.target() is .Windows {
+S2270	compiler/drive_core/host.blood	233	if std.os.target() is .Windows {
+S2271	compiler/drive_core/host.blood	251	if std.os.target() is .Windows {
+S2272	compiler/drive_core/host.blood	276	} else if std.os.target() is .Wasm {
+S2273	compiler/drive_core/host.blood	321	@target(os: "linux", os: "macos")
+S2274	compiler/drive_core/host.blood	323	@target(os: "windows")
+S2275	compiler/drive_core/host.blood	345	if std.os.target() is .Linux {
+S2276	compiler/drive_core/host.blood	350	if std.os.target() is .MacOs {
+S2277	compiler/drive_core/host.blood	355	if std.os.target() is .Windows {
+S2278	compiler/drive_core/host_path.blood	10	if std.os.target() is .Windows { .Windows } else { .Posix }
+S2279	compiler/drive_core/host_path.blood	255	if std.os.target() is .Windows {
+S2280	compiler/drive_core/host_path.blood	270	if std.os.target() is .Windows {
+S2281	compiler/drive_core/io.blood	35	if std.os.target() is .Windows | .Wasm { return 0u32 }
+S2282	compiler/drive_core/jobserver.blood	436	if std.os.target() is .Linux {
+S2283	compiler/drive_core/jobserver.blood	525	if std.os.target() is .Wasm { return js_inactive() }
+S2284	compiler/drive_core/jobserver.blood	526	if std.os.target() is .Windows {
+S2285	compiler/drive_core/jobserver.blood	541	if std.os.target() is .Wasm { return js_inactive() }
+S2286	compiler/drive_core/jobserver.blood	548	if std.os.target() is .Windows {
+S2287	compiler/drive_core/jobserver.blood	582	let enolck: i32 = if std.os.target() is .Linux { 37i32 } else if std.os.target() is .MacOs { 77i32 } else { -1i32 }
+S2288	compiler/drive_core/link_policy.blood	129	@target(os: "linux")
+S2289	compiler/drive_core/link_policy.blood	136	if std.os.target() is .Linux {
+S2290	compiler/drive_core/link_policy.blood	162	&& target.os() is compiler.TargetOsKind.Linux
+S2291	compiler/drive_core/link_policy.blood	189	let linux: bool = std.os.target() is .Linux
+S2292	compiler/drive_core/link_policy.blood	527	&& target.os() is compiler.TargetOsKind.Linux && target.arch() is compiler.TargetArch.X86_64
+S2293	compiler/drive_core/link_policy.blood	1322	if target.os() is compiler.TargetOsKind.MacOs {
+S2294	compiler/drive_core/link_policy.blood	1349	if target.os() is compiler.TargetOsKind.Linux | compiler.TargetOsKind.Android {
+S2295	compiler/drive_core/target.blood	39	pub const LINUX_X64: Target = Target { parsed: compiler.ParsedTarget { target: compiler.LlvmTarget.X86_64Linux, env: compiler.ParsedEnv.Gnu } }
+S2296	compiler/drive_core/target.blood	43	pub const LINUX_X64_MUSL: Target = Target { parsed: compiler.ParsedTarget { target: compiler.LlvmTarget.X86_64Linux, env: compiler.ParsedEnv.Musl } }
+S2297	compiler/drive_core/target.blood	145	t.os() is compiler.TargetOsKind.Linux
+S2298	compiler/drive_core/toolchain/android_ndk.blood	210	let style = if os is .Windows { PathStyle.Windows } else { PathStyle.Posix }
+S2299	compiler/drive_core/toolchain/android_ndk.blood	224	let os = std.os.target()
+S2300	compiler/drive_core/toolchain/direct_ld.blood	743	let is_macos = std.os.target() is .MacOs
+S2301	compiler/drive_core/toolchain/direct_ld.blood	988	if !(target.os() is compiler.TargetOsKind.Linux) || !(target.env() is compiler.ParsedEnv.Gnu) { return false }
+S2302	compiler/drive_core/toolchain/dispatch.blood	66	if std.os.target() is .Windows {
+S2303	compiler/drive_core/toolchain/dispatch.blood	217	let var_name = if std.os.target() is .Windows { "LOCALAPPDATA" } else { "HOME" }
+S2304	compiler/drive_core/toolchain/elf_archive.blood	45	let is_linux = std.os.target() is .Linux
+S2305	compiler/drive_core/toolchain/elf_archive.blood	72	let same_linux = std.os.target() is .Linux && target.arch() == host_target().arch()
+S2306	compiler/drive_core/toolchain/elf_archive.blood	104	let same_linux = std.os.target() is .Linux && target.arch() == host_target().arch()
+S2307	compiler/drive_core/toolchain/elf_archive.blood	198	let hint = if std.os.target() is .Linux {
+S2308	compiler/drive_core/toolchain/elf_archive.blood	210	let same_linux = std.os.target() is .Linux && plan.target.arch() == host_target().arch()
+S2309	compiler/drive_core/toolchain/elf_archive.blood	222	let same_linux = std.os.target() is .Linux && plan.target.arch() == host_target().arch()
+S2310	compiler/drive_core/toolchain/host_tool.blood	127	style is PathStyle.Windows || (std.os.target() is .Windows | .Wasm)
+S2311	compiler/drive_core/toolchain/host_tool.blood	212	if std.os.target() is .Windows {
+S2312	compiler/drive_core/toolchain/host_tool.blood	287	if !(std.os.target() is .MacOs) { return .None }
+S2313	compiler/drive_core/toolchain/host_tool.blood	467	let os = std.os.target_os()
+S2314	compiler/drive_core/toolchain/host_tool.blood	527	host_tool_install_hint_for(std.os.target_os(), base)
+S2315	compiler/drive_core/toolchain/link_apple.blood	32	if os is compiler.TargetOsKind.MacOs { return Option<str>.None }
+S2316	compiler/drive_core/toolchain/link_apple.blood	42	if os is compiler.TargetOsKind.MacOs { return Option<str>.None }
+S2317	compiler/drive_core/toolchain/link_apple.blood	204	if !(std.os.target() is .MacOs) || !host_tool_name_valid(tool) { return Option<str>.None }
+S2318	compiler/drive_core/toolchain/link_exec.blood	189	if !(std.os.target() is .Windows) || !win_direct_lld_enabled_from(env_text("BLOOD_WIN_DIRECT_LLD")) { return .None }
+S2319	compiler/drive_core/toolchain/link_exec.blood	197	if !(std.os.target() is .MacOs) || !write_darwin_filelist(filelist, plan, inputs) { return .None }
+S2320	compiler/drive_core/toolchain/link_exec.blood	397	if std.os.target() is .Windows | .Wasm { return true }
+S2321	compiler/drive_core/toolchain/link_exec.blood	467	if std.os.target() is .Wasm { return PerDbThinLtoAcquired.Unlocked }
+S2322	compiler/drive_core/toolchain/link_exec.blood	488	} else if std.os.target() is .Windows {
+S2323	compiler/drive_core/toolchain/link_exec.blood	708	elf_mold_mode(), std.os.linux(), target == physical_host_target(), target, linked.kind, linked.purpose, linked.knobs,
+S2324	compiler/drive_core/toolchain/link_exec.blood	837	if plan.generate_dsym && apple && std.os.target() is .MacOs && link_is_image(plan.kind) {
+S2325	compiler/drive_core/toolchain/link_publish.blood	367	if std.os.target() is .Windows {
+S2326	compiler/drive_core/toolchain/link_publish.blood	395	if os is .Windows | .MacOs || is_drive {
+S2327	compiler/drive_core/toolchain/link_publish.blood	422	normalize_lock_case_for(abs, std.os.target())
+S2328	compiler/drive_core/toolchain/link_toolchain.blood	35	if std.os.target() is .Windows {
+S2329	compiler/drive_core/toolchain/link_toolchain.blood	174	if std.os.target() is .Windows {
+S2330	compiler/drive_core/toolchain/link_toolchain.blood	181	if std.os.target() is .Linux { newest_versioned_clang(path) ?? "clang" } else { "clang" }
+S2331	compiler/drive_core/toolchain/link_toolchain.blood	195	if std.os.target() is .Windows {
+S2332	compiler/drive_core/toolchain/link_toolchain.blood	238	let suffix = if style is .Windows { ".exe" } else { "" }
+S2333	compiler/drive_core/toolchain/link_toolchain.blood	522	let env_ex = if os is .Windows { "C:\\Program Files\\LLVM\\bin\\wasm-ld.exe" } else { "/path/to/wasm-ld-$ver" }
+S2334	compiler/drive_core/toolchain/link_toolchain.blood	589	if os is .MacOs && stderr_is_missing_macos_clt(stderr) {
+S2335	compiler/drive_core/toolchain/link_toolchain.blood	592	if os is .Windows && (stderr_is_missing_windows_sdk(stderr) || ascii_lower(stderr).contains("conflicts with target machine type")) {
+S2336	compiler/drive_core/toolchain/link_toolchain.blood	830	cc_prereq_hint(cc_prog, std.os.target(), failure)
+S2337	compiler/drive_core/toolchain/link_toolchain.blood	835	if style is .Windows {
+S2338	compiler/drive_core/toolchain/manage.blood	75	let os = std.os.target()
+S2339	compiler/drive_core/toolchain/manage.blood	76	let cpu = if os is .Windows { Option.Some(windows_host_cpu()) } else { std.os.host_arch_raw() }
+S2340	compiler/drive_core/toolchain/manage.blood	176	if std.os.target() is .Windows || std.os.target() is .Wasm { return }
+S2341	compiler/drive_core/toolchain/manage.blood	916	if std.os.target() is .Windows || std.os.target() is .Wasm {
+S2342	compiler/drive_core/toolchain/manage.blood	970	std.os.target() is .Windows,
+S2343	compiler/drive_core/toolchain/manage.blood	1265	if std.os.target() is .Windows {
+S2344	compiler/drive_core/toolchain/manage.blood	1281	if std.os.target() is .Windows {
+S2345	compiler/drive_core/toolchain/manage.blood	1682	let is_posix = !(std.os.target() is .Windows)
+S2346	compiler/drive_core/toolchain/manage.blood	1769	if !(std.os.target() is .Windows) {
+S2347	compiler/drive_core/toolchain/manage.blood	1953	if std.os.target() is .Windows || std.os.target() is .Wasm {
+S2348	compiler/drive_core/toolchain/manage.blood	2060	if std.os.target() is .Windows || std.os.target() is .Wasm {
+S2349	compiler/drive_core/toolchain/update.blood	619	let win_or_wasm = std.os.target() is .Windows | .Wasm
+S2350	compiler/drive_core/toolchain/update.blood	828	let (manual, activation_note) = if os is .Windows {
+S2351	compiler/drive_core/toolchain/update.blood	868	if os is .Windows {
+S2352	compiler/drive_core/toolchain/update.blood	937	let os = std.os.target()
+S2353	compiler/drive_core/toolchain/update.blood	938	let cpu = if os is .Windows { Option.Some(windows_host_cpu()) } else { std.os.host_arch_raw() }
+S2354	compiler/drive_core/toolchain/win_lld.blood	35	if std.os.target() is .Windows {
+S2355	compiler/drive_core/toolchain/win_lld.blood	420	if std.os.target() is .Windows && win_is_cross_arch(target, windows_host_cpu()) {
+S2356	compiler/drive_core/toolchain/win_lld.blood	446	let cross_arch = std.os.target() is .Windows && win_is_cross_arch(target, windows_host_cpu())
+S2357	compiler/drive_core/why_summary.blood	7	match spawn_failure_hint(item, text, std.os.target()) {
+S2358	compiler/drive_core/why_summary.blood	763	if os is .Windows { "C:\\Program Files\\LLVM\\bin\\clang.exe" } else { "/path/to/clang" }
+S2359	compiler/drive_core/workspace/discovery_cache.blood	406	if std.os.target() is .Wasm {
+S2360	compiler/drive_core/workspace/discovery_cache.blood	567	if std.os.target() is .Windows | .Wasm || VerifyMode.from_env() is VerifyMode.Verify { return .None }
+S2361	compiler/drive_core/workspace/discovery_cache.blood	783	if std.os.target() is .Windows | .Wasm || !lock_present || ev.pkg_cache.len() <= 1u64 || !ev.pkg_cache.starts_with("/") { return false }
+S2362	compiler/drive_core/workspace/discovery_cache.blood	863	if std.os.target() is .Windows | .Wasm || VerifyMode.from_env() is VerifyMode.Verify { return false }
+S2363	compiler/drive_core/workspace/manifest/edit_graph.blood	17	me_join_child_in(std.os.target() is .Windows, base, child)
+S2364	compiler/drive_core/workspace/manifest/edit_graph.blood	34	me_canon_path_in(std.os.target() is .Windows, p, cwd)
+S2365	compiler/drive_core/workspace/manifest.blood	987	if std.os.target() is .Windows {
+S2366	compiler/drive_core/workspace/native_link.blood	359	if os is compiler.TargetOsKind.Linux { pkg_link_add(mut out, ffi.linux, r.clean, f.dir, f.manifest.name) }
+S2367	compiler/drive_core/workspace/native_link.blood	360	else if os is compiler.TargetOsKind.MacOs { pkg_link_add(mut out, ffi.macos, r.clean, f.dir, f.manifest.name) }
+S2368	compiler/drive_core/workspace/pkg_mount.blood	237	if std.os.target() is .Windows { return }
+S2369	compiler/drive_core/workspace/pkg_mount.blood	298	if !(std.os.target() is .Windows) {
+S2370	compiler/drive_core/workspace/pkg_mount.blood	358	if std.os.target() is .Windows | .Wasm {
+S2371	compiler/drive_core/workspace/pkg_mount.blood	674	if std.os.target() is .Wasm {
+S2372	compiler/drive_core/workspace/pkg_mount.blood	1021	if std.os.target() is .Windows { return }
+S2373	compiler/drive_core/workspace/pkg_mount.blood	1066	if std.os.target() is .Wasm {

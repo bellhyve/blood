@@ -85,6 +85,26 @@ priv fn wk_dup2(src: i32, dst: i32) -> bool needs { PosixWkSys } {
     }
 }
 
+/// Close all descriptors above stdio except the three pipe ends retained during child setup.
+priv fn wk_close_freebsd_fds(keep: [i32; 3]) -> bool {
+    if std.os.target() is .FreeBsd {
+        return provide { FreeBsdWkSys } {
+            let first = 3u32
+            loop {
+                let next = std.u32.MAX
+                for fd in keep {
+                    if fd >= 3i32 && fd.to_u32() >= first { next = std.num.min(next, fd.to_u32()) }
+                }
+                if next == std.u32.MAX { return FreeBsdWkSys.close_range(first, next, 0i32) == 0i32 }
+                if first < next && FreeBsdWkSys.close_range(first, next - 1u32, 0i32) != 0i32 { return false }
+                first = next + 1u32
+            }
+            false
+        }
+    }
+    false
+}
+
 /// Ready a forked child to run loaded code: die with the supervisor (Linux), arm an independent
 /// `alarm` watchdog so an orphan cannot spin forever (notably on Darwin), lead its own process
 /// group, close every descriptor but `ans_wr`, relocate any kept pipe end out of `0..2`, point
@@ -106,6 +126,12 @@ priv fn wk_child_setup(
         }
         if PosixWkSys.parent_pid() != parent_pid { std.sys.ProcSys._exit(125i32) }
     }
+    if std.os.target() is .FreeBsd {
+        let sig = std.sys.SIGKILL
+        // P_PID, current process, PROC_PDEATHSIG_CTL.
+        let rc = provide { FreeBsdWkSys } { FreeBsdWkSys.procctl(0i32, 0i64, 11i32, mut sig) }
+        if rc != 0i32 || PosixWkSys.parent_pid() != parent_pid { std.sys.ProcSys._exit(125i32) }
+    }
     let alarm_u64 = (limit_ms + 999u64) / 1000u64 + 2u64
     let alarm_s: u32 = std.num.min(alarm_u64, 86_400u64).to_u32()
     let _ = PosixWkSys.alarm(alarm_s)
@@ -113,16 +139,20 @@ priv fn wk_child_setup(
     // Close extra descriptors before relocating any kept pipe end out of 0..2 so a stale
     // directory-listing descriptor in `open_fds` (e.g. `/proc/self/fd`'s own fd) cannot close a
     // freshly duplicated descriptor.
-    match open_fds {
-        .Some(fds) => for fd in fds {
-            if fd != ans_wr && fd != ready_wr && fd != err_wr { std.sys.close_raw(fd) }
-        },
-        .None => if high_fd >= 3i32 {
-            for fd_u in 3u64..(high_fd.to_u64() + 1u64) {
-                let fd = fd_u.to_i32()
+    if std.os.target() is .FreeBsd {
+        if !wk_close_freebsd_fds([ans_wr, ready_wr, err_wr]) { std.sys.ProcSys._exit(121i32) }
+    } else {
+        match open_fds {
+            .Some(fds) => for fd in fds {
                 if fd != ans_wr && fd != ready_wr && fd != err_wr { std.sys.close_raw(fd) }
-            }
-        },
+            },
+            .None => if high_fd >= 3i32 {
+                for fd_u in 3u64..(high_fd.to_u64() + 1u64) {
+                    let fd = fd_u.to_i32()
+                    if fd != ans_wr && fd != ready_wr && fd != err_wr { std.sys.close_raw(fd) }
+                }
+            },
+        }
     }
     let ans_fd = match (try wk_lift_above_stdio(ans_wr)) {
         .Ok(fd) => fd,
@@ -223,7 +253,7 @@ priv fn wk_ans_err(status: Status, reason: str) -> Answer {
 }
 
 priv fn wk_nofile_ceiling() -> i32 needs { std.os.Libc } {
-    if std.os.target() is std.os.Os.Windows | std.os.Os.Wasm { return WORKER_MIN_CLOSE_HIGH }
+    if std.os.target() is .Windows | .Wasm | .FreeBsd { return WORKER_MIN_CLOSE_HIGH }
     let lim = std.os.nofile_soft_limit()
     let capped = std.num.min(lim, WORKER_MAX_NOFILE_SCAN)
     std.num.max(WORKER_MIN_CLOSE_HIGH, capped.to_i32())

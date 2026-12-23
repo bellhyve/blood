@@ -838,6 +838,7 @@ priv fn tw_query_unsupported(mut db: Database, sql: str, params: [OwnedVal]) -> 
 }
 
 test "partial index: qualified predicate UPDATE maintenance and implied INDEXED BY" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         for fk_on in [false, true] {
             let p = if fk_on { "/tw_part_fk.db" } else { "/tw_part_nofk.db" }

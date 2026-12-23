@@ -121,7 +121,7 @@ pub fn host_llvm_target() -> Option<compiler.LlvmTarget> {
     let os = std.os.target_os()
     match wx_host_target() {
         .Some(.Aarch64) => if os == 1u8 { .Some(.Aarch64MacOs) } else if os == 0u8 { .Some(.Aarch64Linux) } else { .None },
-        .Some(.X86_64) => if os == 0u8 { .Some(.X86_64Linux) } else if os == 1u8 { .Some(.X86_64MacOs) } else if os == 2u8 { .Some(.X86_64Windows) } else { .None },
+        .Some(.X86_64) => if os == 0u8 { .Some(.X86_64Linux) } else if os == 1u8 { .Some(.X86_64MacOs) } else if os == 2u8 { .Some(.X86_64Windows) } else if os == 4u8 { .Some(.X86_64FreeBsd) } else { .None },
         .None => .None,
     }
 }
@@ -146,6 +146,7 @@ pub fn host_triple_of(host: compiler.LlvmTarget) -> str {
         .Aarch64Watchos => "aarch64-apple-watchos",
         .Aarch64WatchosSimulator => "aarch64-apple-watchos-simulator",
         .Aarch64Android => "aarch64-unknown-linux-android28",
+        .X86_64FreeBsd => "x86_64-unknown-freebsd",
     }
 }
 
@@ -812,7 +813,7 @@ pub fn compile_comptime_lib(
 ) -> CompiledComptime needs { std.os.Libc, std.sys.Fs, std.sys.Process } fails { LowerFault } {
     let prof_on = el_prof_on()
     let t_emit0: u64 = if prof_on { std.rt.monotonic_ns() } else { 0u64 }
-    if !(host is .Aarch64MacOs | .Aarch64Linux | .X86_64Linux | .X86_64MacOs | .X86_64Windows) {
+    if !(host is .Aarch64MacOs | .Aarch64Linux | .X86_64Linux | .X86_64MacOs | .X86_64Windows | .X86_64FreeBsd) {
         fail LowerFault.UnsupportedTarget("comptime library supports Linux, macOS and Windows x86-64")
     }
     let triple = host_triple_of(host)

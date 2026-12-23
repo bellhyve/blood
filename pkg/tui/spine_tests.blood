@@ -227,7 +227,7 @@ test "Decl.node_pad_sides bounds guard and Decl.new saturating capacity" {
     let (mt, mr, mb, ml) = v.decl.node_pad_sides(0u64)
     assert mt == 0u8 && mr == 0u8 && mb == 0u8 && ml == 0u8
 
-    if std.os.target_os() < 2u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         let over_cap: u64 = std.u64.MAX / 32u64 + 1u64
         provide { std.os.Libc, std.test.TrapChild } {
             let rep: Result<(i32, str), std.os.Errno> = try {

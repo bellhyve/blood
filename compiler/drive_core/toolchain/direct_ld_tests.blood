@@ -381,7 +381,7 @@ test "drive test_runner: a probed search dir that does not exist here is dropped
 /// invalidates the cache. It validates via `elf_lld_bins_valid`; `elf_lld_paths_valid`, used on
 /// cached reads, would reject the missing dir.
 test "drive test_runner: an ELF probe drops absent and duplicate search dirs instead of failing" {
-    if !(std.os.target() is .Linux || std.os.target() is .MacOs) { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let dir = scratch_work_dir("elf-probed-dirs")?
         defer { std.os.remove_all(dir) ?? () }
@@ -423,7 +423,7 @@ test "drive test_runner: an ELF probe drops absent and duplicate search dirs ins
 /// `pie_absent_lib_dirs` entry that now exists on disk; both reject a missing `lld` or CRT
 /// object.
 test "drive test_runner: ELF bins validity and cached paths validity diverge on search dirs only" {
-    if !(std.os.target() is .Linux || std.os.target() is .MacOs) { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let dir = scratch_work_dir("elf-bins-vs-paths")?
         defer { std.os.remove_all(dir) ?? () }
@@ -464,7 +464,7 @@ test "drive test_runner: ELF bins validity and cached paths validity diverge on 
 /// `elf_lld_pie_valid` ignores the `-shared` shape while `elf_lld_paths_valid` checks it:
 /// each shared-only failure keeps the PIE half valid and rejects the cached recipe.
 test "drive test_runner: ELF shared-only validity failures leave the PIE half valid" {
-    if !(std.os.target() is .Linux || std.os.target() is .MacOs) { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let dir = scratch_work_dir("elf-shared-only-valid")?
         defer { std.os.remove_all(dir) ?? () }
@@ -563,7 +563,7 @@ test "drive test_runner: ELF shared-only validity failures leave the PIE half va
 /// (including a latched `Unavailable`) misses and is overwritten in place so later calls hit
 /// without running clang again.
 test "drive test_runner: an old-version ELF lld cache entry is ignored and an old-key entry misses" {
-    if !(std.os.target() is .Linux || std.os.target() is .MacOs) { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let dir = scratch_work_dir("elf-probe-old-key")?
         defer { std.os.remove_all(dir) ?? () }
@@ -623,7 +623,7 @@ test "drive test_runner: an old-version ELF lld cache entry is ignored and an ol
 /// absent the cached recipe is hit without spawning clang, and creating it invalidates the cache
 /// so the next probe restores the dir in clang's original order.
 test "drive test_runner: an ELF cached recipe invalidates when an omitted search dir appears" {
-    if !(std.os.target() is .Linux || std.os.target() is .MacOs) { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let dir = scratch_work_dir("elf-probe-absent-dir")?
         defer { std.os.remove_all(dir) ?? () }
@@ -673,7 +673,7 @@ test "drive test_runner: an ELF cached recipe invalidates when an omitted search
 /// clang once without `-shared`, and a later shared link upgrades the cached PIE recipe with
 /// exactly one `-shared` dry run that is itself cached.
 test "drive test_runner: ELF direct-link probes -shared lazily and caches both shapes" {
-    if !(std.os.target() is .Linux || std.os.target() is .MacOs) { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let dir = scratch_work_dir("elf-probe-lazy-shared")?
         defer { std.os.remove_all(dir) ?? () }
@@ -742,7 +742,7 @@ test "drive test_runner: ELF direct-link probes -shared lazily and caches both s
 /// them appears mid-probe (the `-shared` invocation creates it): the stale PIE shape falls
 /// through to a full cold probe, whose PIE re-read restores `[absent, second]` in clang's order.
 test "drive test_runner: a stale PIE search dir during lazy -shared upgrade re-probes cleanly" {
-    if !(std.os.target() is .Linux || std.os.target() is .MacOs) { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let dir = scratch_work_dir("elf-probe-stale-shared")?
         defer { std.os.remove_all(dir) ?? () }
@@ -792,7 +792,7 @@ test "drive test_runner: a stale PIE search dir during lazy -shared upgrade re-p
 /// A failing `-shared` probe answers `None` for shared links, leaves the cached PIE recipe
 /// intact, and latches `ElfLldSharedProbe.Unavailable` so PIE cache hits spawn nothing.
 test "drive test_runner: a failed ELF -shared probe never poisons the PIE cache" {
-    if !(std.os.target() is .Linux || std.os.target() is .MacOs) { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let dir = scratch_work_dir("elf-probe-shared-fail")?
         defer { std.os.remove_all(dir) ?? () }
@@ -842,7 +842,7 @@ test "drive test_runner: a failed ELF -shared probe never poisons the PIE cache"
 /// A lazy `-shared` upgrade whose driver stamp changes mid-probe answers `None` without
 /// writing the cache or falling through to a cold probe.
 test "drive test_runner: a changed cc stamp during lazy -shared upgrade skips cache writes" {
-    if !(std.os.target() is .Linux || std.os.target() is .MacOs) { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let dir = scratch_work_dir("elf-probe-lazy-stamp")?
         defer { std.os.remove_all(dir) ?? () }
@@ -900,7 +900,7 @@ test "drive test_runner: a changed cc stamp during lazy -shared upgrade skips ca
 /// A lazy `-shared` probe that names another linker falls through to a cold probe that
 /// refreshes both shapes and caches the attached recipe.
 test "drive test_runner: a lazy -shared linker mismatch falls through to a cold probe" {
-    if !(std.os.target() is .Linux || std.os.target() is .MacOs) { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let dir = scratch_work_dir("elf-probe-lazy-linker")?
         defer { std.os.remove_all(dir) ?? () }
@@ -956,7 +956,7 @@ test "drive test_runner: a lazy -shared linker mismatch falls through to a cold 
 /// around the still-valid PIE recipe, so PIE cache hits keep working and shared links fail
 /// without respawning clang.
 test "drive test_runner: a lazy -shared upgrade rejects a missing shared-only CRT" {
-    if !(std.os.target() is .Linux || std.os.target() is .MacOs) { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let dir = scratch_work_dir("elf-probe-lazy-shared-crt")?
         defer { std.os.remove_all(dir) ?? () }
@@ -1005,7 +1005,7 @@ test "drive test_runner: a lazy -shared upgrade rejects a missing shared-only CR
 /// A cold `need_shared = true` probe whose `-shared` dry run fails answers `None`, caches
 /// `Unavailable` around the valid PIE recipe, and serves later PIE links without spawning.
 test "drive test_runner: a cold need_shared probe with a failing -shared half caches Unavailable" {
-    if !(std.os.target() is .Linux || std.os.target() is .MacOs) { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let dir = scratch_work_dir("elf-probe-cold-shared-fail")?
         defer { std.os.remove_all(dir) ?? () }
@@ -1063,7 +1063,7 @@ test "drive test_runner: direct ld gates on clang, lld and BLOOD_DIRECT_LD witho
     assert binfmt.SHT_LLVM_DEPENDENT_LIBRARIES == 0x6fff_4c04u32
 }
 
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv extern service DirectLdTestSymlink {
     fn symlink(target: str, linkpath: str) -> i32 fails { std.os.Errno } = "symlink";
 }
@@ -1087,7 +1087,7 @@ priv fn dlt_line_count(path: str) -> u64 needs { std.os.Libc } fails { NotFound,
 }
 
 test "darwin direct ld cache stamps resolved toolchain binaries instead of the xcrun shim" {
-    if !(std.os.target() is .Linux || std.os.target() is .MacOs) { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let raw_dir = scratch_work_dir("darwin-shim-stamp")?
         defer { std.os.remove_all(raw_dir) ?? () }
@@ -1243,7 +1243,7 @@ test "darwin direct ld cache stamps resolved toolchain binaries instead of the x
 }
 
 test "b807: darwin_cache_key_for fails closed when resolved ld cannot be stamped" {
-    if !(std.os.target() is .Linux || std.os.target() is .MacOs) || host_geteuid() == 0u32 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || host_geteuid() == 0u32 { return }
     provide { std.os.Libc } {
         let raw_dir = scratch_work_dir("darwin-ld-stamp-fail")?
         defer { std.os.remove_all(raw_dir) ?? () }
@@ -1521,7 +1521,7 @@ test "drive test_runner: mold host gate follows ld.lld while clang and mold stay
         assert elf_mold_toolchain_ready_for(LINUX_X64, LINUX_X64, "clang", LinkLld.At { path: "/opt/ld.lld" })
         assert !elf_mold_toolchain_ready_for(MACOS_ARM64, LINUX_X64, "clang", LinkLld.Lld)
         assert !elf_mold_toolchain_ready_for(LINUX_X64, LINUX_X64, "/usr/bin/gcc", LinkLld.Lld)
-        if std.os.target() is .Linux || std.os.target() is .MacOs {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             let dir = scratch_work_dir("mold-host-gate")?
             defer { std.os.remove_all(dir) ?? () }
             let driver = path_join_sep(dir.clone(), "compiler-driver")

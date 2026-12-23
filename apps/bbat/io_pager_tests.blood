@@ -212,6 +212,10 @@ priv fn pt_sig_handler(sig: i32) -> u64 needs { std.sys.ProcSys } {
         let cur: std.os.LinuxSigaction = std.os.LinuxSigaction { handler: 99u64, mask: [0u64; 16], flags: 0i32, pad: 0i32, restorer: 0u64 }
         let _ = std.sys.ProcSys.linux_sigaction(sig, .None, mut cur) ?? -1i32
         return cur.handler
+    } else if std.os.target() is .FreeBsd {
+        let cur: std.sys.FreeBsdSigaction = std.sys.FreeBsdSigaction { handler: 99u64, flags: 0i32, mask: [0u32; 4] }
+        let _ = std.sys.ProcSys.freebsd_sigaction(sig, .None, mut cur) ?? -1i32
+        return cur.handler
     }
     0u64
 }

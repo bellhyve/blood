@@ -1,0 +1,164 @@
+S2359	NONE	ok	high	Skip the Wasm path listing; FreeBSD can stream directory entries through the ported DirFd API.
+S2360	POSIX	ok	high	The capture path already includes FreeBSD; st_ctim is file status-change time (sys/sys/stat.h).
+S2361	POSIX	ok	high	Allow sealed-mount evidence and absolute slash paths as on Linux/macOS.
+S2362	POSIX	ok	high	Keep POSIX mount revalidation, still disabled by full verification.
+S2363	NONE	ok	high	Windows separator selection is false; use the existing slash join.
+S2364	NONE	ok	high	Windows UNC/device handling is false; use POSIX canonicalization.
+S2365	NONE	ok	high	Skip the Windows host override; take the parsed target's runner suffix.
+S2366	OFF	ok	high	Skip Linux-specific manifest FFI sources/libs; common entries already apply. Any FreeBSD manifest slot is a separate arm.
+S2367	OFF	ok	high	Skip macOS-specific manifest FFI sources/libs; common entries already apply.
+S2368	POSIX	ok	high	Already does descriptor-based directory sealing; FreeBSD has fchmod (sys/sys/stat.h).
+S2369	POSIX	ok	high	Apply POSIX executable/file sealing modes with fchmod (sys/sys/stat.h).
+S2370	POSIX	ok	high	Already uses the DirFd walker; port its directory ABI separately (include/dirent.h).
+S2371	NONE	ok	high	The Wasm path-stat directory walker is correctly skipped.
+S2372	POSIX	ok	high	Already uses the no-follow POSIX sealing walk after the Windows early exit.
+S2373	NONE	ok	high	The Wasm path-list copy variant is correctly skipped; native uses DirFd.
+S2374	OFF	ok	high	The Linux AArch64 tuning is irrelevant to the amd64 port.
+S2375	POSIX	ok	high	Take the POSIX temp-file path with private mode; rename support is in include/stdio.h.
+S2376	OFF	ok	high	Leave /usr/bin/clang unchanged; the Xcode xcrun shim is macOS-specific.
+S2377	POSIX	ok	high	Keep POSIX single-link object checks; st_nlink is in sys/sys/stat.h.
+S2378	POSIX	ok	high	FreeBSD st_ino and st_ctim support the existing memo test (sys/sys/stat.h).
+S2379	POSIX	ok	high	The non-Wasm parallel digest remains available with the native task pool.
+S2380	POSIX	ok	high	The existing non-Wasm branch can issue both compiler probes in parallel.
+S2381	LINUX	ok	high	Case-sensitive POSIX path comparison is the FreeBSD default.
+S2382	POSIX	ok	high	FreeBSD provides flock(int,int), sys/sys/fcntl.h; no Wasm fallback.
+S2383	POSIX	ok	high	Check ownership normally using the FreeBSD st_uid and geteuid wrappers.
+S2384	LINUX	ok	high	Use the case-sensitive POSIX path alias comparison.
+S2385	POSIX	ok	high	Enable the native descriptor-relative ThinLTO write path.
+S2386	NONE	ok	high	Skip Windows unlink/no-replace emulation; use the POSIX rename path.
+S2387	LINUX	ok	high	Use the case-sensitive path comparison when alias checks need names.
+S2388	NONE	ok	high	FreeBSD is eligible for the shared cache; Wasm alone forces this platform fallback.
+S2389	LINUX	ok	high	Use case-sensitive POSIX comparisons for forbidden cache roots.
+S2390	NONE	ok	high	FreeBSD should not trigger the Windows/Wasm/Android libLLVM exclusion.
+S2391	DARWIN	ok	medium	External clang is a valid default for initial port; explicit libllvm still precedes this check.
+S2392	NONE	ok	high	The Windows-only exclusion does not block release libLLVM selection on FreeBSD.
+S2393	POSIX	ok	high	Use fstat nlink==1 guard (sys/sys/stat.h) instead of the Windows no-fast-path return.
+S2394	LINUX	ok	high	This is the default for synthetic state; production header rendering explicitly supplies its target.
+S2395	OFF	ok	high	The direct arm64 macOS image path is inapplicable to FreeBSD amd64.
+S2396	POSIX	ok	high	Reuse inode and status-change time evidence on FreeBSD (sys/sys/stat.h).
+S2397	POSIX	ok	high	Build the same evidence from ported fstat; the Windows no-evidence case is not taken.
+S2398	POSIX	ok	high	Allow the native object digest memo with FreeBSD inode/ctime evidence.
+S2399	LINUX	wrong	medium	An x64 provider used on FreeBSD should decline the memo if its effective ELF linker cannot be resolved.
+S2400	POSIX	wrong	high	If accepting an x64 image, validate its private directory as on Linux/macOS; FreeBSD currently skips this guard.
+S2401	POSIX	wrong	medium	readlink works on FreeBSD (include/unistd.h); this Linux gate prevents symlink evidence if its tool memo is enabled.
+S2402	OFF	ok	medium	Keep the uncached linker probe until FreeBSD clang search/config inputs are accounted for by the memo.
+S2403	DARWIN	ok	high	Use the uncached driver probe on FreeBSD rather than Linux-specific cache key logic.
+S2404	DARWIN	ok	high	Use uncached clang -print-prog-name; avoid assuming the Linux /etc/clang cache inputs.
+S2405	NONE	ok	high	Skip Windows-only acceptance of an existing receipt object after a write failure.
+S2406	POSIX	ok	high	Passing the actual FreeBSD OS to the helper correctly propagates a native write failure.
+S2407	POSIX	ok	high	Preserve the shared native non-Windows receipt bookkeeping flag.
+S2408	POSIX	ok	high	Keep the known-unshared object rename fast path (renameat in include/stdio.h).
+S2409	NONE	ok	high	Skip the Windows architecture environment override; use the supplied CPU.
+S2410	NONE	ok	high	Do not read Windows PROCESSOR_ARCHITECTURE or PROCESSOR_ARCHITEW6432.
+S2411	NONE	ok	high	The Windows-only architecture call is not taken.
+S2412	POSIX	ok	high	The shared fallback uses host_cpu; FreeBSD amd64 maps to LLVM X86.
+S2413	NONE	ok	high	Skip DLL-specific search diagnostics on FreeBSD.
+S2414	POSIX	ok	high	Keep dispatch to the POSIX first-open shim; its loader bindings and subbranches are separate rows.
+S2415	NONE	ok	high	Leading slash is accepted for POSIX fixtures even for Windows search tests.
+S2416	NONE	ok	high	Join POSIX fixture directories with slash instead of the Windows join.
+S2417	POSIX	ok	high	Use the existing native stat branch with ported struct stat (sys/sys/stat.h).
+S2418	NONE	ok	high	Skip Windows case folding in the file-key path fallback.
+S2419	POSIX	ok	high	Passing the actual OS retains the exact POSIX path fallback when file indexes are unavailable.
+S2420	NONE	ok	high	FreeBSD absolute-path check already uses a leading slash.
+S2421	POSIX	ok	high	Directory normalization already passes the OS to the shared slash-path resolver.
+S2422	POSIX	ok	high	Explicit libLLVM overrides already follow POSIX absolute-path normalization.
+S2423	NONE	ok	high	Skip DLL discovery and use the native loader path.
+S2424	OWN	wrong	medium	Probe FreeBSD package LLVM under LOCALBASE (/usr/local per include/paths.h), not Homebrew/Linux paths; verify package filenames.
+S2425	POSIX	error	high	include/dlfcn.h has dlopen/dlclose/dlsym/dladdr and the same four-pointer Dl_info on amd64.
+S2426	OWN	wrong	high	Use a FreeBSD binding for fdlopen(int,int) and dlinfo (include/dlfcn.h), with Link_map.l_base (sys/sys/link_elf.h).
+S2427	NONE	ok	high	Kernel32 DLL declarations should stay Windows-only.
+S2428	DARWIN	ok	high	RTLD_DEFAULT is (void *)-2 on FreeBSD, include/dlfcn.h.
+S2429	LINUX	wrong	high	RTLD_GLOBAL is 0x100, not Darwin 8 (include/dlfcn.h).
+S2430	OWN	wrong	high	RTLD_NOLOAD=0x02000 on FreeBSD (include/dlfcn.h), distinct from both existing constants.
+S2431	POSIX	ok	high	Keep the dlsym arm; availability is fixed in the shared loader declaration.
+S2432	NONE	ok	high	The LoadLibraryExW helper correctly returns zero.
+S2433	NONE	ok	high	The Windows ANSI handle helper correctly returns zero.
+S2434	NONE	ok	high	The Windows wide-path handle helper correctly returns zero.
+S2435	POSIX	ok	high	Keep reference release via dlclose (include/dlfcn.h).
+S2436	NONE	ok	high	The GetModuleFileNameW helper correctly returns None.
+S2437	POSIX	ok	high	The existing non-Windows dladdr arm fits FreeBSD's Dl_info (include/dlfcn.h).
+S2438	OWN	wrong	high	dlinfo RTLD_DI_LINKMAP=2 (include/dlfcn.h); check Link_map.l_base, not l_addr (sys/sys/link_elf.h).
+S2439	LINUX	wrong	high	Reuse the defining-base comparison with the FreeBSD base helper; the untouched branch always returns false.
+S2440	OWN	wrong	high	Use fdlopen(fd, flags), include/dlfcn.h; rtld matches the open file by dev/inode, without /proc/self/fd.
+S2441	LINUX	wrong	high	Keep handle equality and release the probe ref, using the ported descriptor-based probe.
+S2442	LINUX	wrong	high	Keep direct defining-image validation using FreeBSD's link-map base helper.
+S2443	POSIX	ok	high	Keep canonical-path dlopen plus post-open identity check; include/dlfcn.h supports dlopen.
+S2444	NONE	ok	high	The Windows first-load helper returns before attempting Win32 operations.
+S2445	NONE	ok	high	Only Windows returns clean refusal here; FreeBSD continues into the native path.
+S2446	OFF	ok	high	No procfs dependency on FreeBSD; descriptor verification uses fdlopen instead.
+S2447	OWN	wrong	high	Use fdlopen(raw, RTLD_NOW|RTLD_NOLOAD), include/dlfcn.h; both Linux procfs and Darwin path probes miss the required fd check.
+S2448	LINUX	wrong	high	Keep the handle's defining-base check via FreeBSD's ported helper, rather than re-statting the path.
+S2449	LINUX	ok	medium	RTLD_NOW=2 is the ELF choice; RTLD_LAZY=1 is legal too (include/dlfcn.h). Fix RTLD_GLOBAL separately.
+S2450	OWN	wrong	high	Enable post-load fd and defining-image checks without the procfs condition: fdlopen/dlinfo in include/dlfcn.h.
+S2451	LINUX	wrong	high	Blank triple must retain ELF transforms on a FreeBSD host; current fallback calls it non-ELF.
+S2452	NONE	ok	high	POSIX environment search lists already split on colon.
+S2453	NONE	ok	high	Skip Windows .lib handling; FreeBSD uses NativeLibOs.Elf.
+S2454	OFF	ok	high	Darwin concrete-tool/shim evidence is irrelevant to the FreeBSD ELF linker path.
+S2455	LINUX	ok	high	FreeBSD naturally selects the ELF library naming variant.
+S2456	OFF	ok	high	Apple libtool static-archive proof should stay off on a FreeBSD host.
+S2457	OFF	ok	high	Leave Linux-only direct mold linker proof off; use the existing clang/ELF proof path.
+S2458	NONE	ok	high	Windows CRT .lib probing is not part of FreeBSD ELF link evidence.
+S2459	POSIX	ok	high	Compare POSIX mode, device and inode (sys/sys/stat.h) for output identity.
+S2460	POSIX	ok	high	Record the file's actual POSIX mode bits rather than the Windows zero.
+S2461	OFF	ok	high	Default to LLVM; the direct engine choice here is only macOS arm64.
+S2462	POSIX	ok	high	Pass through the real host OS; the backend picker already defaults FreeBSD to LLVM.
+S2463	NONE	ok	high	Windows-only case folding is correctly skipped.
+S2464	NONE	ok	high	Skip Windows prefix folding for POSIX input.
+S2465	POSIX	ok	high	Use the shared header allowlist and non-Windows include path validation.
+S2466	POSIX	ok	high	Keep POSIX include validation, with Apple SDK metadata alias recognition off for the native host.
+S2467	OFF	ok	high	No Xcode clang shim behind FreeBSD /usr/bin/clang.
+S2468	NONE	ok	high	Retain case in POSIX absolute path comparison keys.
+S2469	NONE	ok	high	No Windows drive/device prefix to skip when scanning POSIX dotdot segments.
+S2470	NONE	ok	high	Skip Win32 lexical dotdot canonicalization; use the filesystem POSIX resolution.
+S2471	NONE	ok	high	Retain case in native dependency path keys.
+S2472	POSIX	ok	high	Default roots already include /usr/include, /usr/local/include and /usr/lib/clang.
+S2473	OFF	ok	high	Do not discover macOS SDKs, Xcode headers or system frameworks on FreeBSD.
+S2474	DARWIN	ok	high	Skip the host-wide Apple SDK rule; preserve the explicit .sdk sysroot rule for cross targets.
+S2475	POSIX	ok	high	Use /dev/null, confirmed by _PATH_DEVNULL in include/paths.h.
+S2476	POSIX	ok	high	Apply the non-Windows system header allowlist.
+S2477	NONE	ok	high	Do not try .lib names for a FreeBSD ELF target.
+S2478	LINUX	ok	high	The Linux profile's .so suffix is correct for FreeBSD ELF, paired with .a static archives.
+S2479	OFF	ok	high	The local Xcode/CLT SDK locator correctly returns None.
+S2480	POSIX	ok	high	Keep 0o077 privacy veto; group/other mode bits match (sys/sys/stat.h).
+S2481	POSIX	wrong	high	Include FreeBSD in effective-UID validation. As written, a private key can pass without an ownership check.
+S2482	POSIX	ok	high	Keep passing actual host and stat/current_euid; extend the ownership test in S2481.
+S2483	NONE	ok	high	Skip Windows fallback directories; XDG or HOME/.local/state already applies.
+S2484	NONE	ok	high	Do not read LOCALAPPDATA on FreeBSD.
+S2485	NONE	ok	high	Do not read USERPROFILE on FreeBSD.
+S2486	POSIX	ok	high	The actual OS selects the existing XDG/HOME cache rule.
+S2487	POSIX	ok	high	Keep this guard; extending the supported-target predicate admits FreeBSD without changing the Windows exclusion.
+S2488	LINUX	error	medium	Use the ELF llvm-ar rcsD response-file path; FreeBSD builds llvm-ar (usr.bin/clang/llvm-ar/Makefile, stable/15).
+S2489	LINUX	wrong	high	Add amd64 FreeBSD to sealed std archive eligibility; otherwise the optimization is declined.
+S2490	POSIX	ok	high	Use the existing non-Windows readonly inode/ctime memo test (sys/sys/stat.h).
+S2491	LINUX	ok	high	Do not rewrite /tmp and /var to Darwin's /private paths.
+S2492	POSIX	wrong	high	Admit FreeBSD to the descriptor-relative private cache opener with POSIX ownership and mode checks.
+S2493	POSIX	wrong	high	Admit FreeBSD to archive cache lookup after the no-follow operations are ported.
+S2494	POSIX	wrong	high	Try the shared archive cache on FreeBSD; this gate currently always forces fallback.
+S2495	LINUX	ok	high	Keep the default for synthetic emitters; production construction supplies c.target.
+S2496	POSIX	wrong	high	Add FreeBSD to the shared x86 declaration selection so enabled helpers have their bswap declaration.
+S2497	POSIX	wrong	high	Share the x86 AES-NI dispatch and its existing fallback; CPUID2_AESNI in sys/x86/include/specialreg.h.
+S2498	POSIX	wrong	high	Share x86 GHASH dispatch; CPUID2_PCLMULQDQ in sys/x86/include/specialreg.h.
+S2499	POSIX	wrong	high	Share the x86 CRC tail-mode ISA selector; default would unnecessarily select generic shifts.
+S2500	POSIX	wrong	high	Share x86's feature-gated CRC dispatch; the unedited wildcard emits software only.
+S2501	POSIX	wrong	high	FreeBSD amd64 should use the shared x86 SHA feature selection (CPUID_STDEXT_SHA, sys/x86/include/specialreg.h).
+S2502	POSIX	error	high	Add FreeBSD to the shared x86 SHA-256 dispatch in this exhaustive target match.
+S2503	POSIX	wrong	high	Share x86 PCLMUL dispatch; FreeBSD would take the software wildcard otherwise.
+S2504	OWN	wrong	high	FreeBSD ELF (sys/sys/elf_common.h); clang -target x86_64-unknown-freebsd15.1 emits the Linux layout with explicit i128:128 after i64:64.
+S2505	LINUX	ok	high	The target-unaware ELF TLS wrapper already emits compatible declarations for FreeBSD.
+S2506	LINUX	ok	high	The ELF TLS mode is compatible; the Linux default emits the same IR as FreeBSD here.
+S2507	OWN	error	high	sigaction size=32, flags@8, si_addr@24 (sys/sys/signal.h); ucontext RBP@88, RIP@176, RSP@200 (sys/sys/_ucontext.h, sys/x86/include/ucontext.h).
+S2508	OWN	error	high	Use libc _umtx_op with UMTX_OP_WAKE_PRIVATE=16 for private waiters (sys/sys/umtx.h); match wait mode; Linux syscall 202 is inapplicable.
+S2509	LINUX	ok	high	Target-unaware ELF global declaration wrapper emits compatible TLS IR.
+S2510	LINUX	ok	high	No need to widen Linux shortcut; FreeBSD already uses the target-aware declaration route.
+S2511	LINUX	ok	high	Default ELF TLS declarations are compatible; production may use the target-aware entry point.
+S2512	POSIX	error	high	FreeBSD amd64 joins x86/Wasm's false case for NEON movemask; exhaustive target match.
+S2513	POSIX	ok	high	Keep the foreign-call reachability error; target_os_mask_text separately needs to print bit 16 as freebsd.
+S2514	NONE	ok	high	FreeBSD should not require a complete Windows UNC or volume prefix.
+S2515	POSIX	ok	high	Tag 4 takes the shared POSIX path flavor; only Windows tag 2 triggers the special case.
+S2516	POSIX	ok	high	The exact Windows tag equality leaves FreeBSD in the POSIX path flavor.
+S2517	NONE	ok	high	Windows-only case-insensitive environment key matching is skipped.
+S2518	NONE	ok	high	Use the POSIX empty branch value; Windows-only key removal is skipped.
+S2519	POSIX	ok	high	FreeBSD correctly selects case-sensitive ChildEnvOs.Posix.
+S2520	NONE	ok	high	Skip Windows child environment construction; use the POSIX branch.
+S2521	OWN	wrong	medium	Unparsed FreeBSD triples otherwise default to Darwin; preserve Blood guest tag 4 from port/DESIGN.md. Recognized triples already bypass this fallback.
+S2522	NONE	ok	high	Leaf validation already uses POSIX rules on FreeBSD, not Windows name restrictions.

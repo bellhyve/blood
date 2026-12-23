@@ -383,7 +383,7 @@ pub fn sn_order_holds(deps: blood.Sigs, node: blood.TyNode) -> bool {
 
 /// Whether `node` names canonical `std.os.Os` (4 unit variants in `@target(os = ...)` tag order).
 pub fn sn_target_os_enum_holds(deps: blood.Sigs, node: blood.TyNode) -> bool {
-    sn_unit_enum_holds(deps, node, blood.STD_OS_ORIGIN, ["Linux", "MacOs", "Windows", "Wasm"])
+    sn_unit_enum_holds(deps, node, blood.STD_OS_ORIGIN, ["Linux", "MacOs", "Windows", "Wasm", "FreeBsd"])
 }
 
 /// Whether `node` is an `i64` or a struct of one `i64` field (`std.time.Timestamp`).

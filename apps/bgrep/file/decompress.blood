@@ -725,7 +725,7 @@ pub fn zip_dir_file_is_compressed(dir: std.os.DirFd, names: std.bytes.Bytes, off
 
 
 /// `fcntl`'s duplicate-above command with `FD_CLOEXEC` set (`F_DUPFD_CLOEXEC`).
-priv const F_DUPFD_CLOEXEC: i32 = if std.os.linux() { 1030 } else { 67 }
+priv const F_DUPFD_CLOEXEC: i32 = if std.os.target() is .FreeBsd { 17 } else if std.os.linux() { 1030 } else { 67 }
 
 /// A close-on-exec duplicate of `raw` numbered `>= 3`. The child's `dup2(dup, 0/1)` actions then
 /// never self-dup (a Darwin self-`dup2` leaves `FD_CLOEXEC` set, so exec closed the descriptor)
@@ -765,7 +765,7 @@ priv fn spawn_tool(kind: Compression, raw: i32) -> ToolChild needs { std.os.Libc
     defer std.sys.close_raw(input)
     let pair: std.sys.PipePair = std.sys.PipePair { read: -1, write: -1 }
     let piped: bool = try {
-        if std.os.linux() {
+        if std.os.target() is .Linux | .FreeBsd {
             let _rc: i32 = std.sys.ProcSys.pipe2(mut pair, std.os.O_CLOEXEC)?
         } else {
             let _rc: i32 = std.sys.ProcSys.pipe(mut pair)?

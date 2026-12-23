@@ -862,7 +862,7 @@ priv fn twx_ctrl_handler(ctrl_type: u32) -> i32 needs { WinKernelSys, std.rt.Win
 priv fn twx_restore_abnormal_exit() needs { WinKernelSys, std.rt.WinRtSys, WinTermSym, TermExitSigSys } {
     if std.os.target_os() == 2u8 {
         twx_restore_once(true);
-    } else if std.os.target_os() < 2u8 {
+    } else if std.os.target() is .Linux | .MacOs | .FreeBsd {
         te_restore_abnormal_exit();
     }
 }
@@ -872,7 +872,7 @@ priv fn twx_restore_abnormal_exit() needs { WinKernelSys, std.rt.WinRtSys, WinTe
 priv fn twx_restore_abnormal_exit_async() needs { WinKernelSys, std.rt.WinRtSys, WinTermSym, TermExitSigSys } {
     if std.os.target_os() == 2u8 {
         twx_restore_once(false);
-    } else if std.os.target_os() < 2u8 {
+    } else if std.os.target() is .Linux | .MacOs | .FreeBsd {
         te_restore_abnormal_exit_async();
     }
 }

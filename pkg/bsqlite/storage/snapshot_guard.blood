@@ -5,9 +5,10 @@ namespace bsqlite;
 priv const GUARD_LOCK_START: u64 = 0x4000_0000
 priv const GUARD_LOCK_LEN: u64 = 512
 
-/// Only Linux and macOS can coordinate writers through SQLite's shared WAL index.
+/// Only a target whose index byte ranges belong to the descriptor can coordinate writers
+/// through SQLite's shared WAL index: Linux, macOS and FreeBSD (`std.os.FlockMode`).
 priv fn shared_wal_supported() -> bool {
-    std.os.target() is .Linux | .MacOs
+    std.os.target() is .Linux | .MacOs | .FreeBsd
 }
 
 /// The 32 KiB WAL shared-memory index: two 48-byte header copies, nBackfill,
@@ -290,7 +291,7 @@ priv fn guard_lock_error(err: std.sys.IoError) -> Error {
 /// Only contention is retryable; an unsupported GETLK is not evidence that a
 /// live SQLite owner initialized the index.
 priv fn guard_try_lock(fd: std.os.Fd, mode: std.os.FlockMode) -> bool needs { std.sys.Fs } fails { Error } {
-    try { std.sys.Fs.lock(fd, mode)? } catch {
+    try { std.sys.Fs.lock(fd, guard_lock_mode(fd, mode))? } catch {
         e => {
             let err: Error = guard_lock_error(e)
             if err is .Busy { return false }
@@ -351,9 +352,25 @@ priv fn guard_open_existing(name: str, how: std.sys.OpenHow, pre: std.sys.Stat) 
 @derive(Copy, Eq)
 priv enum MainLockTry { Acquired, Busy, Lost }
 
-/// Darwin interlocks flock and OFD byte ranges in one vnode table, so the main
-/// range alone blocks foreign whole-file owners there without self-conflicting.
+/// Darwin and FreeBSD interlock flock and byte ranges in one vnode table, so the
+/// main range alone blocks foreign whole-file owners there without self-conflicting.
 /// Every other target still needs the whole-file ask.
+priv fn main_lock_single() -> bool { std.os.target() is .MacOs | .FreeBsd }
+
+/// A FreeBSD host's main range is the whole-file flock: it belongs to the open
+/// file, and stock SQLite's process-owned ranges conflict with it too. A virtual
+/// layer keeps flock and ranges apart, so there the range itself is asked, as on
+/// macOS. The index ranges are std's descriptor-owned ones everywhere.
+priv fn guard_lock_mode(fd: std.os.Fd, mode: std.os.FlockMode) -> std.os.FlockMode needs { std.sys.Fs } {
+    if !(std.os.target() is .FreeBsd) || std.sys.Fs.native_fd(fd) is .None { return mode }
+    match mode {
+        .RangeShared { start, .. } => if start == GUARD_LOCK_START { .SharedNonBlocking } else { mode },
+        .RangeExclusive { start, .. } => if start == GUARD_LOCK_START { .ExclusiveNonBlocking } else { mode },
+        .RangeUnlock { start, .. } => if start == GUARD_LOCK_START { .Unlock } else { mode },
+        _ => mode,
+    }
+}
+
 priv fn guard_try_main_lock(raw: i32, exclusive: bool) -> MainLockTry needs { std.sys.Fs } fails { Error } {
     let range: std.os.FlockMode = if exclusive {
         .RangeExclusive { start: GUARD_LOCK_START, len: GUARD_LOCK_LEN }
@@ -361,7 +378,7 @@ priv fn guard_try_main_lock(raw: i32, exclusive: bool) -> MainLockTry needs { st
         .RangeShared { start: GUARD_LOCK_START, len: GUARD_LOCK_LEN }
     }
     if !guard_try_slot(raw, range)? { return .Busy }
-    if !(std.os.target() is .MacOs) {
+    if !main_lock_single() {
         let whole: std.os.FlockMode = if exclusive { .ExclusiveNonBlocking } else { .SharedNonBlocking }
         let ok = try { guard_try_slot(raw, whole)? } catch {
             e => {
@@ -382,7 +399,7 @@ priv enum MainUpgrade { Upgraded, Busy, Lost }
 
 priv fn guard_try_upgrade_main_exclusive(raw: i32) -> MainUpgrade needs { std.sys.Fs } fails { Error } {
     if !guard_try_slot(raw, .RangeExclusive { start: GUARD_LOCK_START, len: GUARD_LOCK_LEN })? { return .Busy }
-    if !(std.os.target() is .MacOs) {
+    if !main_lock_single() {
         let ok = try { guard_try_slot(raw, .ExclusiveNonBlocking)? } catch {
             e => {
                 if !guard_restore_main_shared_raw(raw) { return .Lost }
@@ -398,7 +415,7 @@ priv fn guard_try_upgrade_main_exclusive(raw: i32) -> MainUpgrade needs { std.sy
 }
 
 priv fn guard_try_downgrade_main_shared(raw: i32) -> bool needs { std.sys.Fs } fails { Error } {
-    if !(std.os.target() is .MacOs) {
+    if !main_lock_single() {
         if !guard_try_slot(raw, .SharedNonBlocking)? { return false }
     }
     guard_try_slot(raw, .RangeShared { start: GUARD_LOCK_START, len: GUARD_LOCK_LEN })?
@@ -406,7 +423,7 @@ priv fn guard_try_downgrade_main_shared(raw: i32) -> bool needs { std.sys.Fs } f
 
 priv fn guard_unlock_main(raw: i32) -> bool needs { std.sys.Fs } {
     let ok = true
-    if !(std.os.target() is .MacOs) {
+    if !main_lock_single() {
         let whole_ok = try { guard_try_slot(raw, .Unlock)? } catch { e => { let _ = e; false } }
         if !whole_ok { ok = false }
     }

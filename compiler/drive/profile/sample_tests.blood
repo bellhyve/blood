@@ -110,7 +110,7 @@ test "profile sample: xctrace 54 requires a normal, allowed exit of the launched
     assert !psamp_xctrace_target_allowed("$end<process type='attached' termination-reason='exit(2)'/>", [2])
     assert !psamp_xctrace_target_allowed("$end<process type='launched' return-exit-status='9' termination-reason='SIGKILL'/>", [9, 137])
     assert !psamp_xctrace_target_allowed("$end<process type='launched' termination-reason='exit(258)'/>", [2])
-    if std.os.target_os() > 1 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemProcess } {
         let dir = blood.drive_core.scratch_work_dir("prof-xctrace-toc")?
         defer { std.os.remove_all(dir) ?? () }
@@ -931,7 +931,7 @@ test "profile sample: non-blocking zombie reap and macOS fast-exit sample handli
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         assert !psamp_try_reap_nonblock(0i32)
         assert !psamp_try_reap_nonblock(-1i32)
-        if std.os.target_os() >= 2u8 { return }
+        if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
 
         // Spawn a fast-exiting child, wait for it to become an unreaped zombie, and reap once via WNOHANG.
         let pid = std.sys.SpawnPid { value: 0i32 }
@@ -1000,7 +1000,7 @@ test "profile sample: Linux perf kernel-mismatch wrapper falls back to newest li
     assert !psamp_is_perf_kernel_mismatch("/bin/perf", false, "WARNING: perf not found for kernel 6.12.115")
     assert !psamp_is_perf_kernel_mismatch("/bin/perf", true, "perf record exited with status 1: permission denied")
 
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let dir = blood.drive_core.scratch_work_dir("prof-sample-perf-fb")?
         defer { let _ = try { std.os.remove_all(dir.clone())?; true } catch { std.os.Errno { .. } => false } }

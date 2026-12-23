@@ -18,29 +18,29 @@ pub enum ThreadPtr {
 }
 
 priv shareable extern service ThreadSys {
-    @target(os = "linux", os = "macos") fn create(mut tid: u64, attr: std.Option<ThreadPtr>, start: ThreadPtr, arg: ThreadPtr) -> i32 = "pthread_create";
-    @target(os = "linux", os = "macos") fn detach(tid: ThreadPtr) -> i32 = "pthread_detach";
+    @target(os = "linux", os = "macos", os = "freebsd") fn create(mut tid: u64, attr: std.Option<ThreadPtr>, start: ThreadPtr, arg: ThreadPtr) -> i32 = "pthread_create";
+    @target(os = "linux", os = "macos", os = "freebsd") fn detach(tid: ThreadPtr) -> i32 = "pthread_detach";
     /// Waits for a joinable worker thread to exit ([[pool_reap_one_retired]]), so the shared
     /// OS-thread budget unit it held is released only once the kernel thread is gone.
-    @target(os = "linux", os = "macos") fn join(tid: ThreadPtr, ret: std.Option<ThreadPtr>) -> i32 = "pthread_join";
+    @target(os = "linux", os = "macos", os = "freebsd") fn join(tid: ThreadPtr, ret: std.Option<ThreadPtr>) -> i32 = "pthread_join";
     /// The calling thread's own `pthread_t` ([[pool_thread_exit_hook]]).
-    @target(os = "linux", os = "macos") fn self_id() -> u64 = "pthread_self";
-    @target(os = "linux", os = "macos") fn yield_now() -> i32 = "sched_yield";
-    @target(os = "linux", os = "macos") fn config(name: i32) -> i64 = "sysconf";
+    @target(os = "linux", os = "macos", os = "freebsd") fn self_id() -> u64 = "pthread_self";
+    @target(os = "linux", os = "macos", os = "freebsd") fn yield_now() -> i32 = "sched_yield";
+    @target(os = "linux", os = "macos", os = "freebsd") fn config(name: i32) -> i64 = "sysconf";
     /// The CPUs this process may run on, as the `cpu_set_t` of `bytes` at `mask`: Linux's
     /// `sched_getaffinity`. A target without it never reaches the call ([[affinity_cpus]] asks
     /// `config` there), and the emitter stubs or drops the unused declaration.
-    @target(os = "linux") fn affinity(pid: i32, bytes: u64, mask: u64) -> i32 = "sched_getaffinity";
+    @target(os = "linux", os = "freebsd") fn affinity(pid: i32, bytes: u64, mask: u64) -> i32 = "sched_getaffinity";
     /// Installs the calling thread's private 64 KiB `sigaltstack` once after `@__blood_rt_init`
     /// enables crash handling; idempotent, no-op in `--lib` builds and when `BLOOD_BACKTRACE=0`.
     fn thread_init() = "__blood_rt_thread_init";
     /// Immediate process termination bypassing recoverable `@export` `_longjmp` handlers when runtime
     /// active-scope metadata is corrupt or cyclic.
-    @target(os = "linux", os = "macos", os = "windows") fn exit_fatal(code: i32) = "_exit";
+    @target(os = "linux", os = "macos", os = "windows", os = "freebsd") fn exit_fatal(code: i32) = "_exit";
 }
 
 /// `pthread_attr_*` on an attribute block the caller owns: thread-safe.
-@target(os = "linux", os = "macos")
+@target(os = "linux", os = "macos", os = "freebsd")
 priv shareable extern service ThreadAttrSys {
     fn init(attr: ThreadPtr) -> i32 = "pthread_attr_init";
     fn stack(attr: ThreadPtr, bytes: u64) -> i32 = "pthread_attr_setstacksize";
@@ -52,16 +52,16 @@ priv shareable extern service ThreadAttrSys {
 /// macOS `QOS_CLASS_USER_INITIATED` hint so pool workers prefer performance cores on Apple Silicon.
 pub const MACOS_QOS_CLASS_USER_INITIATED: u32 = 0x19u32;
 
-@target(os = "linux", os = "macos")
+@target(os = "linux", os = "macos", os = "freebsd")
 priv shareable extern service PoolSys { @c_symbol("blood_rt_pool_entry") fn entry() -> std.ffi.CFn<u64>; }
 
 @target(os = "windows")
 priv shareable extern service PoolSysWin { @c_symbol("blood_rt_pool_entry_win") fn entry() -> std.ffi.CFn<u64>; }
 
-@target(os = "linux", os = "macos", os = "windows")
+@target(os = "linux", os = "macos", os = "windows", os = "freebsd")
 priv shareable extern service PoolHookSys { @c_symbol("blood_rt_pool_hook") fn hook() -> std.ffi.CFn<u64>; }
 
-@target(os = "linux", os = "macos", os = "windows")
+@target(os = "linux", os = "macos", os = "windows", os = "freebsd")
 priv shareable extern service PoolHookCall { @indirect fn call(fp: u64, op: u64, page: u64, a: u64, b: u64, c: u64) -> u64; }
 
 priv const POOL_HOOK_ENTER: u64 = 1u64;
@@ -802,7 +802,7 @@ pub const CPU_SET_BYTES: u64 = 128u64;
 /// worker (6.8 us) and every `std.os.cpu_count` paid it again.
 @overflow(trap)
 pub fn affinity_cpus() -> u64 {
-    if !std.os.linux() { return 0u64 }
+    if !(std.os.target() is .Linux | .FreeBsd) { return 0u64 }
     let mask: u64 = rt_alloc(CPU_SET_BYTES);
     if mask == 0u64 { return 0u64 }
     let ok: bool = provide { ThreadSys } { ThreadSys.affinity(0i32, CPU_SET_BYTES, mask) == 0 };
@@ -1343,7 +1343,7 @@ priv fn pool_narrowed_to_one_on(page: u64) -> bool {
 @cold
 @overflow(trap)
 priv fn pool_width_nudge_narrow(page: u64) {
-    if std.os.target_os() >= 3 || !pool_page_is_real(page) || !pool_narrowed_to_one_on(page) { return () }
+    if std.os.target() is .Wasm || !pool_page_is_real(page) || !pool_narrowed_to_one_on(page) { return () }
     if page != std.rt.atomic_load_at<u64>(root_at(ROOT_POOL_PAGE), std.sync.Ordering.Acquire) { return () }
     if std.rt.atomic_load_at<u32>(page + POOL_WIDTH_PROBE_OFF, std.sync.Ordering.SeqCst) == 0u32 {
         std.rt.atomic_store_at<u32>(page + POOL_WIDTH_PROBE_OFF, 1u32, std.sync.Ordering.SeqCst)
@@ -2414,7 +2414,7 @@ pub fn pool_reap_one_retired(page: u64) -> bool {
         return false
     }
     let os: u8 = std.os.target_os();
-    if os < 2 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         let me: u64 = provide { ThreadSys } { ThreadSys.self_id() };
         if h == me {
             let _ = pool_retired_push(page, h);
@@ -2517,7 +2517,7 @@ priv fn pool_thread_exit_hook(page: u64, owes: bool) {
     // This thread's own creation handle (a pool-created Windows thread), taken exactly once.
     let wh: u64 = if os == 2 { tls_get(TLS_WIN_THREAD_HANDLE) } else { 0 };
     if wh != 0 { tls_set(TLS_WIN_THREAD_HANDLE, 0) }
-    if real && os <= 2 {
+    if real && os != 3 {
         // Exits are serialized from the reap through the push: every handle in the ring belongs to
         // a thread past its own reap (it only notifies and exits after unlocking), so this join can
         // never wait on a thread joining this one, and a concurrent exit always finds this thread's
@@ -2541,7 +2541,7 @@ priv fn pool_thread_exit_hook(page: u64, owes: bool) {
         if owes { pool_budget_release(page, 1) }
         return ()
     }
-    if os >= 3 {
+    if os == 3 {
         if owes { pool_budget_release(page, 1) }
         return ()
     }
@@ -2670,7 +2670,7 @@ priv fn pool_rescue_budget_has_room(budget: u64, cap: u64) -> bool {
 priv fn pool_initial_want(cpus: u64, limit: u64, quota_cpus: u64, eff_budget: u64, cap: u64) -> u64 {
     let ceiling: u64 = if limit == 0u64 { POOL_MAX_SLOTS } else { limit };
     let base_want: u64 = if cpus > ceiling { ceiling } else { cpus };
-    let rescue_ok: bool = std.os.target_os() < 3u8 && pool_rescue_budget_has_room(eff_budget, cap);
+    let rescue_ok: bool = !(std.os.target() is .Wasm) && pool_rescue_budget_has_room(eff_budget, cap);
     if limit == 0u64 && rescue_ok && quota_cpus > 0u64 && quota_cpus < base_want {
         quota_cpus
     } else {
@@ -2801,7 +2801,7 @@ pub fn pool_rescue_start_commit(page: u64, now_ns: u64) -> bool {
 /// without holding `POOL_SPAWN_LOCK_OFF`; once the thread exists it owns both state and budget.
 @overflow(trap)
 priv fn pool_rescue_start(page: u64) {
-    if std.os.target_os() >= 3 || !pool_page_is_real(page) { return () }
+    if std.os.target() is .Wasm || !pool_page_is_real(page) { return () }
     if page != std.rt.atomic_load_at<u64>(root_at(ROOT_POOL_PAGE), std.sync.Ordering.Acquire) { return () }
     if std.rt.atomic_load_at<u64>(page + POOL_RESCUE_STATE_OFF, std.sync.Ordering.SeqCst) != 0 { return () }
     if !pool_rescue_budget_ok(page) { return () }
@@ -2821,7 +2821,7 @@ priv fn pool_rescue_start(page: u64) {
 /// bounded-slice retry): only while it is off and carriers exist, without waiting on the spawn lock.
 @overflow(trap)
 priv fn pool_rescue_try_start(page: u64) {
-    if std.os.target_os() >= 3 || !pool_page_is_real(page) { return () }
+    if std.os.target() is .Wasm || !pool_page_is_real(page) { return () }
     if std.rt.atomic_load_at<u64>(page + POOL_SPAWNED_OFF, std.sync.Ordering.Acquire) < 2 { return () }
     pool_rescue_start(page)
 }
@@ -4037,7 +4037,7 @@ pub fn pool_win_create_and_commit(
 pub fn pool_posix_create_and_commit(
     attr_a: u64, entry_a: u64, arg_a: u64, created_a: u64, pub_page: u64, pub_slot: u64,
 ) -> bool {
-    if std.os.target_os() >= 2u8 { return false }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return false }
     let tid: u64 = 0u64;
     let attrs = std.Option<ThreadPtr>.Some { value: ThreadPtr.Raw { addr: attr_a } };
     let ok: bool = provide { ThreadSys } {

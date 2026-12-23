@@ -17,7 +17,7 @@
 /// - macOS `FSEvents` live integration tests (guarded directly by `if std.os.target_os() == 1u8`)
 namespace watch
 
-@target(os: "linux")
+@target(os: "linux", os: "freebsd")
 priv extern service WatchTestSys {
     fn symlink(target: std.ffi.CStr, link: std.ffi.CStr) -> i32 fails { std.os.Errno } = "symlink";
     fn chmod(path: std.ffi.CStr, mode: u32) -> i32 fails { std.os.Errno } = "chmod";
@@ -30,6 +30,7 @@ fn watch_test_chmod(path: str, mode: u32) needs { WatchTestSys } fails { std.Mal
     }
 }
 
+/// Linux only: FreeBSD's `renameat2` has no exchange flag.
 priv fn watch_test_rename_exchange(a: str, b: str) needs { WatchTestSys } fails { std.Malformed, std.os.Errno } {
     provide { std.mem.Arena } {
         let ca: std.ffi.CStr = std.ffi.CStr.from_str(a)?
@@ -900,7 +901,7 @@ test "next_batch honors caller deadline with pending events intact and wakes imm
 // ============================================================================
 
 test "a file create, in-place update and delete arrive as create, update and delete" {
-    if std.os.target_os() == 0u8 {
+    if std.os.target() is .Linux | .FreeBsd {
         provide { std.os.Libc, std.sys.SystemFs, std.sys.Clock.Live } {
             let root: str = fresh("kind")?
             let (w, _rid): (Watch, u32) = open_at(root)?
@@ -921,12 +922,12 @@ test "a file create, in-place update and delete arrive as create, update and del
             std.sys.Fs.remove_tree(root) ?? ()
         }
     } else {
-        assert std.os.target_os() != 0u8
+        assert !(std.os.target() is .Linux | .FreeBsd)
     }
 }
 
 test "a directory created after attach is watched before its contents change" {
-    if std.os.target_os() == 0u8 {
+    if std.os.target() is .Linux | .FreeBsd {
         provide { std.os.Libc, std.sys.SystemFs, std.sys.Clock.Live } {
             let root: str = fresh("newdir")?
             let (w, _rid): (Watch, u32) = open_at(root)?
@@ -943,12 +944,12 @@ test "a directory created after attach is watched before its contents change" {
             std.sys.Fs.remove_tree(root) ?? ()
         }
     } else {
-        assert std.os.target_os() != 0u8
+        assert !(std.os.target() is .Linux | .FreeBsd)
     }
 }
 
 test "an existing subtree is attached recursively and a deep file still reports" {
-    if std.os.target_os() == 0u8 {
+    if std.os.target() is .Linux | .FreeBsd {
         provide { std.os.Libc, std.sys.SystemFs, std.sys.Clock.Live } {
             let root: str = fresh("attach")?
             let g: u64 = 0u64
@@ -972,12 +973,12 @@ test "an existing subtree is attached recursively and a deep file still reports"
             std.sys.Fs.remove_tree(root) ?? ()
         }
     } else {
-        assert std.os.target_os() != 0u8
+        assert !(std.os.target() is .Linux | .FreeBsd)
     }
 }
 
 test "a file renamed from one watched directory to another reports delete then create" {
-    if std.os.target_os() == 0u8 {
+    if std.os.target() is .Linux | .FreeBsd {
         provide { std.os.Libc, std.sys.SystemFs, std.sys.Clock.Live } {
             let root: str = fresh("renamefile")?
             std.sys.Fs.make_dir_all(std.path.join(root, "a")) ?? ()
@@ -993,12 +994,12 @@ test "a file renamed from one watched directory to another reports delete then c
             std.sys.Fs.remove_tree(root) ?? ()
         }
     } else {
-        assert std.os.target_os() != 0u8
+        assert !(std.os.target() is .Linux | .FreeBsd)
     }
 }
 
 test "a directory renamed within the tree keeps its subtree watched under the new path" {
-    if std.os.target_os() == 0u8 {
+    if std.os.target() is .Linux | .FreeBsd {
         provide { std.os.Libc, std.sys.SystemFs, std.sys.Clock.Live } {
             let root: str = fresh("renamedir")?
             std.sys.Fs.make_dir_all(std.path.join(root, "a/d")) ?? ()
@@ -1019,7 +1020,7 @@ test "a directory renamed within the tree keeps its subtree watched under the ne
             std.sys.Fs.remove_tree(root) ?? ()
         }
     } else {
-        assert std.os.target_os() != 0u8
+        assert !(std.os.target() is .Linux | .FreeBsd)
     }
 }
 
@@ -2131,7 +2132,7 @@ test "a pending overflow answers at once instead of blocking out the timeout" {
 }
 
 test "Watch.open fails cleanly with ENOSYS on unsupported hosts (zero C stubs)" {
-    if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 && std.os.target_os() != 2u8 {
+    if std.os.target() is .Wasm {
         provide { std.sys.SystemFs } {
             let got_enosys: bool = try {
                 let w: Watch = Watch.open(Config.new())?
@@ -2146,7 +2147,7 @@ test "Watch.open fails cleanly with ENOSYS on unsupported hosts (zero C stubs)" 
             assert got_enosys
         }
     } else {
-        assert std.os.target_os() == 0u8 || std.os.target_os() == 1u8 || std.os.target_os() == 2u8
+        assert std.os.target() is .Linux | .MacOs | .Windows | .FreeBsd
     }
 }// ============================================================================
 // Darwin live `FSEvents` tests (pruned cleanly on Linux and Windows)

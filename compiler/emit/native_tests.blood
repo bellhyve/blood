@@ -320,7 +320,7 @@ test "a nested local header can shadow a dependency from a compiler search root"
 /// moves no object key.
 test "ambient include-path and option-override variables never reach a native compile or its key" {
     provide { std.os.Libc } {
-        if std.os.target_os() >= 2u8 { return }
+        if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
         let dir = nn_scratch()?
         defer { std.os.remove_all(dir) ?? () }
         nn_dirs("$dir/env")?
@@ -368,7 +368,7 @@ test "ambient include-path and option-override variables never reach a native co
 /// reach A's source and never B's, which refuses to compile if either leaked into it.
 test "per-package unit groups keep one package's -D and -I off another package's source" {
     provide { std.os.Libc } {
-        if std.os.target_os() >= 2u8 { return }
+        if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
         let dir = nn_scratch()?
         defer { std.os.remove_all(dir) ?? () }
         nn_dirs("$dir/a/inc")?
@@ -428,7 +428,7 @@ test "a response file behind a forwarded flag and a dangling forwarded flag are 
     }
 }
 
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 extern service NativeTestEnv {
     fn unsetenv(name: str) -> i32 = "unsetenv";
 }
@@ -1133,7 +1133,7 @@ test "native rejects @file source paths and --config flags while keeping non-lea
         assert sys_refused
         assert !(std.os.exists(missing_objs)?)
 
-        if std.os.target_os() < 2u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             nn_dirs("$dir/user@host")?
             nn_write("$dir/user@host/ok.c", "int mid_at(void) { return 7; }\n")?
             nn_write("$dir/@ok.c", "int seg_at(void) { return 9; }\n")?

@@ -1054,7 +1054,7 @@ priv fn letest_write(path: str, text: str) needs { std.os.Libc } fails { std.os.
 }
 
 priv fn letest_make_exec(path: str) needs { std.os.Libc } fails { std.os.Errno } {
-    if std.os.target() is .Linux || std.os.target() is .MacOs {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         let fd = std.os.open(path, std.os.O_RDONLY, 0u32)?
         defer { std.os.close_quiet(move fd) }
         std.os.fchmod(fd.raw, 493u32)?
@@ -1154,7 +1154,7 @@ test "drive test_runner: link_objects_with skips scratch.rsp for small inline EL
     }
 }
 
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv extern service LinkFdCaptureSys {
     fn dup(fd: i32) -> i32 fails { std.os.Errno } = "dup";
     fn dup2(oldfd: i32, newfd: i32) -> i32 fails { std.os.Errno } = "dup2";
@@ -1187,7 +1187,7 @@ priv fn letest_capture_link_command(
 priv fn letest_capture_link_run(
     dir: str, name: str, script_text: str, out_path: str, target: LinkCaptureTarget,
 ) -> LinkCaptureRun needs { std.os.Libc } fails { std.os.Errno, std.Malformed } {
-    if !(std.os.target() is .Linux || std.os.target() is .MacOs) {
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
         fail std.os.Errno { code: std.os.ENOSYS }
     }
     let script = "$dir/$name.sh"
@@ -1230,9 +1230,9 @@ priv fn letest_capture_link_run(
     LinkCaptureRun { out_text: link_test_read_text(out_log)?, err_text: link_test_read_text(err_log)?, fault }
 }
 
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 test "drive test_runner: run_link_command forwards exit-0 linker stderr verbatim to stderr and never stdout" {
-    if !(std.os.target() is .Linux || std.os.target() is .MacOs) { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let dir = scratch_work_dir("link-run-stderr")?
         defer { std.os.remove_all(dir) ?? () }
@@ -1288,9 +1288,9 @@ test "drive test_runner: run_link_command forwards exit-0 linker stderr verbatim
     }
 }
 
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 test "drive test_runner: link_run_tool forwards exit-0 stderr to stderr and never stdout" {
-    if !(std.os.target() is .Linux || std.os.target() is .MacOs) { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let dir = scratch_work_dir("link-tool-stderr")?
         defer { std.os.remove_all(dir) ?? () }
@@ -1647,6 +1647,14 @@ test "drive test_runner: per-DB ThinLTO purge fails closed when a post-lock unli
         }
         assert !std.os.exists(lock_path)?
     }
+}
+
+test "FreeBSD's crt objects lose lld's --icf=safe warning and every other line stays" {
+    let noise = "ld.lld: warning: /usr/lib/crt1.o: --icf=safe conservatively ignores SHT_LLVM_ADDRSIG [index 21] with sh_link=0 (likely created using objcopy or ld -r)\n"
+    let own = "ld.lld: warning: app/helper.o: --icf=safe conservatively ignores SHT_LLVM_ADDRSIG [index 3] with sh_link=0 (likely created using objcopy or ld -r)\n"
+    assert link_drop_freebsd_crt_icf_warnings(noise) == ""
+    assert link_drop_freebsd_crt_icf_warnings("a\n$noise$own") == "a\n$own"
+    assert link_drop_freebsd_crt_icf_warnings("") == ""
 }
 
 test "drive test_runner: link_objects_staged clears ThinLTO cache on disabled per-DB lock, locks real partitions, and skips shared locks" {

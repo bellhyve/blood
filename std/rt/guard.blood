@@ -115,7 +115,7 @@ pub const GUARD_PAYLOAD_FILL_MAX: u64 = 4096u64;
 pub const GUARD_FIRST_PAGE: u64 = 1u64;
 
 /// The host page-size query is the one libc call the vault makes by name.
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv shareable extern service GuardPageSys {
     fn getpagesize() -> i32 = "getpagesize";
 }

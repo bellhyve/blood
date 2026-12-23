@@ -184,7 +184,9 @@ pub fn LinuxWatch.poll_once(
     mut core: Core,
     timeout_ns: u64,
 ) -> u64 needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
-    if lw.ep < 0i32 || !lw.check_ep_live() { fail dead_watch("epoll_wait") }
+    if lw.ep < 0i32 || !lw.check_ep_live() {
+        fail dead_watch(if std.os.target() is .FreeBsd { "inotify poll" } else { "epoll_wait" })
+    }
     if lw.ifd < 0i32 || !check_ifd_live(mut lw) { fail dead_watch("inotify wait") }
     if lw.need_overflow {
         lw.overflow(mut core)

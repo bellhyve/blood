@@ -217,7 +217,7 @@ test "K2 run replay: an unchanged request answers without a query, and an edit o
 /// retargeted or dangling symlink is a new request: a recorded pass never answers for it.
 test "K2 run replay: a retargeted, escaping or deleted symlink never replays a recorded pass" {
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
-        if std.os.target_os() >= 2u8 { return }
+        if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
         let dir = std.os.temp_dir(sse_tmp(), "k2-run-alias")?
         defer { std.os.remove_all(dir) ?? () }
         kf_seed_std(dir)?
@@ -325,16 +325,16 @@ test "K2 run replay: admission and the probe spell one checkout identically" {
 }
 
 priv extern service KvPosixFs {
-    @target(os: "linux", os: "macos") fn mkfifo(path: str, mode: u32) -> i32 fails { std.os.Errno } = "mkfifo";
+    @target(os: "linux", os: "macos", os: "freebsd") fn mkfifo(path: str, mode: u32) -> i32 fails { std.os.Errno } = "mkfifo";
 }
 
 fn kv_make_fifo(path: str) needs { std.os.Libc } fails { std.os.Errno } {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { KvPosixFs } { let _ = KvPosixFs.mkfifo(path, 384u32)? }
 }
 
 fn kv_make_exec(path: str) needs { std.os.Libc } fails { std.os.Errno } {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let fd = std.os.open(path, std.os.O_RDONLY, 0u32)?
     defer { std.os.close_quiet(move fd) }
     std.os.fchmod(fd.raw, 493u32)?
@@ -405,7 +405,7 @@ test "K2 verdicts: sibling C headers, -I flags, lib_dirs, inode retargeting and 
 
         // 3. Symlinked header target edits, `#pragma once` symlink retargeting across distinct
         // byte-identical inodes, and `__TIMESTAMP__` mtime edits all invalidate fingerprints.
-        if std.os.target_os() >= 2u8 { return }
+        if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
         std.os.mkdir_all("$dir/ext")?
         std.os.mkdir_all("$dir/ext_sub")?
         std.os.mkdir_all("$dir/sym_inc")?
@@ -475,7 +475,7 @@ test "K2 verdicts: sibling C headers, -I flags, lib_dirs, inode retargeting and 
 
 test "K2 verdicts: writerless FIFOs in native inputs and manifests fail closed without hanging" {
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
-        if std.os.target_os() >= 2u8 { return }
+        if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
         let saved_probe_timeout = bp_save_env(["BLOOD_NATIVE_PROBE_TIMEOUT_MS"])
         defer { bp_restore_env(saved_probe_timeout) }
         blood.drive_core.host_set_knob("NATIVE_PROBE_TIMEOUT_MS", "2000")
@@ -568,10 +568,10 @@ test "K2 verdicts: bare clang resolves executable PATH entries, skips CWD and fa
         // hashes the target binary.
         let exe = if std.os.target() is .Windows { "clang.exe" } else { "clang" }
         let sep = if std.os.target() is .Windows { ";" } else { ":" }
-        let target_bin = if std.os.target_os() >= 2u8 { "$dir/path_bin/$exe" } else { "$dir/real_llvm/clang_real" }
+        let target_bin = if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { "$dir/path_bin/$exe" } else { "$dir/real_llvm/clang_real" }
         std.sys.Fs.write(target_bin, std.bytes.of_str("fake-clang-driver-version-1\n"))?
         kv_make_exec(target_bin)?
-        if std.os.target_os() < 2u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             kf_make_symlink(target_bin, "$dir/path_bin/clang")?
         }
         std.sys.Fs.write("$dir/other_bin/$exe", std.bytes.of_str("other-path-clang-version-99\n"))?
@@ -2002,7 +2002,7 @@ test "K2-03: corrupt, frozen, concurrent TOCTOU, symlink and sibling-eviction re
         k2_run_revoke(runs_dir, kv_hash("dir-stay"))
         assert (std.sys.Fs.lstat(rev_path.clone())?).kind is .Dir
         std.os.remove_all(rev_path.clone())?
-        if std.os.target_os() < 2u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             let target_file = "$dir/sym-target"
             std.sys.Fs.write(target_file.clone(), std.bytes.of_str("keep"))?
             kf_make_symlink(target_file.clone(), rev_path.clone())?
@@ -2109,7 +2109,7 @@ test "K2-03: revocation lock obstacles and failed atomic saves fail closed" {
         let miss_after_rm_lock = kv_remembered(mut disk, dir, root, req)?
         assert miss_after_rm_lock.ok && !miss_after_rm_lock.replayed && miss_after_rm_lock.executed == 3
 
-        if std.os.target_os() < 2u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             // (b) Symlink at revocation.lock fails closed on read without opening target.
             k2_run_revoke(runs_dir, kv_hash("heal-1"))
             let r_warm = kv_remembered(mut disk, dir, root, req)?
@@ -2240,7 +2240,7 @@ test "K2-03: revocation lock obstacles and failed atomic saves fail closed" {
 
 test "K2-03: symlinked k2-runs directory is never read, written, or revoked through" {
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
-        if std.os.target_os() >= 2u8 { return }
+        if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
         let quiet = lc_quiet()
         defer { lc_restore(quiet) }
         let dir = std.os.temp_dir(sse_tmp(), "k2-03-sym-dir")?
@@ -2550,7 +2550,7 @@ test "K2-03: lock marker falls back to 1-byte sparse truncate when write_at fail
         let tok2 = kv_run_mark_case(runs_dir, lock_path, .ShortZero, tok1, "heal-zero")?
         let tok3 = kv_run_mark_case(runs_dir, lock_path, .Pass, tok2, "heal-pass")?
 
-        if std.os.target_os() < 2u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             // End-to-end 0555/0444/0644 revocation when write_at hits ENOSPC on the lock fd.
             kv_chmod("644", lock_path)
             kv_chmod("444", rev_path)

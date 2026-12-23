@@ -1,6 +1,6 @@
 namespace pty
 
-priv fn is_posix() -> bool { std.os.target_os() < 2u8 }
+priv fn is_posix() -> bool { std.os.target() is .Linux | .MacOs | .FreeBsd }
 
 priv fn abort_quiet(move p: Pty) needs { PtySys, std.os.Libc } {
     let _ = Pty.kill_and_close(move p)
@@ -69,7 +69,7 @@ priv fn nap_10ms() needs { std.sys.SleepSys } {
 }
 
 priv fn wait_fd_readable(fd: i32, timeout_ms: u64) -> bool needs { std.os.Libc } {
-    if std.os.target_os() >= 2u8 { return false }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return false }
     let fds: std.os.PollBatch = std.os.poll_batch(fd, std.os.POLLIN)
     let deadline: u64 = std.perf.now_ns() + timeout_ms * 1_000_000u64
     loop {
@@ -409,7 +409,7 @@ test "win_build_cmd_line preserves raw_win_args verbatim and quotes argv otherwi
 
 test "spawn validates inputs and reports missing executables or unsupported OS" {
     provide { PtySys, std.os.Libc } {
-        if std.os.target_os() > 2u8 {
+        if std.os.target() is .Wasm {
             assert spawn_err("/bin/sh", [], SpawnOptions {}) == std.sys.IoKind.Other { code: std.os.ENOSYS }
         } else {
             assert spawn_err("", [], SpawnOptions {}) is std.sys.IoKind.NotFound
@@ -776,7 +776,7 @@ test "kill_and_close signals session child in a separate process group ignoring 
 }
 
 test "signal after child exit (before try_wait) caches status and fails ESRCH; pid <= 1 fails EINVAL" {
-    if std.os.target_os() >= 2u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     provide { PtySys, std.os.Libc, std.sys.ProcSys, std.sys.SleepSys } {
         // Direct PID guard: reject pid <= 1 with EINVAL before touching waitpid/kill.
         for bad_pid in [-42i32, -1i32, 0i32, 1i32] {
@@ -896,7 +896,7 @@ test "Pty.write_some returns 0 on empty input and writes bytes on POSIX" {
 }
 
 test "Pty.line_mode and Pty.echo_state track ICANON and ECHO on POSIX, and return Unknown on EOF or bad fd" {
-    if std.os.target_os() >= 2u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     provide { PtySys, std.os.Libc } {
         assert PtySys.line_mode(-1i32) == -1i32
         let p: Pty = Pty.spawn(
@@ -989,20 +989,20 @@ priv fn pt_parse_pos_pids_framed(out: str) -> Vec<(i32, i32)> fails { std.NotFou
 }
 
 test "pgrp_set grows past 64/128, deduplicates, and stops cleanly at max_cap" {
-    if std.os.target_os() >= 2u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     provide { PtySys } {
         assert PtySys.test_pgrp_set_probe() == 0i32
     }
 }
 
 test "kill_and_close signals past 64 distinct SIGHUP-ignoring process groups" {
-    if std.os.target_os() >= 2u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     provide { PtySys, std.os.Libc, std.sys.ProcSys, std.sys.SleepSys } {
         let p: Pty = Pty.spawn(
             "/bin/sh",
             [
                 "-c",
-                r#"mode=''; if ps -o pid=,pgid= -p "$$" >/dev/null 2>&1; then mode=ps; elif [ -r /proc/self/stat ]; then mode=proc; else printf 'PIDS:SKIP_NO_PS:END\n'; exec sleep 10; fi; trap '' HUP; set -m; i=0; csv=''; list=''; while [ "$i" -lt 70 ]; do sleep 10 & pid="$!"; list="$list $pid"; if [ -z "$csv" ]; then csv="$pid"; else csv="$csv,$pid"; fi; i=$((i+1)); done; if [ "$mode" = ps ] && ps_out="$(ps -o pid=,pgid= -p "$csv" 2>/dev/null)" && [ -n "$ps_out" ]; then printf 'PIDS:%s:END\n' "$(printf '%s\n' "$ps_out" | tr '\n' ';')"; elif [ -r /proc/self/stat ]; then set -f; res=''; for q in $list; do if [ -r "/proc/$q/stat" ] && IFS= read -r rest < "/proc/$q/stat" 2>/dev/null; then case "$rest" in *') '*) rest="${rest##*) }"; set -- $rest; [ -n "$3" ] && res="$res $q $3;" ;; esac; fi; done; printf 'PIDS:%s:END\n' "$res"; else kill -9 $list 2>/dev/null || true; printf 'PIDS:SKIP_NO_PS:END\n'; fi; exec sleep 10"#,
+                r#"mode=''; if ps -o pid= -o pgid= -p "$$" >/dev/null 2>&1; then mode=ps; elif [ -r /proc/self/stat ]; then mode=proc; else printf 'PIDS:SKIP_NO_PS:END\n'; exec sleep 10; fi; trap '' HUP; set -m; i=0; csv=''; list=''; while [ "$i" -lt 70 ]; do sleep 10 & pid="$!"; list="$list $pid"; if [ -z "$csv" ]; then csv="$pid"; else csv="$csv,$pid"; fi; i=$((i+1)); done; if [ "$mode" = ps ] && ps_out="$(ps -o pid= -o pgid= -p "$csv" 2>/dev/null)" && [ -n "$ps_out" ]; then printf 'PIDS:%s:END\n' "$(printf '%s\n' "$ps_out" | tr '\n' ';')"; elif [ -r /proc/self/stat ]; then set -f; res=''; for q in $list; do if [ -r "/proc/$q/stat" ] && IFS= read -r rest < "/proc/$q/stat" 2>/dev/null; then case "$rest" in *') '*) rest="${rest##*) }"; set -- $rest; [ -n "$3" ] && res="$res $q $3;" ;; esac; fi; done; printf 'PIDS:%s:END\n' "$res"; else kill -9 $list 2>/dev/null || true; printf 'PIDS:SKIP_NO_PS:END\n'; fi; exec sleep 10"#,
             ],
             SpawnOptions {},
         )?
@@ -1056,7 +1056,7 @@ test "kill_and_close signals past 64 distinct SIGHUP-ignoring process groups" {
 }
 
 test "Pty.spawn(Clear) and Pty.kill_and_close run on PoolTasks workers via channel handoff" {
-    if std.os.target_os() >= 2u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     provide { PtySys, std.os.Libc, std.sys.ProcSys, std.tasks.Tasks = std.tasks.PoolTasks } {
         let p: Pty = Pty.spawn("/bin/sh", ["-c", "exec sleep 15"], SpawnOptions { env: .Clear([]) })?
         errdefer abort_quiet(move p)

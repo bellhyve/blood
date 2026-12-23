@@ -84,7 +84,7 @@ priv fn r7_exit_large_snapshot() -> bool needs { std.os.Libc, std.os.ExitCleanup
 }
 
 test "r7 ExitCleanup preserves snapshots larger than 8192 bytes across register, step, replace and clear" {
-    let ok: bool = if std.os.target_os() >= 2u8 {
+    let ok: bool = if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
         true
     } else {
         provide { std.os.Libc, std.os.ExitCleanup, std.sys.SystemEnv, std.sys.SystemFs, std.mem.Arena } {
@@ -102,7 +102,7 @@ priv const R7_PTY_WUNTRACED: i32 = 2i32
 priv const R7_PTY_POST_CONT_DELAY_MS: i32 = 40i32
 
 priv fn r7_write_byte(fd: i32, byte: u8) -> bool needs { std.os.Libc } {
-    if std.os.target_os() >= 2u8 { return false }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return false }
     let buf: [u8; 1] = [byte]
     loop {
         let got: Result<i64, std.os.Errno> = try std.os.Libc.write(fd, buf)
@@ -114,7 +114,7 @@ priv fn r7_write_byte(fd: i32, byte: u8) -> bool needs { std.os.Libc } {
 }
 
 priv fn r7_read_byte_blocking(fd: i32, want: u8) -> bool needs { std.os.Libc } {
-    if std.os.target_os() >= 2u8 { return false }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return false }
     let buf: [u8; 1] = [0u8]
     loop {
         let got: Result<i64, std.os.Errno> = try std.os.Libc.read(fd, mut buf)
@@ -126,7 +126,7 @@ priv fn r7_read_byte_blocking(fd: i32, want: u8) -> bool needs { std.os.Libc } {
 }
 
 priv fn r7_try_reap(pid: i32, mut status: i32) -> bool needs { std.sys.ProcSys } {
-    if std.os.target_os() >= 2u8 { return false }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return false }
     let st = std.sys.SpawnStatus { value: 0i32 }
     let got: Result<i32, std.os.Errno> = try std.sys.ProcSys.wait(pid, mut st, std.sys.WNOHANG)
     match got {
@@ -141,7 +141,7 @@ priv fn r7_try_reap(pid: i32, mut status: i32) -> bool needs { std.sys.ProcSys }
 }
 
 priv fn r7_kill_and_reap(pid: i32) needs { HostSys, std.os.Libc, std.sys.ProcSys } {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     // `SIGKILL` terminates even a `SIGSTOP`ped child immediately on Linux; send `SIGCONT` only
     // if `SIGKILL` succeeded, and always run a bounded `WNOHANG` reap (so `ESRCH` on an already
     // exited child still reaps without hanging).
@@ -162,7 +162,7 @@ priv fn r7_kill_and_reap(pid: i32) needs { HostSys, std.os.Libc, std.sys.ProcSys
 }
 
 priv fn r7_wait_stopped_sig(pid: i32, want_sig: i32, timeout_ns: u64, mut reaped: bool, mut status: i32) -> i32 needs { HostSys, std.os.Libc, std.sys.ProcSys } {
-    if std.os.target_os() >= 2u8 { return -1i32 }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return -1i32 }
     let deadline: u64 = std.perf.now_ns() + timeout_ns
     let st = std.sys.SpawnStatus { value: 0i32 }
     loop {
@@ -196,7 +196,7 @@ priv fn r7_expect_enter(
     mut reaped: bool,
     mut status: i32,
 ) -> bool needs { HostSys, std.os.Libc, std.sys.ProcSys } {
-    if std.os.target_os() >= 2u8 { return false }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return false }
     let deadline: u64 = std.perf.now_ns() + R7_PTY_TIMEOUT_NS
     let chunk: [u8; 256] = [0u8; 256]
     loop (at: u64 = 0u64) {
@@ -229,7 +229,7 @@ priv fn r7_expect_enter(
 }
 
 priv fn r7_wait_byte_or_exit(fd: i32, pid: i32, want: u8, mut reaped: bool, mut status: i32) -> bool needs { HostSys, std.os.Libc, std.sys.ProcSys } {
-    if std.os.target_os() >= 2u8 { return false }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return false }
     let deadline: u64 = std.perf.now_ns() + R7_PTY_TIMEOUT_NS
     let buf: [u8; 1] = [0u8]
     loop {
@@ -250,7 +250,7 @@ priv fn r7_wait_byte_or_exit(fd: i32, pid: i32, want: u8, mut reaped: bool, mut 
 }
 
 priv fn r7_drain_master(master: i32, mut tail: std.bytes.Bytes) -> bool needs { std.os.Libc } {
-    if std.os.target_os() >= 2u8 { return false }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return false }
     let chunk: [u8; 4096] = [0u8; 4096]
     let saw_any: bool = false
     loop {
@@ -284,7 +284,7 @@ priv fn r7_drain_until_writable(
     want_quiet: u64,
     step_ms: i32,
 ) -> bool needs { HostSys, std.os.Libc } {
-    if std.os.target_os() >= 2u8 { return false }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return false }
     let deadline: u64 = std.perf.now_ns() + R7_PTY_TIMEOUT_NS
     loop (quiet: u64 = 0u64) {
         if r7_drain_master(master, mut tail) {
@@ -301,7 +301,7 @@ priv fn r7_drain_until_writable(
 }
 
 priv fn r7_fill_chunk(slave: i32, buf: [u8], mut filled_any: bool) -> bool needs { std.os.Libc } {
-    if std.os.target_os() >= 2u8 { return false }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return false }
     loop (writes: u64 = 0u64) {
         if writes >= 8192u64 { break false }
         let got: Result<i64, std.os.Errno> = try std.os.Libc.write(slave, buf)
@@ -324,7 +324,7 @@ priv fn r7_fill_chunk(slave: i32, buf: [u8], mut filled_any: bool) -> bool needs
 }
 
 priv fn r7_fill_pty(slave: i32) -> bool needs { HostSys, std.os.Libc } {
-    if std.os.target_os() >= 2u8 { return false }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return false }
     let saved_res: Result<i32, std.os.Errno> = try std.os.Libc.fcntl(slave, std.os.F_GETFL, 0i32)
     let .Ok(saved_fl) = saved_res else { return false }
     if (try std.os.Libc.fcntl(slave, std.os.F_SETFL, saved_fl | std.os.O_NONBLOCK)) is .Err { .. } {
@@ -363,7 +363,7 @@ priv fn r7_fill_pty(slave: i32) -> bool needs { HostSys, std.os.Libc } {
 }
 
 priv fn r7_pty_child(master: i32, slave: i32, ready_r: i32, ready_w: i32, go_r: i32, go_w: i32) needs { HostSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys, std.r#test.TrapChild } {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let _ = std.r#test.TrapChild.alarm(5u32)
     tty_test_close(master)
     tty_test_close(ready_r)
@@ -394,7 +394,7 @@ priv fn r7_pty_child(master: i32, slave: i32, ready_r: i32, ready_w: i32, go_r: 
 }
 
 priv fn r7_pty_is_raw(slave: i32) -> Option<bool> needs { std.os.Libc } {
-    if std.os.target_os() >= 2u8 { return .None }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return .None }
     match (try tty_attrs(slave)) {
         .Ok(attrs) => .Some(tty_lflag_is_raw(attrs)),
         .Err(std.os.Errno { .. }) => .None,
@@ -402,7 +402,7 @@ priv fn r7_pty_is_raw(slave: i32) -> Option<bool> needs { std.os.Libc } {
 }
 
 priv fn r7_pty_has_nonblock(fd: i32) -> bool needs { std.os.Libc } {
-    if std.os.target_os() >= 2u8 { return false }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return false }
     if (try std.os.Libc.fcntl(fd, std.os.F_GETFL, 0i32)) is .Ok(fl) {
         (fl & std.os.O_NONBLOCK) != 0i32
     } else {
@@ -411,7 +411,7 @@ priv fn r7_pty_has_nonblock(fd: i32) -> bool needs { std.os.Libc } {
 }
 
 priv fn r7_wait_exit(pid: i32, mut reaped: bool, mut status: i32) -> bool needs { HostSys, std.os.Libc, std.sys.ProcSys } {
-    if std.os.target_os() >= 2u8 { return false }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return false }
     let deadline: u64 = std.perf.now_ns() + R7_PTY_TIMEOUT_NS
     loop {
         if r7_try_reap(pid, mut status) {
@@ -435,7 +435,7 @@ priv fn r7_pty_parent(
     drain_before_cont: bool,
     mut reaped: bool,
 ) -> i32 needs { HostSys, std.os.Libc, std.sys.ProcSys } {
-    if std.os.target_os() >= 2u8 { return -1i32 }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return -1i32 }
     let status: i32 = 0i32
     if !r7_wait_byte_or_exit(ready_r, pid, 69u8, mut reaped, mut status) {
         return if reaped { 100_000i32 + status } else { 1i32 }
@@ -538,7 +538,7 @@ priv fn r7_pty_parent(
 }
 
 priv fn r7_pty_signal_during_blocked_close(sig: i32, drain_before_cont: bool) -> i32 needs { HostSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys, std.r#test.TrapChild } fails { std.os.Errno } {
-    if std.os.target_os() >= 2u8 { return 0i32 }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return 0i32 }
     let (master, peer) = tty_open_pty_master_and_path()?
     defer { tty_test_close(master) }
     let slave: i32 = std.os.Libc.open(peer, std.os.O_RDWR | tty_o_noctty(), 0u32)?
@@ -577,7 +577,7 @@ priv fn r7_pty_signal_during_blocked_close(sig: i32, drain_before_cont: bool) ->
 }
 
 test "r7 SIGTERM and SIGINT interrupting Host.close during a blocked PTY write restore modes and cursor" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { HostSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys, std.r#test.TrapChild } {
         let term_rc: i32 = try { r7_pty_signal_during_blocked_close(std.os.SIGTERM, true)? } catch { std.os.Errno { code } => -100i32 - code }
         let int_rc: i32 = try { r7_pty_signal_during_blocked_close(std.os.SIGINT, true)? } catch { std.os.Errno { code } => -100i32 - code }
@@ -591,7 +591,7 @@ test "r7 SIGTERM and SIGINT interrupting Host.close during a blocked PTY write r
 }
 
 priv fn r9_exit_crash_snap_sigsegv() -> i32 needs { HostSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys, std.sys.Env, std.sys.Fs, std.mem.Arena, std.r#test.TrapChild } fails { std.os.Errno } {
-    if std.os.target_os() >= 2u8 { return 0i32 }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return 0i32 }
     let raw_fd: i32 = r7_open_temp_fd()?
     if raw_fd < 0i32 { return 1i32 }
     let fd: std.os.Fd = std.os.from_raw(raw_fd)
@@ -637,7 +637,7 @@ priv fn r9_exit_crash_snap_sigsegv() -> i32 needs { HostSys, std.os.Libc, std.os
 }
 
 test "r9 ExitCleanup delivers >8192-byte crash_snaps on SIGSEGV via blood_restore_abnormal_exit_async" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { HostSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys, std.sys.SystemEnv, std.sys.SystemFs, std.mem.Arena, std.r#test.TrapChild } {
         let rc: i32 = try { r9_exit_crash_snap_sigsegv()? } catch { std.os.Errno { code } => -100i32 - code }
         assert rc == 0i32
@@ -645,7 +645,7 @@ test "r9 ExitCleanup delivers >8192-byte crash_snaps on SIGSEGV via blood_restor
 }
 
 priv fn r11_pty_resume_child(master: i32, slave: i32, ready_r: i32, ready_w: i32) needs { HostSys, TermWakeCtlSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys, std.r#test.TrapChild } {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let _ = std.r#test.TrapChild.alarm(5u32)
     tty_test_close(master)
     tty_test_close(ready_r)
@@ -719,7 +719,7 @@ priv fn r11_pty_resume_parent(
     before_flags: i32,
     mut reaped: bool,
 ) -> i32 needs { HostSys, std.os.Libc, std.sys.ProcSys } {
-    if std.os.target_os() >= 2u8 { return -1i32 }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return -1i32 }
     let status: i32 = 0i32
     if !r7_wait_byte_or_exit(ready_r, pid, 69u8, mut reaped, mut status) {
         return if reaped { 100_000i32 + status } else { 1i32 }
@@ -741,7 +741,7 @@ priv fn r11_pty_resume_parent(
         let _ = r7_drain_master(master, mut tail)
         // Linux n_tty reserves 1536 bytes of OPOST headroom in cooked mode; filling in raw mode
         // and restoring cooked termios ensures switching back to raw on resume leaves 0 bytes free.
-        let req: u64 = if std.os.linux() { 0x5402u64 } else { 0x8048_7414u64 }
+        let req: u64 = if std.os.linux() { 0x5402u64 } else if std.os.freebsd() { 0x802c_7414u64 } else { 0x8048_7414u64 }
         let raw_copy: std.os.SockValue = raw_attrs
         let cooked_copy: std.os.SockValue = cooked_attrs
         let filled_raw: bool = if (try std.os.Libc.ioctl(slave, req, mut raw_copy)) is .Ok { .. } {
@@ -797,7 +797,7 @@ priv fn r11_pty_resume_parent(
 }
 
 priv fn r11_pty_resume_backpressure() -> i32 needs { HostSys, TermWakeCtlSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys, std.r#test.TrapChild } fails { std.os.Errno } {
-    if std.os.target_os() >= 2u8 { return 0i32 }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return 0i32 }
     let (master, peer) = tty_open_pty_master_and_path()?
     defer { tty_test_close(master) }
     let slave: i32 = std.os.Libc.open(peer, std.os.O_RDWR | tty_o_noctty(), 0u32)?
@@ -828,7 +828,7 @@ priv fn r11_pty_resume_backpressure() -> i32 needs { HostSys, TermWakeCtlSys, st
 }
 
 test "r11 SIGCONT resume replay failure under PTY backpressure surfaces ETIMEDOUT and closes bounded" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { HostSys, TermWakeCtlSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys, std.r#test.TrapChild } {
         let rc: i32 = try { r11_pty_resume_backpressure()? } catch { std.os.Errno { code } => -100i32 - code }
         assert rc == 0i32

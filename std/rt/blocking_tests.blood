@@ -51,7 +51,7 @@ test "blocking_done: decrements live without mapping pool page when ROOT_POOL_PA
     blocking_done_at(0u64, live)
     assert std.rt.atomic_load_at<u64>(live, std.sync.Ordering.SeqCst) == ((7u64 << 32u64) | 1u64)
 
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     std.rt.atomic_store_at<u64>(live, (5u64 << 32u64) | 2u64, std.sync.Ordering.SeqCst)
     let status: i32 = provide { std.test.TrapChild } {
         std.test.run_child(|| -> () {
@@ -337,7 +337,7 @@ priv fn rtb_help_own_child() {
 }
 
 test "blocking_help_own: wakes external waiter before executing inline job" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let status: i32 = provide { std.test.TrapChild } {
         std.test.run_child(|| -> () { rtb_help_own_child() })?
     }
@@ -390,7 +390,7 @@ test "blocking_done_trap records trap without mapping page, blocking_wait re-tra
     let cell: u64 = rtb_zero_buf(8u64)
     defer { rt_free(cell); rt_free(live) }
 
-    if std.os.target_os() == 0u8 || std.os.target_os() == 1u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         std.rt.atomic_store_at<u64>(live, 1u64, std.sync.Ordering.SeqCst)
         let st_nomap: i32 = provide { std.test.TrapChild } {
             std.test.run_child(|| -> () {
@@ -423,7 +423,7 @@ test "blocking_done_trap records trap without mapping page, blocking_wait re-tra
     // Unfinished boxed join re-traps instead of waiting forever (exit 101 in Program mode).
     std.rt.atomic_store_at<u64>(cell, 0u64, std.sync.Ordering.SeqCst)
     std.rt.atomic_store_at<u64>(live, 1u64 | (TRAP_ASSERTION_FAILED.to_u64() << LIVE_TRAP_SHIFT), std.sync.Ordering.SeqCst)
-    if std.os.target_os() == 0u8 || std.os.target_os() == 1u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         let st: i32 = provide { std.test.TrapChild } {
             std.test.run_child(|| -> () { blocking_wait(live, cell, 1u64) })?
         }
@@ -541,7 +541,7 @@ priv fn blocking_cancel_wake_child() {
 }
 
 test "blocking_done_trap wakes CancelToken.wait on first trap before live reaches zero" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let status: i32 = provide { std.test.TrapChild } {
         std.test.run_child(|| -> () { blocking_cancel_wake_child() })?
     }
@@ -747,7 +747,7 @@ priv fn rtb_producer_progress_child() {
 }
 
 test "blocking_fork: a configurable cap, and a full queue refuses with Overloaded so the producer runs its job instead of parking" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let status: i32 = provide { std.test.TrapChild } {
         std.test.run_child(|| -> () { rtb_producer_progress_child() })?
     }
@@ -818,7 +818,7 @@ priv fn rtb_abort_exit_progress_child() {
 }
 
 test "R5 P1-1: blocking_worker_abort_exit marks BLK_SPAWN_FAIL_OFF and wakes waiters when queued exceeds idle" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let status: i32 = provide { std.test.TrapChild } {
         std.test.run_child(|| -> () { rtb_abort_exit_progress_child() })?
     }

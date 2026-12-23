@@ -1797,7 +1797,7 @@ test "copied external, shared parent, and symlinked .blood stores cannot redirec
         // before opening (preventing both false-greens and mutating A's store), while
         // `query_v2_root_from` also refuses to redirect to A. Parent-dir symlinks (`alias_a -> a`)
         // stay anchored to A, and external symlinks stay authoritative when passed explicitly.
-        if std.os.target_os() < 2u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             let b_sym = "$dir/b_sym"
             let b_dot = "$dir/b_dot"
             let b_dang = "$dir/b_dang"
@@ -2007,7 +2007,7 @@ test "explicit --db or BLOOD_DB warns on stderr only when redirecting across dis
         assert qv2_capture_root_warn(mut disk, chk, ext, "main", false, argv_env, b)? == (canon_b.clone(), "", "")
 
         // Symlink aliases to A stay silent; symlink alias to B still warns with canonical roots.
-        if std.os.target_os() < 2u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             let alias_a = "$dir/alias_a"
             let alias_b = "$dir/alias_b"
             kf_make_symlink(a, alias_a)?
@@ -2192,7 +2192,7 @@ test "load member hint on Mem walks no sibling directories and Command.Load root
 }
 
 priv extern service Qv2HintPosix {
-    @target(os = "linux", os = "macos") fn mkfifo(path: str, mode: u32) -> i32 fails { std.os.Errno } = "mkfifo";
+    @target(os = "linux", os = "macos", os = "freebsd") fn mkfifo(path: str, mode: u32) -> i32 fails { std.os.Errno } = "mkfifo";
 }
 
 test "load member hint rejects special files and symlinked members and sanitizes control paths" {
@@ -2211,7 +2211,7 @@ test "load member hint rejects special files and symlinked members and sanitizes
         let db = "$dir/store"
         let ws_canon = cli_path_key(checkout_dir_key(disk, ws.clone()) ?? ws.clone())
 
-        if std.os.target_os() < 2u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             // Writerless FIFOs at target package.blood, target workspace.blood, and an ancestor
             // workspace.blood return .None without opening or blocking.
             std.os.mkdir_all("$ws/pkg/fifo-pkg")?
@@ -4223,7 +4223,7 @@ test "load --stage-only populates a cold head without checking, keeps --frozen s
 }
 
 priv extern service StagedPosix {
-    @target(os = "linux", os = "macos") fn symlink(target: str, linkpath: str) -> i32 fails { std.os.Errno } = "symlink";
+    @target(os = "linux", os = "macos", os = "freebsd") fn symlink(target: str, linkpath: str) -> i32 fails { std.os.Errno } = "symlink";
 }
 
 priv struct StagedHookState {

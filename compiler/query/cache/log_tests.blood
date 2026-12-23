@@ -1956,7 +1956,7 @@ test "u09: source rotation removes retired base; borrower reopens cleanly and ke
 
     // 4. On POSIX, an already-mapped borrower keeps reading uncached base blocks and ordinals
     //    from the unlinked inodes while a fresh open_cache misses cleanly.
-    if std.os.target_os() < 2u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         provide { std.os.Libc, std.sys.SystemFs } {
             let tmp = provide { std.sys.SystemEnv } { std.sys.Env.var("TMPDIR") } ?? "/tmp"
             let root = std.os.temp_dir(if tmp.len != 0u64 { tmp } else { "/tmp" }, "b2_u09_borrow_rot")?
@@ -2745,7 +2745,7 @@ test "pack_map_append_span checks bounds, closed precedence, and SystemFs slab r
         }
     }
 
-    if std.os.target_os() < 2u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         provide { std.os.Libc, std.sys.SystemFs } {
             let tmp = provide { std.sys.SystemEnv } { std.sys.Env.var("TMPDIR") } ?? "/tmp"
             let root = std.os.temp_dir(if tmp.len != 0u64 { tmp } else { "/tmp" }, "b2_pmap_span")?

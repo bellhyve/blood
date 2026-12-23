@@ -246,7 +246,8 @@ priv fn link_decorate_cc_stderr(prog: str, cc_target: Option<Target>, move stder
 
 /// Run a link helper command and encode its exit status as a `LinkFault`. Exit-0 stderr is
 /// rejected with exit `1` when [[stderr_has_stack_frame_overflow]] matches; otherwise it is always
-/// forwarded to stderr, never stdout, so `--json` output stays clean. With `cc_target`, spawn
+/// forwarded to stderr (less [[link_drop_freebsd_crt_icf_warnings]] on FreeBSD), never stdout, so
+/// `--json` output stays clean. With `cc_target`, spawn
 /// and failure paths append the cc prerequisite hint for `cmd.program`.
 priv fn link_run_tool(
     cmd: std.sys.Command, at: str, cc_target: Option<Target>,
@@ -275,7 +276,20 @@ priv fn link_run_tool(
     if stderr_has_stack_frame_overflow(stderr) {
         fail LinkFault.Cc { at: at.clone(), exit: 1u32, stderr: link_decorate_cc_stderr(cmd.program, cc_target, move stderr) }
     }
-    if stderr != "" { std.os.eprint(stderr) ?? () }
+    let shown: str = if std.os.freebsd() { link_drop_freebsd_crt_icf_warnings(stderr) } else { stderr }
+    if shown != "" { std.os.eprint(shown) ?? () }
+}
+
+/// `stderr` without lld's `--icf=safe` warning about FreeBSD's own `/usr/lib/crt*.o`, whose
+/// `.llvm_addrsig` index the base system's `objcopy` zeroed. lld keeps those sections whole, every
+/// Release link would repeat the line, and nobody building a program can act on it.
+priv fn link_drop_freebsd_crt_icf_warnings(stderr: str) -> str {
+    let kept: Vec<str> = []
+    for line in std.text.split(stderr, "\n") {
+        if line.contains("warning: /usr/lib/") && line.contains("crt") && line.contains("--icf=safe conservatively ignores SHT_LLVM_ADDRSIG") { continue }
+        kept.push(line.clone())
+    }
+    std.text.join(kept, "\n")
 }
 
 /// Whether `s` is a non-empty string of ASCII decimal digits.

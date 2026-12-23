@@ -564,6 +564,7 @@ priv layer MemProcs: procs.Procs needs { std.sys.Fs } {
 }
 
 test "a snapshot run reads /proc and prints escaped plain text and valid JSON" {
+    if std.os.freebsd() { return }
     provide {
         std.sys.MemFs, std.sys.Clock.Fixed,
         std.sys.Stdio.Capture, std.sys.Env.Test, terminal.HostSys, std.os.Libc, std.os.ExitCleanup,

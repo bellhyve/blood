@@ -114,6 +114,10 @@ priv fn el_find_clang_in(flavor: std.path.PathFlavor, ov: str, user_profile: str
             v
         }
         else if std.os.target() is std.os.Os.MacOs { ["/usr/bin/clang"] }
+        else if std.os.target() is .FreeBsd {
+            let path = el_path_env(false)
+            [provide { std.os.Libc } { blood.drive_core.freebsd_clang_in(path) }]
+        }
         else {
             let path_raw = el_path_env(false)
             let v = el_versioned_clangs_in(flavor, path_raw)
@@ -331,7 +335,7 @@ priv fn el_link_spec_with(
         ElLinkSpec {
             linker: clang.clone(),
             pre: el_elf_link_flags(elf_lld),
-            post: ["-lm", "-ldl", "-pthread"],
+            post: if host is .X86_64FreeBsd { ["-lm", "-lpthread"] } else { ["-lm", "-ldl", "-pthread"] },
         }
     }
 }

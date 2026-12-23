@@ -43,6 +43,9 @@ pub fn dev_test_direct_host_for(os: std.os.Os, is_aarch64: bool) -> Option<DevBa
 /// is returned as `Invalid` and never becomes an implicit LLVM choice.
 pub fn dev_test_auto_backend() -> AutoDevBackend needs { std.os.Libc } {
     let raw = blood.drive_core.env_text("BLOOD_DEV_BACKEND")
+    if std.os.target() is .FreeBsd {
+        return if dev_backend_of(raw) is .Some(_) { .Llvm } else { .Invalid(raw) }
+    }
     let jit_off = blood.drive_core.env_text("BLOOD_DEV_JIT") == "0"
     let lane = provide { std.sys.SystemEnv } { std.sys.env_knob("TEST_VM") } ?? ""
     let host = provide { std.sys.SystemEnv } { std.os.host_arch() }

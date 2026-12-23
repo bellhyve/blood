@@ -1,0 +1,309 @@
+S1190	OFF	ok	high	Linux inotify PAL; non-Linux fallback ENOSYS/false/-1; FreeBSD watcher uses kqueue, not inotify
+S1191	OFF	ok	high	Linux inotify PAL; non-Linux fallback ENOSYS/false/-1; FreeBSD watcher uses kqueue, not inotify
+S1192	OFF	ok	high	Linux inotify PAL; non-Linux fallback ENOSYS/false/-1; FreeBSD watcher uses kqueue, not inotify
+S1193	OFF	ok	high	Linux inotify PAL; non-Linux fallback ENOSYS/false/-1; FreeBSD watcher uses kqueue, not inotify
+S1194	OFF	ok	high	Linux inotify PAL; non-Linux fallback ENOSYS/false/-1; FreeBSD watcher uses kqueue, not inotify
+S1195	OFF	ok	high	Linux inotify PAL; non-Linux fallback ENOSYS/false/-1; FreeBSD watcher uses kqueue, not inotify
+S1196	OFF	ok	high	Linux inotify PAL; non-Linux fallback ENOSYS/false/-1; FreeBSD watcher uses kqueue, not inotify
+S1197	OFF	ok	high	Linux inotify PAL; non-Linux fallback ENOSYS/false/-1; FreeBSD watcher uses kqueue, not inotify
+S1198	OFF	ok	high	Linux inotify guard helper; non-Linux fallback keeps feature absent; FreeBSD uses kqueue watcher
+S1199	OFF	ok	high	Linux inotify guard helper; non-Linux fallback keeps feature absent; FreeBSD uses kqueue watcher
+S1200	OFF	ok	high	Linux inotify guard helper; non-Linux fallback keeps feature absent; FreeBSD uses kqueue watcher
+S1201	OFF	ok	high	Linux inotify guard helper; non-Linux fallback keeps feature absent; FreeBSD uses kqueue watcher
+S1202	OFF	ok	high	Linux inotify guard helper; non-Linux fallback keeps feature absent; FreeBSD uses kqueue watcher
+S1203	OFF	ok	high	Linux inotify guard helper; non-Linux fallback keeps feature absent; FreeBSD uses kqueue watcher
+S1204	OFF	ok	high	Linux inotify guard helper; non-Linux fallback keeps feature absent; FreeBSD uses kqueue watcher
+S1205	OFF	ok	high	Linux inotify guard helper; non-Linux fallback keeps feature absent; FreeBSD uses kqueue watcher
+S1206	OFF	ok	high	Linux inotify guard helper; non-Linux fallback keeps feature absent; FreeBSD uses kqueue watcher
+S1207	OFF	ok	high	Linux inotify guard helper; non-Linux fallback keeps feature absent; FreeBSD uses kqueue watcher
+S1208	OFF	ok	high	Linux inotify guard helper; non-Linux fallback keeps feature absent; FreeBSD uses kqueue watcher
+S1209	OFF	ok	high	Linux inotify guard helper; non-Linux fallback keeps feature absent; FreeBSD uses kqueue watcher
+S1210	OFF	ok	high	Linux inotify guard helper; non-Linux fallback keeps feature absent; FreeBSD uses kqueue watcher
+S1211	OFF	ok	high	Linux inotify guard helper; non-Linux fallback keeps feature absent; FreeBSD uses kqueue watcher
+S1212	OFF	ok	high	Linux inotify guard helper; non-Linux fallback keeps feature absent; FreeBSD uses kqueue watcher
+S1213	OFF	ok	high	Linux inotify guard helper; non-Linux fallback keeps feature absent; FreeBSD uses kqueue watcher
+S1214	NONE	ok	high	Windows IOCP directory-watch PAL; FreeBSD skips Windows-only branch
+S1215	NONE	ok	high	Windows IOCP directory-watch PAL; FreeBSD skips Windows-only branch
+S1216	NONE	ok	high	Windows IOCP directory-watch PAL; FreeBSD skips Windows-only branch
+S1217	NONE	ok	high	Windows IOCP directory-watch PAL; FreeBSD skips Windows-only branch
+S1218	NONE	ok	high	Windows IOCP directory-watch PAL; FreeBSD skips Windows-only branch
+S1219	NONE	ok	high	Windows IOCP directory-watch PAL; FreeBSD skips Windows-only branch
+S1220	NONE	ok	high	Windows IOCP directory-watch PAL; FreeBSD skips Windows-only branch
+S1221	NONE	ok	high	Windows IOCP directory-watch PAL; FreeBSD skips Windows-only branch
+S1222	NONE	ok	high	Windows IOCP directory-watch PAL; FreeBSD skips Windows-only branch
+S1223	NONE	ok	high	Windows IOCP directory-watch PAL; FreeBSD skips Windows-only branch
+S1224	NONE	ok	high	Windows IOCP directory-watch PAL; FreeBSD skips Windows-only branch
+S1225	NONE	ok	high	Windows IOCP directory-watch PAL; FreeBSD skips Windows-only branch
+S1226	NONE	ok	high	Windows IOCP directory-watch PAL; FreeBSD skips Windows-only branch
+S1227	OFF	ok	high	Linux inotify extern service (@target linux); absent on FreeBSD; kqueue watcher instead
+S1228	NONE	ok	high	Windows watch extern service (@target windows); FreeBSD skips Windows-only declaration
+S1229	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1230	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1231	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1232	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1233	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1234	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1235	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1236	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1237	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1238	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1239	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1240	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1241	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1242	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1243	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1244	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1245	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1246	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1247	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1248	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1249	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1250	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1251	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1252	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1253	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1254	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1255	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1256	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1257	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1258	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1259	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1260	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1261	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1262	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1263	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1264	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1265	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1266	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1267	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1268	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1269	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1270	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1271	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1272	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1273	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1274	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1275	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1276	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1277	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1278	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1279	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1280	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1281	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1282	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1283	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1284	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1285	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1286	NONE	ok	high	Windows-only PAL/helper; FreeBSD takes existing non-Windows ENOSYS/None/false fallback
+S1287	NONE	ok	high	Windows host extern service (@target windows); FreeBSD skips Windows-only declaration
+S1288	NONE	ok	high	Windows host extern service (@target windows); FreeBSD skips Windows-only declaration
+S1289	NONE	ok	high	Windows console/helper function; FreeBSD takes non-Windows fallback
+S1290	NONE	ok	high	Windows console/helper function; FreeBSD takes non-Windows fallback
+S1291	NONE	ok	high	Windows console/helper function; FreeBSD takes non-Windows fallback
+S1292	NONE	ok	high	Windows console/helper function; FreeBSD takes non-Windows fallback
+S1293	NONE	ok	high	Windows console/helper function; FreeBSD takes non-Windows fallback
+S1294	NONE	ok	high	Windows console/helper function; FreeBSD takes non-Windows fallback
+S1295	NONE	ok	high	Windows console/helper function; FreeBSD takes non-Windows fallback
+S1296	NONE	ok	high	Windows console/helper function; FreeBSD takes non-Windows fallback
+S1297	POSIX	ok	high	Public non-Windows default returns true; FreeBSD joins Linux/macOS VT-enabled behavior
+S1298	POSIX	ok	high	Public non-Windows default returns true; FreeBSD joins Linux/macOS VT-enabled behavior
+S1299	NONE	ok	high	Windows-only host helper; FreeBSD takes existing non-Windows ENOSYS/return fallback
+S1300	NONE	ok	high	Windows-only host helper; FreeBSD takes existing non-Windows ENOSYS/return fallback
+S1301	NONE	ok	high	Windows-only host helper; FreeBSD takes existing non-Windows ENOSYS/return fallback
+S1302	NONE	ok	high	Windows-only host helper; FreeBSD takes existing non-Windows ENOSYS/return fallback
+S1303	NONE	ok	high	Windows-only host helper; FreeBSD takes existing non-Windows ENOSYS/return fallback
+S1304	NONE	ok	high	Windows-only host helper; FreeBSD takes existing non-Windows ENOSYS/return fallback
+S1305	NONE	ok	high	Windows-only kernel service/helper; FreeBSD skips Windows branch
+S1306	NONE	ok	high	Windows-only kernel service/helper; FreeBSD skips Windows branch
+S1307	NONE	ok	high	Windows-only kernel service/helper; FreeBSD skips Windows branch
+S1308	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1309	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1310	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1311	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1312	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1313	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1314	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1315	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1316	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1317	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1318	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1319	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1320	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1321	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1322	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1323	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1324	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1325	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1326	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1327	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1328	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1329	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1330	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1331	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1332	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1333	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1334	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1335	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1336	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1337	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1338	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1339	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1340	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1341	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1342	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1343	NONE	ok	high	Windows Winsock extern service (@target windows); FreeBSD skips Windows-only declaration
+S1344	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/no-op fallback
+S1345	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/no-op fallback
+S1346	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/no-op fallback
+S1347	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/no-op fallback
+S1348	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/no-op fallback
+S1349	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/no-op fallback
+S1350	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/no-op fallback
+S1351	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/no-op fallback
+S1352	NONE	ok	high	Inside Windows-only multicast helper; FreeBSD returns ENOSYS before reaching; hardcodes Os.Windows enum
+S1353	NONE	ok	high	Inside Windows-only interface-list helper; FreeBSD skips; hardcodes Os.Windows enum
+S1354	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/no-op fallback
+S1355	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/no-op fallback
+S1356	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/no-op fallback
+S1357	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/no-op fallback
+S1358	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/no-op fallback
+S1359	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/no-op fallback
+S1360	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/no-op fallback
+S1361	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/no-op fallback
+S1362	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/no-op fallback
+S1363	NONE	ok	high	Windows Winsock-only helper; FreeBSD takes existing non-Windows ENOSYS/no-op fallback
+S1364	NONE	ok	high	Windows WSAPoll helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1365	NONE	ok	high	Windows WSAPoll helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1366	NONE	ok	high	Windows WSAPoll helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1367	NONE	ok	high	Windows WSAPoll helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1368	NONE	ok	high	Windows WSAPoll helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1369	NONE	ok	high	Windows WSAPoll helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1370	NONE	ok	high	Windows WSAPoll helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1371	NONE	ok	high	Windows WSAPoll helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1372	NONE	ok	high	Windows WSAPoll helper; FreeBSD takes existing non-Windows ENOSYS/false fallback
+S1373	NONE	ok	high	Windows console-signal service/helper; FreeBSD skips Windows-only branch
+S1374	NONE	ok	high	Windows console-signal service/helper; FreeBSD skips Windows-only branch
+S1375	NONE	ok	high	Windows console-signal service/helper; FreeBSD skips Windows-only branch
+S1376	NONE	ok	high	Windows console-signal service/helper; FreeBSD skips Windows-only branch
+S1377	NONE	ok	high	Windows console-signal service/helper; FreeBSD skips Windows-only branch
+S1378	NONE	ok	high	Windows console-signal service/helper; FreeBSD skips Windows-only branch
+S1379	NONE	ok	high	Windows console-signal service/helper; FreeBSD skips Windows-only branch
+S1380	NONE	ok	high	Windows CryptoAPI root-store service/helper; FreeBSD takes non-Windows ENOSYS/None fallback
+S1381	NONE	ok	high	Windows CryptoAPI root-store service/helper; FreeBSD takes non-Windows ENOSYS/None fallback
+S1382	NONE	ok	high	Windows CryptoAPI root-store service/helper; FreeBSD takes non-Windows ENOSYS/None fallback
+S1383	NONE	ok	high	Windows CryptoAPI root-store service/helper; FreeBSD takes non-Windows ENOSYS/None fallback
+S1384	NONE	ok	high	Windows CryptoAPI root-store service/helper; FreeBSD takes non-Windows ENOSYS/None fallback
+S1385	NONE	ok	high	Windows CryptoAPI root-store service/helper; FreeBSD takes non-Windows ENOSYS/None fallback
+S1386	NONE	ok	high	Windows CryptoAPI root-store service/helper; FreeBSD takes non-Windows ENOSYS/None fallback
+S1387	NONE	ok	high	Windows CryptoAPI root-store service/helper; FreeBSD takes non-Windows ENOSYS/None fallback
+S1388	NONE	ok	high	Windows CryptoAPI root-store service/helper; FreeBSD takes non-Windows ENOSYS/None fallback
+S1389	NONE	ok	high	Windows CryptoAPI root-store service/helper; FreeBSD takes non-Windows ENOSYS/None fallback
+S1390	NONE	ok	high	Windows CryptoAPI root-store service/helper; FreeBSD takes non-Windows ENOSYS/None fallback
+S1391	OFF	ok	high	Linux epoll/eventfd helper (EpollSys target linux); FreeBSD kqueue backend does not call it; fallback correct
+S1392	OFF	ok	high	Linux epoll/eventfd helper (EpollSys target linux); FreeBSD kqueue backend does not call it; fallback correct
+S1393	OFF	ok	high	Linux epoll/eventfd helper (EpollSys target linux); FreeBSD kqueue backend does not call it; fallback correct
+S1394	OWN	wrong	high	kevent64 is Darwin-only; FreeBSD kevent(2) uses struct kevent (64B, ext[4]) and EV_RECEIPT=0x40, sys/sys/event.h
+S1395	DARWIN	ok	high	Non-Linux else arm zeroes EpollShape; correct for FreeBSD kqueue (Linux epoll layout unused)
+S1396	OWN	wrong	high	Dispatch lacks FreeBSD kqueue arm; FreeBSD kqueue(2) same signature (sys/sys/event.h); KqueueSys is @target(os:macos)
+S1397	OWN	wrong	high	FreeBSD needs own kqueue arm; KqueueSys is @target(os:macos); kqueue(2) exists in sys/sys/event.h
+S1398	NONE	ok	high	Windows-only early return; FreeBSD proceeds to POSIX fcntl FD_CLOEXEC loop
+S1399	NONE	ok	high	Wasm-only early return; FreeBSD proceeds to POSIX fcntl FD_CLOEXEC loop
+S1400	OFF	ok	high	Linux epoll_ctl helper (EpollSys target linux); FreeBSD uses kqueue/kevent not epoll; ENOSYS fallback correct
+S1401	OWN	wrong	high	kevent64 absent on FreeBSD; kevent(2) with struct kevent, EVFILT_READ=-1, EVFILT_WRITE=-2, EV_RECEIPT=0x40, sys/sys/event.h
+S1402	OFF	ok	high	Linux epoll_wait helper (EpollSys target linux); FreeBSD uses kqueue/kevent not epoll; ENOSYS fallback correct
+S1403	OWN	wrong	high	kevent64 absent on FreeBSD; kevent(2) waits on struct kevent (64B, ext[4]) with timespec, sys/sys/event.h
+S1404	NONE	ok	high	Windows-only register arm; FreeBSD skips it; kqueue/kevent arm needed elsewhere
+S1405	OWN	wrong	high	Dispatch lacks FreeBSD kqueue register arm; FreeBSD kevent(2) EV_ADD, EVFILT_READ=-1, EVFILT_WRITE=-2, sys/sys/event.h
+S1406	OWN	wrong	high	MacOs arm calls KqueueSys/darwin_register (kevent64, macos-only); FreeBSD needs kevent(2) register, sys/sys/event.h
+S1407	OWN	wrong	high	kevent64 absent on FreeBSD; kevent(2)/struct kevent, EV_ADD=1, EV_DELETE=2, EV_CLEAR=0x20, sys/sys/event.h
+S1408	NONE	ok	high	Windows-only modify arm; FreeBSD skips it; kqueue/kevent arm needed elsewhere
+S1409	OWN	wrong	high	Dispatch lacks FreeBSD kqueue modify arm; FreeBSD kevent(2) EV_ADD/EV_DELETE/EV_CLEAR, struct kevent, sys/sys/event.h
+S1410	OWN	wrong	high	MacOs arm calls darwin_modify/kevent64; FreeBSD needs kevent(2)/struct kevent modify, sys/sys/event.h
+S1411	NONE	ok	high	Windows-only deregister arm; FreeBSD skips it; kqueue/kevent arm needed elsewhere
+S1412	OWN	wrong	high	Dispatch lacks FreeBSD kqueue deregister arm; FreeBSD kevent(2) EV_DELETE on struct kevent, sys/sys/event.h
+S1413	OWN	wrong	high	MacOs arm calls darwin_forget/kevent64; FreeBSD needs kevent(2) EV_DELETE, struct kevent, sys/sys/event.h
+S1414	OWN	wrong	high	Dispatch lacks FreeBSD kqueue wait arm; FreeBSD kevent(2) with struct kevent (ext[4]) and timespec, sys/sys/event.h
+S1415	OWN	wrong	high	MacOs arm calls darwin_wait using Kevent64/kevent64_64; FreeBSD needs kevent(2) wait with struct kevent, sys/sys/event.h
+S1416	NONE	ok	high	Windows WSAPoll wait arm; FreeBSD skips it; kqueue/kevent arm needed elsewhere
+S1417	OFF	ok	high	Linux eventfd close only; FreeBSD kqueue wake uses EVFILT_USER not WAKE_KIND_EVENTFD; branch skipped
+S1418	NONE	ok	high	Windows Winsock waker close; FreeBSD kqueue wake path skips Windows-only branch
+S1419	OWN	wrong	high	Dispatch lacks FreeBSD kqueue wake arm; FreeBSD EVFILT_USER=-11 (not -10) via kevent(2), sys/sys/event.h
+S1420	OWN	wrong	high	MacOs arm registers EVFILT_USER via kevent64/KqueueSys(macos); FreeBSD needs kevent(2), EVFILT_USER=-11, sys/sys/event.h
+S1421	NONE	ok	high	Windows Winsock waker attach; FreeBSD skips Windows branch
+S1422	OFF	ok	high	Linux eventfd trigger only (EpollSys target linux); FreeBSD kqueue EVFILT_USER path does not use it
+S1423	OWN	wrong	high	MacOs arm triggers via kevent64; FreeBSD requires EVFILT_USER=-11 and kevent(2), NOTE_TRIGGER=0x01000000, sys/sys/event.h
+S1424	NONE	ok	high	Windows Winsock wake trigger; FreeBSD kqueue path skips Windows branch
+S1425	NONE	ok	high	Windows Poll.open branch; FreeBSD takes else and opens kqueue via poll_open_raw
+S1426	NONE	ok	high	Windows close branch; FreeBSD takes else (clear regs, release wake, close kqueue fd)
+S1427	DARWIN	ok	high	Non-Linux arm returns POLL_BATCH=64; FreeBSD kqueue wait batch is 64
+S1428	NONE	ok	high	Windows-only read_raw branch; FreeBSD uses POSIX read loop
+S1429	POSIX	ok	high	FreeBSD takes non-Windows POSIX arm and calls actions_destroy
+S1430	POSIX	ok	high	FreeBSD takes non-Wasm POSIX arm and calls actions_destroy
+S1431	NONE	ok	high	Windows-only wait_blocking early return; FreeBSD uses POSIX waitpid path
+S1432	NONE	ok	high	Wasm-only wait_blocking early return; FreeBSD uses POSIX waitpid path
+S1433	POSIX	ok	high	FreeBSD takes non-Windows POSIX arm and calls SleepSys.usleep
+S1434	POSIX	ok	high	FreeBSD takes non-Wasm POSIX arm and calls SleepSys.usleep
+S1435	POSIX	ok	high	FreeBSD falls through to POSIX usleep path; Windows/Wasm/zero case returns
+S1436	NONE	ok	high	Wasm-only ENOSYS branch; FreeBSD uses POSIX io_read_posix
+S1437	NONE	ok	high	Windows-only branch; FreeBSD uses POSIX io_read_posix
+S1438	NONE	ok	high	Windows-only PipeChild.pid branch; FreeBSD uses POSIX child.phase
+S1439	NONE	ok	high	Windows-only ENOSYS guard in POSIX write loop; FreeBSD proceeds POSIX
+S1440	NONE	ok	high	Wasm-only ENOSYS guard in POSIX write loop; FreeBSD proceeds POSIX
+S1441	NONE	ok	high	Wasm-only ENOSYS branch; FreeBSD uses POSIX PipeChild.write_all
+S1442	NONE	ok	high	Windows-only wit_pipe_write_all branch; FreeBSD uses POSIX PipeChild.write_all
+S1443	NONE	ok	high	Windows-only ENOSYS guard in POSIX pipe_poll_read; FreeBSD proceeds POSIX poll
+S1444	NONE	ok	high	Wasm-only ENOSYS guard in POSIX pipe_poll_read; FreeBSD proceeds POSIX poll
+S1445	NONE	ok	high	Windows-only ENOSYS guard in win_pipe_read_stream; FreeBSD skips Windows helper
+S1446	NONE	ok	high	Wasm-only ENOSYS branch; FreeBSD uses POSIX pipe_read_posix
+S1447	NONE	ok	high	Windows-only win_pipe_read_stream branch; FreeBSD uses POSIX pipe_read_posix
+S1448	NONE	ok	high	Wasm-only return; FreeBSD uses POSIX close_stdin path
+S1449	NONE	ok	high	Windows-only stdin close; FreeBSD uses POSIX close_stdin path
+S1450	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX pipe/spawn path
+S1451	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX pipe/spawn path
+S1452	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX pipe/spawn path
+S1453	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX pipe/spawn path
+S1454	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX pipe/spawn path
+S1455	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX pipe/spawn path
+S1456	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX pipe/spawn path
+S1457	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX pipe/spawn path
+S1458	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX pipe/spawn path
+S1459	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX pipe/spawn path
+S1460	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX pipe/spawn path
+S1461	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX pipe/spawn path
+S1462	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX spawn/path
+S1463	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX spawn/path
+S1464	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX spawn/path
+S1465	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX spawn/path
+S1466	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX spawn/path
+S1467	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX spawn/path
+S1468	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX spawn/path
+S1469	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX spawn/path
+S1470	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX spawn/path
+S1471	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX spawn/path
+S1472	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX spawn/path
+S1473	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX spawn/path
+S1474	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX spawn/path
+S1475	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX spawn/path
+S1476	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX spawn/path
+S1477	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX spawn/path
+S1478	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX spawn/path
+S1479	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX spawn/path
+S1480	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX spawn/path
+S1481	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX spawn/path
+S1482	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX spawn/path
+S1483	POSIX	ok	high	FreeBSD takes non-Windows, non-Wasm POSIX close_stdin arm
+S1484	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX spawn/path
+S1485	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX spawn/path
+S1486	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX spawn/path
+S1487	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX spawn/path
+S1488	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX spawn/path
+S1489	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX spawn/path
+S1490	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX spawn/path
+S1491	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX spawn/path
+S1492	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX spawn/path
+S1493	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX spawn/path
+S1494	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX spawn/path
+S1495	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX spawn/path
+S1496	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX spawn/path
+S1497	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX spawn/path
+S1498	NONE	ok	high	Windows/Wasm-only branch; FreeBSD uses native POSIX spawn/path

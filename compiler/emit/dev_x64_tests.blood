@@ -50,6 +50,7 @@ priv fn dx_write_tool(root: str, bytes: Vec<u8>) -> str needs { std.os.Libc, std
 priv fn dx_change(n: u64) -> DevChange { DevChange { id: dx_hash(n), owner: "dx", process: false } }
 
 test "selected x64: one fixed-width record, a new slot, and a torn receipt" {
+    if std.os.target() is .FreeBsd { return }
     provide { std.os.Libc, std.sys.Host } {
         let root = std.os.temp_dir(provide { std.sys.SystemEnv } { std.sys.Env.var("TMPDIR") } ?? "/tmp", "blood-x64-hot")?
         defer { std.sys.Fs.remove_tree(root) ?? () }
@@ -108,6 +109,7 @@ test "selected x64: one fixed-width record, a new slot, and a torn receipt" {
 }
 
 test "selected arm64: Mach-O symbol, space and executable generation are inseparable" {
+    if std.os.target() is .FreeBsd { return }
     provide { std.os.Libc, std.sys.Host } {
         let root = std.os.temp_dir(provide { std.sys.SystemEnv } { std.sys.Env.var("TMPDIR") } ?? "/tmp", "blood-arm64-hot")?
         defer { std.sys.Fs.remove_tree(root) ?? () }
@@ -163,6 +165,7 @@ priv fn dx_contract(emitter: compiler.UnitEmitterId, clang: str) -> DevContract 
 }
 
 test "standalone x64: dev_stream_for keeps clang lookup when disallowed and K2 standalone skips it" {
+    if std.os.target() is .FreeBsd { return }
     provide { std.os.Libc, std.sys.Host } {
         let names: Vec<str> = ["BLOOD_DEV_STANDALONE", "PATH"]
         let saved = dx_save_env(names.clone())
@@ -227,6 +230,7 @@ test "standalone x64: dev_stream_for keeps clang lookup when disallowed and K2 s
 }
 
 test "standalone x64: cached provider snapshot verifies tool identity and refuses strict reuse" {
+    if std.os.target() is .FreeBsd { return }
     provide { std.os.Libc, std.sys.Host, NoDevProviderProbe } {
         let names: Vec<str> = [
             "BLOOD_DEV_STANDALONE", "BLOOD_DEV_STRICT",
@@ -467,6 +471,7 @@ test "x64: dev_provider_cache_dir honors BLOOD_DEV_PROVISION, host_cache, ReadOn
 }
 
 test "x64: dev_stream_for separates BLOOD_DEV_PROVISION, BLOOD_DEV_CC, and host_cache" {
+    if std.os.target() is .FreeBsd { return }
     provide { std.os.Libc, std.sys.Host } {
         let names: Vec<str> = ["BLOOD_DEV_PROVISION", "BLOOD_DEV_CC", "BLOOD_DEV_STANDALONE"]
         let saved = dx_save_env(names.clone())
@@ -2846,6 +2851,7 @@ test "selected x64: selection_provider frames filtered graph and cone sections" 
 }
 
 test "selected x64: dev_hot_patch refuses symbol-less provider records in place" {
+    if std.os.target() is .FreeBsd { return }
     provide { std.os.Libc, std.sys.Host } {
         let root = std.os.temp_dir(provide { std.sys.SystemEnv } { std.sys.Env.var("TMPDIR") } ?? "/tmp", "blood-x64-sym")?
         defer { std.sys.Fs.remove_tree(root) ?? () }

@@ -675,11 +675,11 @@ priv fn checkout_text_save_with(dir: str, policy: blood_core.ContentDigest, cata
             let _ = active.insert(checkout_text_page_key(policy, catalog, fkeys[i], fvals[i]))
         }
     }
-    let target_dir = if std.os.target() is .Linux | .MacOs { checkout_text_trim_posix_dir(dir) } else { dir.clone() }
+    let target_dir = if std.os.target() is .Linux | .MacOs | .FreeBsd { checkout_text_trim_posix_dir(dir) } else { dir.clone() }
     if !checkout_text_ensure_dir(target_dir) {
         return CheckoutWrite { miss: .Some("presentations directory unavailable") }
     }
-    if std.os.target() is .Linux | .MacOs {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         let probe_res: Result<std.os.Fd, std.sys.IoError> = try {
             Result<std.os.Fd, std.sys.IoError>.Ok(std.sys.Fs.open(target_dir, std.sys.OpenHow.ReadNonBlockNoFollow)?)
         } catch {

@@ -271,7 +271,7 @@ pub fn std.os.mkdir_all(path: str) needs { std.os.Libc } fails { std.os.Errno } 
         if (i == end || path.byte(i) == 47) && path.byte(i - 1) != 47 {
             let part: str = path[0..i].clone()
             try {
-                provide { std.sys.FsSys } { std.sys.FsSys.mkdir(part, 511)?; () }
+                std.os.mkdir(part, 511)?
             } catch {
                 std.os.Errno { code } => {
                     if code != std.os.EEXIST || !is_dir_or_link(part) { fail std.os.Errno { code } }

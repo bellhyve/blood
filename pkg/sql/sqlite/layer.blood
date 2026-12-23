@@ -92,7 +92,7 @@ priv fn mem_pool_open_options(options: MemoryOptions) -> Pool fails { sql.Error 
 /// `foreign_keys = ON`, supporting trailing labeled arguments such as
 /// `sql.sqlite.Open(path, readers: 4, busy_ms: 2_000)` as well as partial overrides and `.{}`).
 /// `readers == 0` uses a single writer; `readers > 0` adds read-only WAL connections (falling back
-/// to the writer outside Linux/macOS, when WAL is unavailable, or when the file is not yet
+/// to the writer outside Linux/macOS/FreeBSD, when WAL is unavailable, or when the file is not yet
 /// materialized). Provides both `sql.Db` and `Sqlite`, and closes the pool cleanly on `provide`
 /// exit (rolling back any uncommitted transaction best-effort).
 ///

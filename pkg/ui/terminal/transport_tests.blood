@@ -279,7 +279,7 @@ test "tr_commit_write_some preserves partial progress without duplicating bytes 
 }
 
 test "LocalSession spawns, reads, queries line_mode/echo_state, resizes, sends, and closes on POSIX" {
-    if std.os.target_os() >= 2u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     provide { pty.PtySys, std.os.Libc, std.sys.SleepSys } {
         let session: LocalSession = LocalSession.spawn(
             "/bin/sh",
@@ -847,7 +847,7 @@ test "Authorization header validation rejects empty, edge whitespace, and CTL by
 }
 
 test "LocalSession.poll_read drains 16 KiB without truncation and wait_readable wakes on POSIX" {
-    if std.os.target_os() >= 2u8 {
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
         return
     }
     provide { pty.PtySys, std.os.Libc } {
@@ -893,7 +893,7 @@ test "LocalSession.poll_read drains 16 KiB without truncation and wait_readable 
     }
 }
 test "LocalSession.spawn forwards extra_env overrides to child process" {
-    if std.os.target_os() >= 2u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     provide { pty.PtySys, std.os.Libc } {
         let sess: LocalSession = LocalSession.spawn_with_env(
             "/bin/sh",

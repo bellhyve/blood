@@ -1,4 +1,4 @@
-/// Linux `epoll` and Darwin `kqueue` readiness helpers and cancellable wait slicing.
+/// Linux `epoll` and BSD `kqueue` readiness helpers and cancellable wait slicing.
 namespace std.sys;
 
 /// Whether `errno` from `SYS_epoll_pwait2` means the kernel or seccomp filter does not allow it
@@ -102,8 +102,54 @@ priv fn linux_drain_eventfd(efd: i32) -> bool needs { std.os.EpollSys } {
     }
 }
 
-/// Applies a single `Kevent64` change via `kevent64_one` with `EV_ERROR` receipt; `0` or errno.
-priv fn darwin_kevent_one(kq: i32, change: std.os.Kevent64) -> i32 needs { std.os.KqueueSys } {
+/// Copies a native FreeBSD result into the poller's common event representation.
+priv fn freebsd_kevent_result(ev: std.os.KeventFreeBsd) -> std.os.Kevent64 {
+    std.os.Kevent64 {
+        ident: ev.ident, filter: ev.filter, flags: ev.flags,
+        fflags: ev.fflags, data: ev.data, udata: ev.udata,
+    }
+}
+
+/// Applies changes, collecting only `EV_ERROR` receipts. FreeBSD requests a receipt on each
+/// change; Darwin requests error events for the whole call.
+priv fn kqueue_changes(kq: i32, changes: std.os.KeventBatch8, asked: i32, mut events: std.os.KeventBatch8) -> i32 needs { std.os.KqueueSys } fails { std.os.Errno } {
+    if std.os.target() is .FreeBsd {
+        let zero = std.os.KeventFreeBsd { ident: 0, filter: 0, flags: 0, udata: 0 }
+        let native_changes = std.os.KeventFreeBsdBatch8 { items: [zero; 8] }
+        let native_events = std.os.KeventFreeBsdBatch8 { items: [zero; 8] }
+        for i in 0..asked.to_u64() {
+            let ch = changes.items[i]
+            native_changes.items[i] = std.os.KeventFreeBsd {
+                ident: ch.ident, filter: ch.filter, flags: ch.flags | std.os.EV_RECEIPT,
+                fflags: ch.fflags, data: ch.data, udata: ch.udata,
+            }
+        }
+        let rc: i32 = provide { std.os.KqueueFreeBsdSys } {
+            std.os.KqueueFreeBsdSys.kevent_changes(kq, native_changes, asked, mut native_events, asked, std.Option.None)?
+        }
+        for i in 0..rc.to_u64() {
+            events.items[i] = freebsd_kevent_result(native_events.items[i])
+        }
+        return rc
+    }
+    if std.os.target() is .MacOs {
+        return std.os.KqueueSys.kevent64_8(kq, changes, asked, mut events, asked, std.os.KEVENT_FLAG_ERROR_EVENTS, std.Option.None)?
+    }
+    fail std.os.Errno { code: std.os.ENOSYS }
+}
+
+/// Applies a single change with an `EV_ERROR` receipt; `0` or errno.
+priv fn kqueue_change_one(kq: i32, change: std.os.Kevent64) -> i32 needs { std.os.KqueueSys } {
+    if std.os.target() is .FreeBsd {
+        let changes = std.os.KeventBatch8 { items: [change; 8] }
+        let events = std.os.KeventBatch8 { items: [std.os.Kevent64.zero(); 8] }
+        return try {
+            let _ = kqueue_changes(kq, changes, 1, mut events)?
+            events.items[0].data.to_i32()
+        } catch {
+            std.os.Errno { code } => code,
+        }
+    }
     if !(std.os.target() is .MacOs) { return std.os.ENOSYS }
     let receipt: std.os.Kevent64 = std.os.Kevent64.zero();
     try {
@@ -118,24 +164,24 @@ priv fn darwin_kevent_one(kq: i32, change: std.os.Kevent64) -> i32 needs { std.o
     }
 }
 
-/// Registers the persistent edge-cleared `EVFILT_USER` wake knote on Darwin `kq`.
-priv fn darwin_register_wake(kq: i32, token: std.sys.Token) fails { std.sys.IoError } {
+/// Registers the persistent edge-cleared `EVFILT_USER` wake knote on `kq`.
+priv fn kqueue_register_wake(kq: i32, token: std.sys.Token) fails { std.sys.IoError } {
     let ch: std.os.Kevent64 = std.sys.darwin_wake_register_change(token);
     let code: i32 = provide { std.os.KqueueSys } {
         loop (tries: u64 = 0) {
-            let c: i32 = darwin_kevent_one(kq, ch);
+            let c: i32 = kqueue_change_one(kq, ch);
             if c == std.os.EINTR && tries < 8 { continue(tries + 1) } else { break c }
         }
     };
     if code != 0 { fail std.sys.io_of(code, "") }
 }
 
-/// Triggers the registered Darwin `EVFILT_USER` wake knote, retrying `EINTR`.
-priv fn darwin_trigger_wake(kq: i32, token: std.sys.Token) {
+/// Triggers the registered `EVFILT_USER` wake knote, retrying `EINTR`.
+priv fn kqueue_trigger_wake(kq: i32, token: std.sys.Token) {
     let ch: std.os.Kevent64 = std.sys.darwin_wake_trigger_change(token);
     provide { std.os.KqueueSys } {
         loop {
-            let c: i32 = darwin_kevent_one(kq, ch);
+            let c: i32 = kqueue_change_one(kq, ch);
             if c != std.os.EINTR { break () };
         }
     }
@@ -265,6 +311,21 @@ priv fn poll_open_raw() -> i32 fails { std.sys.IoError } {
                 if got is std.Option.Some { value } { break value } else { continue(tries + 1) }
             }
         }
+    } else if std.os.target() is .FreeBsd {
+        provide { std.os.KqueueFreeBsdSys } {
+            loop (tries: u64 = 0) {
+                let got: std.Option<i32> = try {
+                    std.Option.Some(std.os.KqueueFreeBsdSys.kqueuex(std.os.KQUEUE_CLOEXEC)?)
+                } catch {
+                    std.os.Errno { code } => if code == std.os.EINTR && tries < 8 {
+                        std.Option.None
+                    } else {
+                        fail std.sys.io_of(code, "")
+                    },
+                }
+                if got is .Some(value) { break value } else { continue(tries + 1) }
+            }
+        }
     } else if std.os.target() is .MacOs {
         provide { std.os.KqueueSys, std.os.Libc } {
             loop (tries: u64 = 0) {
@@ -326,7 +387,7 @@ priv fn linux_ctl(ep: i32, shape: std.sys.EpollShape, op: i32, fd: i32, token: s
 /// is answered here rather than reading as applied. One call submits two changes at most, so both
 /// batches are 8 slots (`384` B) instead of a 64-slot pair.
 priv fn darwin_apply(kq: i32, fd: i32, token: std.sys.Token, interest: std.sys.Interest, flags: u16) -> i32 needs { std.os.KqueueSys } {
-    if !(std.os.target() is .MacOs) { return std.os.ENOSYS }
+    if !(std.os.target() is .MacOs | .FreeBsd) { return std.os.ENOSYS }
     let changes: std.os.KeventBatch8 = std.os.KeventBatch8 { items: [std.os.Kevent64.zero(); 8] };
     let asked: i32 = 0;
     let edge: u16 = if interest.contains(.Edge) { std.os.EV_CLEAR } else { 0 };
@@ -341,7 +402,7 @@ priv fn darwin_apply(kq: i32, fd: i32, token: std.sys.Token, interest: std.sys.I
     if asked == 0 { return std.os.EINVAL };
     let events: std.os.KeventBatch8 = std.os.KeventBatch8 { items: [std.os.Kevent64.zero(); 8] };
     try {
-        let n: i32 = std.os.KqueueSys.kevent64_8(kq, changes, asked, mut events, asked, std.os.KEVENT_FLAG_ERROR_EVENTS, std.Option.None)?;
+        let n: i32 = kqueue_changes(kq, changes, asked, mut events)?;
         let count: u64 = if n > 0 { std.num.min<u64>(n.to_u64(), 8) } else { 0 };
         let refused: i32 = 0;
         for j: u64 in 0..count {
@@ -446,17 +507,34 @@ priv fn linux_wait(mut p: std.sys.Poller, mut out: std.Vec<std.sys.PollEvent>, t
     out.len()
 }
 
-/// `wait` on a `kqueue` queue: clears `out`, waits once into a 64-slot stack batch (`3072` B,
-/// matching [[std.sys.POLL_BATCH]]), and appends one event per returned change. `changelist` is `NULL`
+priv fn kqueue_wait_raw(kq: i32, mut events: std.os.KeventBatch64, timeout: std.Option<std.os.Timespec>) -> i32 needs { std.os.KqueueSys } fails { std.os.Errno } {
+    if std.os.target() is .FreeBsd {
+        let zero = std.os.KeventFreeBsd { ident: 0, filter: 0, flags: 0, udata: 0 }
+        let native_events = std.os.KeventFreeBsdBatch64 { items: [zero; 64] }
+        let rc: i32 = provide { std.os.KqueueFreeBsdSys } {
+            std.os.KqueueFreeBsdSys.kevent_wait(kq, std.Option.None, 0, mut native_events, std.sys.POLL_BATCH.to_i32(), timeout)?
+        }
+        for i in 0..rc.to_u64() {
+            events.items[i] = freebsd_kevent_result(native_events.items[i])
+        }
+        return rc
+    }
+    if std.os.target() is .MacOs {
+        return std.os.KqueueSys.kevent64_64(kq, std.Option.None, 0, mut events, std.sys.POLL_BATCH.to_i32(), 0, timeout)?
+    }
+    fail std.os.Errno { code: std.os.ENOSYS }
+}
+
+/// `wait` on a `kqueue` queue: clears `out`, waits once into a [[std.sys.POLL_BATCH]]-slot stack
+/// batch, and appends one event per returned change. `changelist` is `NULL`
 /// (`nchanges = 0`) so no change array is cleared on wait. One kernel call however few events come
 /// back: `kqueue` reports level-triggered readiness, so asking again with a zero timeout without
 /// reading the descriptor in between would spin on the very knotes just delivered.
-priv fn darwin_wait(kq: i32, wake_cell: u64, mut out: std.Vec<std.sys.PollEvent>, timeout_ns: std.Option<u64>, mut interrupted: bool) -> u64 needs { std.os.KqueueSys } fails { std.sys.IoError } {
+priv fn kqueue_wait(kq: i32, wake_cell: u64, mut out: std.Vec<std.sys.PollEvent>, timeout_ns: std.Option<u64>, mut interrupted: bool) -> u64 needs { std.os.KqueueSys } fails { std.sys.IoError } {
     out.truncate(0);
-    if !(std.os.target() is .MacOs) { fail std.sys.io_of(std.os.ENOSYS, "") }
     let events: std.os.KeventBatch64 = std.os.KeventBatch64 { items: [std.os.Kevent64.zero(); 64] };
     let rc: i32 = try {
-        std.os.KqueueSys.kevent64_64(kq, std.Option.None, 0, mut events, std.sys.POLL_BATCH.to_i32(), 0, std.sys.poll_timespec(timeout_ns))?
+        kqueue_wait_raw(kq, mut events, std.sys.poll_timespec(timeout_ns))?
     } catch {
         std.os.Errno { code } => if code == std.os.EINTR { -1 } else { fail std.sys.io_of(code, "") },
     };
@@ -500,7 +578,7 @@ fn darwin_register(mut p: std.sys.Poller, fd: i32, token: std.sys.Token, interes
     if p.darwin_regs.get_cloned(fd) is .Some(old) {
         let filter = if old.interest.contains(.Readable) { std.os.EVFILT_READ } else { std.os.EVFILT_WRITE }
         let probe = std.os.Kevent64.change(fd.to_u64(), filter, std.os.EV_ENABLE, old.token.raw)
-        let code = darwin_kevent_one(p.fd, probe)
+        let code = kqueue_change_one(p.fd, probe)
         if code == 0 { return std.os.EEXIST }
         if code != std.os.ENOENT { return code }
         let _ = p.darwin_regs.remove(fd)
@@ -518,7 +596,7 @@ priv fn system_register(mut p: std.sys.Poller, fd: i32, token: std.sys.Token, in
     };
     let code: i32 = if std.os.linux() {
         provide { std.os.EpollSys } { linux_ctl(p.fd, p.shape, std.os.EPOLL_CTL_ADD, fd, token, interest) }
-    } else if std.os.target() is .MacOs {
+    } else if std.os.target() is .MacOs | .FreeBsd {
         provide { std.os.KqueueSys } { darwin_register(mut p, fd, token, interest) }
     } else {
         std.os.ENOSYS
@@ -559,7 +637,7 @@ pub fn std.sys.darwin_modify_delete_code(del_r: i32, del_w: i32) -> i32 {
 /// back with `darwin_forget` and drops the `darwin_regs` entry. Falls back to the untracked
 /// delete-then-add path when `darwin_regs` misses.
 fn darwin_modify(mut p: std.sys.Poller, fd: i32, token: std.sys.Token, interest: std.sys.Interest) -> i32 needs { std.os.KqueueSys } {
-    if !(std.os.target() is .MacOs) { return std.os.ENOSYS }
+    if !(std.os.target() is .MacOs | .FreeBsd) { return std.os.ENOSYS }
     if p.darwin_regs.get_cloned(fd) is .Some(old) {
         let old_r: bool = old.interest.contains(.Readable);
         let old_w: bool = old.interest.contains(.Writable);
@@ -608,7 +686,7 @@ fn darwin_modify(mut p: std.sys.Poller, fd: i32, token: std.sys.Token, interest:
         };
         let events: std.os.KeventBatch8 = std.os.KeventBatch8 { items: [std.os.Kevent64.zero(); 8] };
         let rc: i32 = try {
-            let n: i32 = std.os.KqueueSys.kevent64_8(p.fd, changes, asked, mut events, asked, std.os.KEVENT_FLAG_ERROR_EVENTS, std.Option.None)?;
+            let n: i32 = kqueue_changes(p.fd, changes, asked, mut events)?;
             let count: u64 = if n > 0 { std.num.min<u64>(n.to_u64(), 8) } else { 0 };
             let refused: i32 = 0;
             for j: u64 in 0..count {
@@ -650,7 +728,7 @@ priv fn system_modify(mut p: std.sys.Poller, fd: i32, token: std.sys.Token, inte
     };
     let code: i32 = if std.os.linux() {
         provide { std.os.EpollSys } { linux_ctl(p.fd, p.shape, std.os.EPOLL_CTL_MOD, fd, token, interest) }
-    } else if std.os.target() is .MacOs {
+    } else if std.os.target() is .MacOs | .FreeBsd {
         provide { std.os.KqueueSys } { darwin_modify(mut p, fd, token, interest) }
     } else {
         std.os.ENOSYS
@@ -669,7 +747,7 @@ priv fn system_deregister(mut p: std.sys.Poller, fd: i32) fails { std.sys.IoErro
     };
     let code: i32 = if std.os.linux() {
         provide { std.os.EpollSys } { linux_ctl(p.fd, p.shape, std.os.EPOLL_CTL_DEL, fd, std.sys.Token { raw: 0 }, std.sys.Interest.empty()) }
-    } else if std.os.target() is .MacOs {
+    } else if std.os.target() is .MacOs | .FreeBsd {
         let removed = provide { std.os.KqueueSys } { darwin_forget(p.fd, fd) }
         if removed == 0 { let _ = p.darwin_regs.remove(fd) }
         removed
@@ -701,9 +779,9 @@ priv fn system_wait(mut p: std.sys.Poller, mut out: std.Vec<std.sys.PollEvent>, 
     p.interrupted = false;
     if std.os.linux() {
         linux_wait(mut p, mut out, timeout_ns)?
-    } else if std.os.target() is .MacOs {
+    } else if std.os.target() is .MacOs | .FreeBsd {
         let intr: bool = false;
-        let n: u64 = darwin_wait(p.fd, p.wake_cell, mut out, timeout_ns, mut intr)?;
+        let n: u64 = kqueue_wait(p.fd, p.wake_cell, mut out, timeout_ns, mut intr)?;
         p.interrupted = intr;
         n
     } else if std.os.target() is .Windows {

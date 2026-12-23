@@ -186,7 +186,7 @@ test "pack_map_open maps real files on SystemFs and rejects empty reads, missing
         pack_map_close(mut m2)
 
         // Symlink rejection on POSIX (Fs.stat is lstat).
-        if std.os.target_os() < 2u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             let dfd = std.os.DirFd.open_dir(dir)?
             defer std.os.DirFd.close_quiet(move dfd)
             std.os.symlinkat("data.pack", dfd, "link.pack")?

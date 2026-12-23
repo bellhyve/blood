@@ -35,7 +35,7 @@ priv fn sigsafe_wire(safe: bool) -> BirWire {
     f.export_name = Option<str>.Some("demo_on_sig")
     f.signal_safe = safe
     m.functions = [BirFunctionEntry { def: 0, function: f }]
-    BirWire { target: if std.os.linux() { "x86_64-unknown-linux-gnu" } else { "aarch64-apple-darwin" }, entry_abi: EntryAbi.Program, arena_capacity_bytes: 0, unchecked_bounds: false, module: m, library: Option.None }
+    BirWire { target: if std.os.linux() { "x86_64-unknown-linux-gnu" } else if std.os.freebsd() { "x86_64-unknown-freebsd" } else { "aarch64-apple-darwin" }, entry_abi: EntryAbi.Program, arena_capacity_bytes: 0, unchecked_bounds: false, module: m, library: Option.None }
 }
 
 test "a signal_safe @c_fn lowers its checked add and its assert to @llvm.trap(), and its entry to a hidden bare call" {

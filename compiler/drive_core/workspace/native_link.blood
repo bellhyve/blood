@@ -359,6 +359,7 @@ pub fn PkgNativeResolver.resolve(mut r: PkgNativeResolver, mut disk: Disk, entry
             if os is compiler.TargetOsKind.Linux { pkg_link_add(mut out, ffi.linux, r.clean, f.dir, f.manifest.name) }
             else if os is compiler.TargetOsKind.MacOs { pkg_link_add(mut out, ffi.macos, r.clean, f.dir, f.manifest.name) }
             else if os is compiler.TargetOsKind.Windows { pkg_link_add(mut out, ffi.windows, r.clean, f.dir, f.manifest.name) }
+            else if os is compiler.TargetOsKind.FreeBsd { pkg_link_add(mut out, ffi.freebsd, r.clean, f.dir, f.manifest.name) }
         }
     }
     r.by_home.insert(move key, out.clone())
@@ -367,7 +368,7 @@ pub fn PkgNativeResolver.resolve(mut r: PkgNativeResolver, mut disk: Disk, entry
 
 /// The native link an ordinary program (`takes_tests = false`) whose entry is bound from
 /// `entry_path` needs: the `ffi` `Link` of the package holding it and of every package an
-/// `allow_ffi` edge reaches from there (`common`, then the target's `linux`, `macos`, or `windows`;
+/// `allow_ffi` edge reaches from there (`common`, then the target's `linux`, `macos`, `windows`, or `freebsd`;
 /// other targets use `common` alone), its paths resolved against each package's own directory.
 /// `root` is where the verb runs; the checkout root is found above it (`pkg_root_above`), so a
 /// build from a member's directory still links its C. A checkout with no manifest, or whose reached

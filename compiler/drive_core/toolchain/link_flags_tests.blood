@@ -251,7 +251,7 @@ test "link publication preserves the first sidecar errno and finishes the remain
 }
 
 test "link publication reports a sidecar probe errno, retires stale pdb, and still runs later sidecars" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let dir = scratch_work_dir("link-probe")?
         defer { std.os.remove_all(dir) ?? () }

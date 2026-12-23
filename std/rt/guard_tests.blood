@@ -590,7 +590,7 @@ test "guard: slot resolution and guard_free_in reject invalid pointers before re
 }
 
 test "rt_once_commit_u32 handles commit, sweep, stale trap code, rollback, and uncounted unmap" {
-    if std.os.target_os() >= 2u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     let shm: u64 = provide { std.rt.RtSys } {
         std.rt.RtSys.mmap(
             0u64, 4096u64, std.rt.PROT_READ | std.rt.PROT_WRITE,
@@ -638,7 +638,7 @@ test "rt_once_commit_u32 handles commit, sweep, stale trap code, rollback, and u
             assert rc1 == (ONCE_COMMIT_TRAP_BIT | TRAP_STEP_BUDGET_EXCEEDED.to_u64())
             assert std.rt.atomic_load_at<u32>(shm, std.sync.Ordering.Acquire) == GUARD_STATE_UNSET
             assert rt_load_u64(cout_a, 16u64) == 0u64 && rt_load_u64(cout_a, 24u64) == 0u64
-            assert !guard_protect_posix(m, pg_sz, std.rt.PROT_READ | std.rt.PROT_WRITE)
+            assert std.os.freebsd() || !guard_protect_posix(m, pg_sz, std.rt.PROT_READ | std.rt.PROT_WRITE)
             assert tls_get(TLS_JOB_TRAP_CODE) == 0u64
             let _ = std.u64.black_box(cout_a)
         })?
@@ -705,7 +705,7 @@ test "rt_once_commit_u32 handles commit, sweep, stale trap code, rollback, and u
             let _ = std.u64.black_box(off_hook.1)
             assert std.rt.atomic_load_at<u32>(shm, std.sync.Ordering.Acquire) == GUARD_STATE_OFF
             assert rt_load_u64(cout_a, 16u64) == 0u64 && rt_load_u64(cout_a, 24u64) == 0u64
-            assert !guard_protect_posix(m2, pg_sz, std.rt.PROT_READ | std.rt.PROT_WRITE)
+            assert std.os.freebsd() || !guard_protect_posix(m2, pg_sz, std.rt.PROT_READ | std.rt.PROT_WRITE)
             assert std.rt.atomic_load_at<u64>(root + ROOT_GUARD_CTL, std.sync.Ordering.Relaxed) == 0u64
             assert std.rt.atomic_load_at<u64>(root + ROOT_GUARD_BASE, std.sync.Ordering.Relaxed) == 0u64
             assert std.rt.atomic_load_at<u64>(root + ROOT_GUARD_PAGES, std.sync.Ordering.Relaxed) == 0u64

@@ -45,7 +45,7 @@ pub const std.os.EVFILT_SIGNAL: i16 = -6;
 /// Linux `epoll` layer refuses it with `EINVAL` (see [[std.sys.TimerHeap]]).
 pub const std.os.EVFILT_TIMER: i16 = -7;
 /// User-triggered wakeup filter (`<sys/event.h>`): triggered cross-thread with [[std.os.NOTE_TRIGGER]].
-pub const std.os.EVFILT_USER: i16 = -10;
+pub const std.os.EVFILT_USER: i16 = if std.os.target() is .FreeBsd { -11 } else { -10 };
 
 /// `Kevent64.flags` bits: what a change does (`EV_ADD` .. `EV_CLEAR`) and what an event reports
 /// (`EV_EOF`: the peer closed its side; `EV_ERROR`: the change failed, `data` holds its errno).
@@ -55,14 +55,18 @@ pub const std.os.EV_ENABLE: u16 = 4;
 pub const std.os.EV_DISABLE: u16 = 8;
 pub const std.os.EV_ONESHOT: u16 = 16;
 pub const std.os.EV_CLEAR: u16 = 32;
+/// FreeBSD `kevent` change flag requesting an `EV_ERROR` receipt even on success (`data = 0`).
+pub const std.os.EV_RECEIPT: u16 = 64;
 pub const std.os.EV_ERROR: u16 = 16384;
 pub const std.os.EV_EOF: u16 = 32768;
 
 /// `Kevent64.fflags` timer unit and coalescing flags (`<sys/event.h>`); `0` is milliseconds.
 pub const std.os.NOTE_SECONDS: u32 = 1;
-pub const std.os.NOTE_USECONDS: u32 = 2;
-pub const std.os.NOTE_NSECONDS: u32 = 4;
+pub const std.os.NOTE_USECONDS: u32 = if std.os.target() is .FreeBsd { 4 } else { 2 };
+pub const std.os.NOTE_NSECONDS: u32 = if std.os.target() is .FreeBsd { 8 } else { 4 };
 pub const std.os.NOTE_ABSOLUTE: u32 = 8;
+/// FreeBSD absolute timer flag (`NOTE_ABSTIME`).
+pub const std.os.NOTE_ABSTIME: u32 = 16;
 pub const std.os.NOTE_LEEWAY: u32 = 16;
 pub const std.os.NOTE_CRITICAL: u32 = 32;
 pub const std.os.NOTE_BACKGROUND: u32 = 64;
@@ -145,6 +149,27 @@ pub shareable extern service std.os.KqueueSys {
     fn kevent64_one(kq: i32, change: std.os.Kevent64, nchanges: i32, mut receipt: std.os.Kevent64, nevents: i32, flags: u32, timeout: Option<std.os.Timespec>) -> i32 fails { std.os.Errno } = "kevent64";
 }
 
+/// FreeBSD native change and receipt batch.
+@derive(Copy)
+@repr(C)
+pub struct std.os.KeventFreeBsdBatch8 { pub items: [std.os.KeventFreeBsd; 8] }
+
+/// FreeBSD native readiness batch.
+@derive(Copy)
+@repr(C)
+pub struct std.os.KeventFreeBsdBatch64 { pub items: [std.os.KeventFreeBsd; 64] }
+
+/// FreeBSD's six-argument `kevent(2)`.
+@target(os: "freebsd")
+pub shareable extern service std.os.KqueueFreeBsdSys {
+    fn kqueuex(flags: u32) -> i32 fails { std.os.Errno } = "kqueuex";
+    fn kevent_changes(kq: i32, changes: std.os.KeventFreeBsdBatch8, nchanges: i32, mut events: std.os.KeventFreeBsdBatch8, nevents: i32, timeout: Option<std.os.Timespec>) -> i32 fails { std.os.Errno } = "kevent";
+    fn kevent_wait(kq: i32, changes: Option<std.os.KeventFreeBsdBatch8>, nchanges: i32, mut events: std.os.KeventFreeBsdBatch64, nevents: i32, timeout: Option<std.os.Timespec>) -> i32 fails { std.os.Errno } = "kevent";
+}
+
+/// FreeBSD `kqueuex(2)` close-on-exec flag.
+pub const std.os.KQUEUE_CLOEXEC: u32 = 1;
+
 priv fn clamp_kevent_rc(rc: i32, limit: u64) -> u64 {
     if rc <= 0 { 0 } else { std.num.min<u64>(rc.to_u64(), limit) }
 }
@@ -168,9 +193,12 @@ pub struct std.os.UtsName {
 }
 
 /// `uname(2)`, which names the running kernel and CPU (MT-Safe: writes only into `name`).
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 pub shareable extern service std.os.UnameSys {
-    fn uname(mut name: std.os.UtsName) -> i32 = "uname";
+    @target(os: "linux", os: "macos") fn uname(mut name: std.os.UtsName) -> i32 = "uname";
+    /// What FreeBSD's `<sys/utsname.h>` calls for `uname`, with 256-byte fields: the plain `uname`
+    /// symbol still writes its historical 32-byte ones.
+    @target(os: "freebsd") fn xuname(field_bytes: i32, mut name: std.os.UtsName) -> i32 = "__xuname";
 }
 
 /// The names a CPU answers to: `uname(2)`'s `machine` field spells each architecture both
@@ -256,7 +284,9 @@ priv fn std.os.uname_arch_raw() -> Option<std.os.CpuArch> {
         Option<std.os.CpuArch>.None
     } else {
         let name: std.os.UtsName = std.os.UtsName { bytes: [0; 1536] };
-        let rc: i32 = provide { std.os.UnameSys } { std.os.UnameSys.uname(mut name) };
+        let rc: i32 = provide { std.os.UnameSys } {
+            if std.os.target() is .FreeBsd { std.os.UnameSys.xuname(256i32, mut name) } else { std.os.UnameSys.uname(mut name) }
+        };
         if rc < 0 { return Option<std.os.CpuArch>.None };
         std.os.uts_arch(name)
     }
@@ -405,8 +435,8 @@ pub const std.os.EPOLLHUP: u32 = 16;
 pub const std.os.EPOLLRDHUP: u32 = 8192;
 pub const std.os.EPOLLONESHOT: u32 = 1073741824;
 pub const std.os.EPOLLET: u32 = 2147483648;
-/// <time.h>'s `CLOCK_MONOTONIC`: 1 on Linux, 6 on Darwin.
-pub const std.os.CLOCK_MONOTONIC: i32 = if std.os.linux() { 1 } else { 6 };
+/// <time.h>'s `CLOCK_MONOTONIC`: 1 on Linux, 6 on Darwin, 4 on FreeBSD.
+pub const std.os.CLOCK_MONOTONIC: i32 = if std.os.linux() { 1 } else if std.os.freebsd() { 4 } else { 6 };
 /// Darwin `<time.h>`'s `CLOCK_UPTIME_RAW` (8): matches `mach_absolute_time()` (~41 ns ticks on
 /// Apple Silicon) and pauses while the system is asleep, matching Linux `CLOCK_MONOTONIC`.
 pub const std.os.CLOCK_UPTIME_RAW: i32 = 8;

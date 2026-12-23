@@ -123,7 +123,7 @@ test "daemon_wire: endpoint determinism, env allowlist, first-wins, eligibility,
 
     // Eligibility gates: `BLOOD_DAEMON=1`, no `CI`, not `--frozen`, `check`/`build` only, idle != 0.
     let check_inv = CliInvocation { db: "/d", branch: "main", format: .Tty, cmd: .Check { names: [] } }
-    if std.os.target_os() <= 1u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         assert daemon_eligible(check_inv, base_env.view_of()) == .Some(h1.clone())
         assert daemon_eligible(check_inv, ["BLOOD_DAEMON=0"]) is .None
         assert daemon_eligible(check_inv, ["BLOOD_DAEMON=1", "CI=true"]) is .None
@@ -267,14 +267,14 @@ test "daemon_wire: BLOOD_DEV_BACKEND validation accepts known backends and fails
     }
     // Unknown backends also make the invocation ineligible for daemon routing.
     let check_inv = CliInvocation { db: "/d", branch: "main", format: .Tty, cmd: .Check { names: [] } }
-    if std.os.target_os() <= 1u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         assert daemon_eligible(check_inv, ["BLOOD_DAEMON=1", "BLOOD_DEV_BACKEND=arm"]) is .None
         assert daemon_eligible(check_inv, ["BLOOD_DAEMON=1", "BLOOD_DEV_BACKEND=ARM64"]) is .Some(_)
     }
 }
 
 test "daemon_wire: framing roundtrip, poll(0), oversized reject, truncation, EOF, schema, and RSS ladder" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let (a_fd, b_fd) = std.os.unix_pair()?
         let a = std.os.into_raw(move a_fd)
@@ -390,7 +390,7 @@ priv fn dt_check_malformed(mut srv: DaemonServer, raw: [u8], at: u64) needs { st
 }
 
 test "daemon: decode checks schema version before request kind payload" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let id = k2r_identity()?
         let srv = daemon_server_new(id, 0u64)
@@ -483,7 +483,7 @@ test "daemon: decode checks schema version before request kind payload" {
 }
 
 test "daemon: emit retention keeps resident session across unpressured builds and releases under RSS cap" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess, std.sys.ProcSys } {
         let dir = std.os.temp_dir(sse_tmp(), "b2-dmn-ret")?
         defer { std.os.remove_all(dir) ?? () }
@@ -522,7 +522,7 @@ test "daemon: emit retention keeps resident session across unpressured builds an
 }
 
 test "daemon: stdio serve, per-request cwd switching, UDS backlog, and idle-exit retirement" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess, std.sys.ProcSys } {
         blood.dev_x64.enable_test_host_override()
         let saved_cwd = blood.drive_core.call_cwd() ?? ""

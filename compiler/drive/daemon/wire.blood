@@ -3,9 +3,8 @@
 ///
 /// Reuses `blood.dev` (`encode`, `decode`, `private_worker_dir`, `ensure_private_dir`,
 /// `worker_uid`, `unlink_if_inode`, `parse_worker_idle_ms`, `clamp_i32_ms`, `deadline_after_ms`)
-/// and `blood.comptime.worker_exe_key`. Every POSIX-only helper guards directly on
-/// `std.os.target_os() > 1u8` so per-function `prune_target_blocks` keeps Windows/Wasm builds
-/// free of foreign-call gaps.
+/// and `blood.comptime.worker_exe_key`. POSIX-only helpers test the target directly so target
+/// pruning keeps Windows/Wasm builds free of foreign-call gaps.
 ///
 /// All items stay `priv` inside `namespace blood.drive` (visible to `daemon/server.blood`,
 /// `daemon/client.blood`, `daemon/daemon_tests.blood`, and PR-2b's CLI wiring) with zero
@@ -14,12 +13,13 @@ namespace blood.drive;
 
 /// Current RPC schema version carried on every `DaemonRequest`.
 priv const DAEMON_SCHEMA_VERSION: u32 = 1u32
+priv const DAEMON_UNSUPPORTED: str = "blood daemon requires Linux, macOS or FreeBSD"
 
 /// Maximum encoded payload length for a single daemon RPC frame (16 MiB, matching `bind.Pack`).
 priv const DAEMON_MAX_FRAME_BYTES: u64 = 16u64 * 1024u64 * 1024u64
 
 /// Chunk bound for pipe/stdio writes so a `POLLOUT`-ready pipe write fits within OS `PIPE_BUF`
-/// (`4096` on Linux, `512` on Darwin).
+/// (`4096` on Linux, `512` on Darwin and FreeBSD).
 priv const DAEMON_PIPE_CHUNK_BYTES: u64 = if std.os.linux() { 4096u64 } else { 512u64 }
 
 /// Maximum wait for `.spawn.lock` during socket retirement (prevents a `SIGSTOP`ped client from
@@ -68,8 +68,8 @@ priv const DAEMON_FIRST_FREE_FD: i32 = 6i32
 /// Single byte written on `DAEMON_READY_FD` once the detached daemon is ready to accept clients.
 priv const DAEMON_READY_BYTE: u8 = 82u8 // 'R'
 
-/// POSIX `F_DUPFD_CLOEXEC` (`1030` on Linux, `67` on Darwin).
-priv const DAEMON_F_DUPFD_CLOEXEC: i32 = if std.os.linux() { 1030i32 } else { 67i32 }
+/// POSIX `F_DUPFD_CLOEXEC` (`1030` on Linux, `67` on Darwin, `17` on FreeBSD).
+priv const DAEMON_F_DUPFD_CLOEXEC: i32 = if std.os.target() is .FreeBsd { 17i32 } else if std.os.linux() { 1030i32 } else { 67i32 }
 
 /// Maximum number of `listen(2)` backlog connections queued for the daemon socket.
 priv const DAEMON_LISTEN_BACKLOG: i32 = 64i32
@@ -403,7 +403,7 @@ priv fn daemon_env_digest(entries: [str]) -> Result<str, DaemonEnvReject> {
 /// Whether `BLOOD_DAEMON=1` is eligible to route `inv` under `env_entries`. Returns the
 /// corresponding `env_digest` when eligible, or `.None` to run in-process.
 priv fn daemon_eligible(inv: CliInvocation, env_entries: [str]) -> Option<str> {
-    if std.os.target_os() > 1u8 { return .None }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return .None }
     if (daemon_env_lookup(env_entries, "BLOOD_DAEMON") ?? "") != "1" { return .None }
     if daemon_env_lookup(env_entries, "CI") is .Some(v) && daemon_is_truthy_env(v) { return .None }
     if daemon_env_lookup(env_entries, "GITHUB_ACTIONS") is .Some(v) && daemon_is_truthy_env(v) { return .None }
@@ -510,7 +510,7 @@ priv fn daemon_endpoint_in(
 
 /// True iff `dir` is an existing non-symlink directory owned by `uid` with exact mode `0700`.
 priv fn daemon_is_private_dir_owned(dir: str, uid: u32) -> bool needs { std.os.Libc } {
-    if std.os.target_os() > 1u8 || dir.len() == 0u64 || !dir.starts_with("/") { return false }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || dir.len() == 0u64 || !dir.starts_with("/") { return false }
     let .Ok(st) = (try std.os.lstat(dir)) else { return false }
     if std.sys.stat_uid(st) != uid { return false }
     let mode = std.sys.stat_mode(st)
@@ -543,7 +543,7 @@ priv fn daemon_endpoint_resolve(
     exe: str,
     env_digest: str,
 ) -> Result<str, str> needs { std.os.Libc, std.sys.Fs } {
-    if std.os.target_os() > 1u8 { return .Err("blood daemon requires Linux or macOS") }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return .Err(DAEMON_UNSUPPORTED) }
     if db.len() == 0u64 { return .Err("daemon endpoint requires a non-empty db path") }
     let .Some(abs_db) = daemon_resolve_path(db) else {
         return .Err("cannot resolve db path '$db' for daemon endpoint")
@@ -577,7 +577,7 @@ priv fn daemon_alive_path(endpoint: str) -> str { "$endpoint.alive" }
 priv fn daemon_spawn_lock_path(endpoint: str) -> str { "$endpoint.spawn.lock" }
 
 priv fn daemon_flock_raw(raw: i32, mode: std.os.FlockMode) -> Result<(), std.os.Errno> needs { std.os.Libc } {
-    if std.os.target_os() > 1u8 { return .Err(std.os.Errno { code: std.os.ENOSYS }) }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return .Err(std.os.Errno { code: std.os.ENOSYS }) }
     let f: std.os.Fd = std.os.from_raw(raw)
     let r = try std.os.flock(f, mode)
     let _ = std.os.into_raw(move f)
@@ -587,7 +587,7 @@ priv fn daemon_flock_raw(raw: i32, mode: std.os.FlockMode) -> Result<(), std.os.
 /// True iff `$endpoint.alive` is currently unlocked. Callers must hold `LOCK_EX` on
 /// `$endpoint.spawn.lock` (and never unlink `.alive`).
 priv fn daemon_alive_unlocked(alive_path: str) -> bool needs { std.os.Libc, std.sys.Fs } {
-    if std.os.target_os() > 1u8 { return false }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return false }
     let probe = std.sys.Fs.open(alive_path, .ReadWriteCreateNoFollow) ?? return false
     let free = daemon_flock_raw(probe.borrow().raw_fd(), .ExclusiveNonBlocking).is_ok()
     std.sys.Fs.close(move probe) ?? ()
@@ -597,7 +597,7 @@ priv fn daemon_alive_unlocked(alive_path: str) -> bool needs { std.os.Libc, std.
 /// Probes whether a live daemon currently holds `LOCK_EX` on `$endpoint.alive`, preserving the
 /// `.spawn.lock` -> `.alive` lock order using nonblocking shared locks.
 priv fn daemon_is_alive(endpoint: str) -> bool needs { std.os.Libc, std.sys.Fs } {
-    if std.os.target_os() > 1u8 { return false }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return false }
     let lock_path = daemon_spawn_lock_path(endpoint)
     let alive_path = daemon_alive_path(endpoint)
     if (try std.os.lstat(lock_path)).is_err() && (try std.os.lstat(alive_path)).is_err() {
@@ -632,7 +632,7 @@ priv fn daemon_is_alive(endpoint: str) -> bool needs { std.os.Libc, std.sys.Fs }
 /// and `alive_fd` while holding `LOCK_EX` on `$endpoint.spawn.lock`. Never unlinks `.alive`.
 /// Returns `true` iff both descriptors were closed under the lock.
 priv fn daemon_unlink_and_close_locked(endpoint: str, own_ino: u64, listener_fd: i32, alive_fd: i32) -> bool needs { std.os.Libc, std.sys.Fs } {
-    if std.os.target_os() > 1u8 { return false }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return false }
     let lock = std.sys.Fs.open(daemon_spawn_lock_path(endpoint), .ReadWriteCreateNoFollow) ?? return false
     let closed = false
     let dl = blood.dev.deadline_after_ms(DAEMON_RETIRE_LOCK_MS)
@@ -649,7 +649,7 @@ priv fn daemon_unlink_and_close_locked(endpoint: str, own_ino: u64, listener_fd:
 
 /// Polls `fd` for `events` (`POLLIN` or `POLLOUT`) once with timeout `0`, retrying `EINTR`.
 priv fn daemon_poll_now(fd: i32, events: i16) -> bool needs { std.os.Libc } {
-    if std.os.target_os() > 1u8 || fd < 0i32 { return false }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || fd < 0i32 { return false }
     let fds = std.os.poll_batch(fd, events)
     loop {
         fds.items[0u64].revents = 0i16
@@ -662,7 +662,7 @@ priv fn daemon_poll_now(fd: i32, events: i16) -> bool needs { std.os.Libc } {
 
 /// Polls `fd` for `events` until monotonic `deadline_ns` (retrying `EINTR`).
 priv fn daemon_poll_events_until(fd: i32, events: i16, deadline_ns: u64) -> bool needs { std.os.Libc } {
-    if std.os.target_os() > 1u8 || fd < 0i32 { return false }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || fd < 0i32 { return false }
     let fds = std.os.poll_batch(fd, events)
     loop {
         let now = std.rt.monotonic_ns()
@@ -683,7 +683,7 @@ priv fn daemon_poll_events_until(fd: i32, events: i16, deadline_ns: u64) -> bool
 /// Polls `fd` for `std.os.POLLIN`. A negative `timeout_ms` waits indefinitely (retrying `EINTR`);
 /// `0i32` issues a single nonblocking `poll(..., 0)` so buffered data is observed.
 priv fn daemon_poll_readable(fd: i32, timeout_ms: i32) -> bool needs { std.os.Libc } {
-    if std.os.target_os() > 1u8 || fd < 0i32 { return false }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || fd < 0i32 { return false }
     if timeout_ms == 0i32 { return daemon_poll_now(fd, std.os.POLLIN) }
     if timeout_ms < 0i32 {
         let fds = std.os.poll_batch(fd, std.os.POLLIN)
@@ -699,7 +699,7 @@ priv fn daemon_poll_readable(fd: i32, timeout_ms: i32) -> bool needs { std.os.Li
 }
 
 priv fn daemon_write_loop(fd: i32, is_socket: bool, raw: [u8], deadline_ns: Option<u64>) -> Result<(), str> needs { std.os.Libc } {
-    if std.os.target_os() > 1u8 { return .Err("daemon framing requires POSIX") }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return .Err("daemon framing requires POSIX") }
     let n = raw.len()
     let chunk_cap = if is_socket { DAEMON_SOCK_CHUNK_BYTES } else { DAEMON_PIPE_CHUNK_BYTES }
     let pos: u64 = 0u64
@@ -753,7 +753,7 @@ priv fn daemon_write_loop(fd: i32, is_socket: bool, raw: [u8], deadline_ns: Opti
 /// stall past the deadline). Uses `std.os.send` (`MSG_NOSIGNAL`/`SO_NOSIGPIPE`) for sockets and a
 /// single refcounted `std.sys.ignore_sigpipe_scoped()` guard for pipes/stdio.
 priv fn daemon_write_bytes_until(fd: i32, is_socket: bool, raw: [u8], deadline_ns: Option<u64>) -> Result<(), str> needs { std.os.Libc } {
-    if std.os.target_os() > 1u8 { return .Err("daemon framing requires POSIX") }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return .Err("daemon framing requires POSIX") }
     if raw.len() == 0u64 { return .Ok(()) }
     if is_socket { return daemon_write_loop(fd, true, raw, deadline_ns) }
     provide { std.sys.SystemProcess } {
@@ -768,7 +768,7 @@ priv fn daemon_write_bytes_until(fd: i32, is_socket: bool, raw: [u8], deadline_n
 
 /// Sends one `[u32 LE <= DAEMON_MAX_FRAME_BYTES][payload]` frame over `fd` before `deadline_ns`.
 priv fn daemon_send_frame_until(fd: i32, is_socket: bool, payload: [u8], deadline_ns: Option<u64>) -> Result<(), str> needs { std.os.Libc } {
-    if std.os.target_os() > 1u8 { return .Err("daemon framing requires POSIX") }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return .Err("daemon framing requires POSIX") }
     if payload.len() > DAEMON_MAX_FRAME_BYTES {
         return .Err("daemon frame too large (${payload.len()} > $DAEMON_MAX_FRAME_BYTES)")
     }
@@ -779,7 +779,7 @@ priv fn daemon_send_frame_until(fd: i32, is_socket: bool, payload: [u8], deadlin
 }
 
 priv fn daemon_read_exact_until(fd: i32, n: u64, first_timeout_ms: i32, rest_timeout_ms: i32, hard_deadline_ns: Option<u64>) -> DaemonFrame needs { std.os.Libc } {
-    if std.os.target_os() > 1u8 { return .Failed { reason: "daemon framing requires POSIX" } }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return .Failed { reason: "daemon framing requires POSIX" } }
     if n == 0u64 { return .Data { bytes: [] } }
     let buf = std.bytes.Bytes.zeroed(n)
     let pos: u64 = 0u64
@@ -847,7 +847,7 @@ priv fn daemon_read_exact(fd: i32, n: u64, first_timeout_ms: i32, rest_timeout_m
 /// and payload, overriding `head_timeout_ms` and `body_timeout_ms`); the millisecond timeouts apply
 /// only when `hard_deadline_ns` is `.None`.
 priv fn daemon_recv_frame_with(fd: i32, head_timeout_ms: i32, body_timeout_ms: i32, hard_deadline_ns: Option<u64>, max_bytes: u64) -> DaemonFrame needs { std.os.Libc } {
-    if std.os.target_os() > 1u8 { return .Failed { reason: "daemon framing requires POSIX" } }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return .Failed { reason: "daemon framing requires POSIX" } }
     let head = match daemon_read_exact_until(fd, 4u64, head_timeout_ms, body_timeout_ms, hard_deadline_ns) {
         .Data { bytes } => bytes
         .Eof => return .Eof
@@ -871,13 +871,13 @@ priv fn daemon_recv_frame(fd: i32, head_timeout_ms: i32, body_timeout_ms: i32, m
 }
 
 priv fn daemon_send_request_until(fd: i32, is_socket: bool, req: DaemonRequest, deadline_ns: Option<u64>) -> Result<(), str> needs { std.os.Libc } {
-    if std.os.target_os() > 1u8 { return .Err("daemon framing requires POSIX") }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return .Err("daemon framing requires POSIX") }
     let bytes = blood.dev.encode(req)
     daemon_send_frame_until(fd, is_socket, bytes.view_of(), deadline_ns)
 }
 
 priv fn daemon_send_reply_until(fd: i32, is_socket: bool, reply: DaemonReply, deadline_ns: Option<u64>) -> Result<(), str> needs { std.os.Libc } {
-    if std.os.target_os() > 1u8 { return .Err("daemon framing requires POSIX") }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return .Err("daemon framing requires POSIX") }
     let bytes = blood.dev.encode(reply)
     daemon_send_frame_until(fd, is_socket, bytes.view_of(), deadline_ns)
 }

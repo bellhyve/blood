@@ -318,7 +318,7 @@ pub fn arena_grow(live: u64, cap: u64, start: u64, bytes: u64, align: u64) -> u6
         rt_store_u64(spare, SLAB_OFF_PREV_USED, opened);
         spare
     } else {
-        if std.os.target_os() < 2u8 && std.rt.atomic_load_at<u64>(rt_root_addr<RtRoot>() + ROOT_PROF_CTL, std.sync.Ordering.Relaxed) == 0u64 {
+        if (std.os.target() is .Linux | .MacOs | .FreeBsd) && std.rt.atomic_load_at<u64>(rt_root_addr<RtRoot>() + ROOT_PROF_CTL, std.sync.Ordering.Relaxed) == 0u64 {
             rt_prof_ensure_init_cold();
         };
         let seg_bytes: u64 = if need > ARENA_SLAB_BYTES { need } else { ARENA_SLAB_BYTES };
@@ -328,7 +328,7 @@ pub fn arena_grow(live: u64, cap: u64, start: u64, bytes: u64, align: u64) -> u6
             rt_alloc_host(seg_bytes)
         };
         if raw == 0u64 { rt_trap(TRAP_ARENA_OUT_OF_MEMORY, 0u64) };
-        let tracked: bool = if std.os.target_os() >= 2u8 {
+        let tracked: bool = if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
             false
         } else {
             let pctl: u64 = std.rt.atomic_load_at<u64>(rt_root_addr<RtRoot>() + ROOT_PROF_CTL, std.sync.Ordering.Acquire);
@@ -470,7 +470,7 @@ priv fn slab_alloc_segment(prev: u64, seg_bytes: u64, segs: u64, prev_used: u64,
     if raw == 0u64 { rt_trap(TRAP_ARENA_OUT_OF_MEMORY, 0u64) };
     if charge is SlabCharge.Heap {
         arena_heap_bytes_add(seg_bytes);
-        if std.os.target_os() < 2u8 && (tls_get(TLS_FLAGS) & CACHE_PROF_SITES_ON) != 0u64 {
+        if (std.os.target() is .Linux | .MacOs | .FreeBsd) && (tls_get(TLS_FLAGS) & CACHE_PROF_SITES_ON) != 0u64 {
             rt_prof_record_site(0u64, seg_bytes, seg_bytes);
         }
     };
@@ -639,7 +639,7 @@ pub fn slab_scrub_latched() -> bool {
 @cold
 @overflow(trap)
 pub fn slab_release_segment(cur: u64, cap: u64, flags: u64, scrub: bool) {
-    if (flags & SLAB_FLAG_TRACKED) != 0u64 && std.os.target_os() < 2u8 {
+    if (flags & SLAB_FLAG_TRACKED) != 0u64 && (std.os.target() is .Linux | .MacOs | .FreeBsd) {
         let pctl: u64 = std.rt.atomic_load_at<u64>(rt_root_addr<RtRoot>() + ROOT_PROF_CTL, std.sync.Ordering.Acquire);
         if (pctl & PROF_CTL_RETAIN) != 0u64 {
             let lo: u64 = std.rt.atomic_load_at<u32>(rt_root_addr<RtRoot>() + ROOT_PROF_RETAIN_LO, std.sync.Ordering.Relaxed).to_u64();

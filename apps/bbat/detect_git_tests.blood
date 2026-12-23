@@ -1,7 +1,7 @@
 /// Repository-fixture tests for `compute_git_changes` and `--diff` on literal pathspec names.
 namespace bbat
 
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv extern service GitEnvTestSys {
     fn setenv(name: std.ffi.CStr, value: std.ffi.CStr, overwrite: i32) -> i32 = "setenv";
     fn unsetenv(name: std.ffi.CStr) -> i32 = "unsetenv";

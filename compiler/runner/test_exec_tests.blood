@@ -103,6 +103,7 @@ test "vm_gap_reach and native_trap_site distinguish Some(0) from None and vm_tar
     assert vm_target_os("custom-linux") == .Some(compiler.target_os_tag(compiler.LlvmTarget.X86_64Linux))
     assert vm_target_os("custom-windows") == .Some(compiler.target_os_tag(compiler.LlvmTarget.X86_64Windows))
     assert vm_target_os("custom-wasm") == .Some(compiler.target_os_tag(compiler.LlvmTarget.Wasm32Unknown))
+    assert vm_target_os("custom-freebsd") == .Some(4u8)
     assert vm_target_os("custom-darwin") == .Some(compiler.target_os_tag(compiler.LlvmTarget.Aarch64MacOs))
 }
 
@@ -175,7 +176,7 @@ test "drive test_runner: BLOOD_JOBS parses positive integers, clamps to max, and
 }
 
 /// POSIX `setenv`/`unsetenv` and Windows `_putenv_s` helpers used by host-env runner tests below.
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 pub extern service TestEnv {
     fn setenv(name: str, value: str, overwrite: i32) -> i32 = "setenv";
     fn unsetenv(name: str) -> i32 = "unsetenv";

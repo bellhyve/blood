@@ -446,9 +446,12 @@ priv fn emit_ir_test_run_bootstrap(script: str, log_path: str, deploy_env: Optio
 }
 
 test "emit_ir: bootstrap.sh preserves manifest macOS --target at link time when MACOSX_DEPLOYMENT_TARGET is unset" {
-    let script = emit_ir_bootstrap()
-    assert script.contains("LINK_TARGET") && script.contains("--target=*-apple-macosx[0-9]*)")
-    if std.os.target_os() > 1u8 { return }
+    let script = emit_ir_bootstrap("aarch64-apple-darwin")
+    assert script.contains("LINK_TARGET") && script.contains("--target=*-apple-macosx[0-9]*|")
+    let freebsd = emit_ir_bootstrap("x86_64-unknown-freebsd")
+    assert freebsd.contains("--target=*-freebsd*)") && freebsd.contains(".obj/*.o -lm -lpthread")
+    assert !script.contains("-lpthread")
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let env_names: Vec<str> = [
             "HOME",
@@ -785,7 +788,7 @@ test "emit_ir: bootstrap scripts assign collision-free indexed native object nam
     let ps1 = emit_ir_bootstrap_ps1("x86_64-pc-windows-msvc")
     assert ps1.contains(".obj/native-{0:D4}.obj")
     assert !ps1.contains("-replace '[/")
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let dir = blood.drive_core.scratch_work_dir("emit-ir-obj-collide")?
         defer { std.os.remove_all(dir) ?? () }
@@ -1245,7 +1248,7 @@ test "emit_ir: emit_ir_files deduplicates repeated identical native sources whil
         assert man_diff.contains("-DA=1") && man_diff.contains("-DB=2")
 
         // On POSIX, bootstrap.sh compiles a repeated identical source into only ONE .obj/native-0001.o.
-        if std.os.target_os() <= 1u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             let dir = blood.drive_core.scratch_work_dir("emit-ir-dedup-src")?
             defer { std.os.remove_all(dir) ?? () }
             std.os.mkdir_all("$dir/pkg")?
@@ -1443,7 +1446,7 @@ test "emit_ir: flat fallback validation uses the exact same root set as emission
 }
 
 test "emit_ir: include roots containing .. stay unfolded for symlink lookup and distinct in interning" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let dir = blood.drive_core.scratch_work_dir("emit-ir-symlink-inc")?
         defer { std.os.remove_all(dir) ?? () }
@@ -1593,7 +1596,7 @@ test "emit_ir: dotdot quoted include falls back through include roots while stay
 }
 
 test "emit_ir: symlinked -I path resolving outside owning unit root is refused" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let dir = blood.drive_core.scratch_work_dir("emit-ir-sym-escape")?
         defer { std.os.remove_all(dir) ?? () }
@@ -1783,7 +1786,7 @@ test "emit_ir: angled #embed operand is scanned verbatim without opening block c
 }
 
 test "emit_ir: relative -I symlink escape and non-NotFound physical resolution errors fail closed" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let cwd = provide { std.sys.FsSys } { std.sys.cwd()? }
         let dir = blood.drive_core.scratch_work_dir("emit-ir-rel-esc")?
@@ -1870,7 +1873,7 @@ test "emit_ir: relative -I symlink escape and non-NotFound physical resolution e
 }
 
 test "emit_ir: dotdot fallback keeps symlinked leaf logical dir and rejects out-of-package candidate without fallthrough" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let dir = blood.drive_core.scratch_work_dir("emit-ir-dd-logical")?
         defer { std.os.remove_all(dir) ?? () }
@@ -2299,7 +2302,7 @@ test "b838: guarded quoted #embed probes before reading and reserves absence" {
 }
 
 priv extern service EmitIrPosixFifoSys {
-    @target(os: "linux", os: "macos") fn mkfifo(path: str, mode: u32) -> i32 fails { std.os.Errno } = "mkfifo";
+    @target(os: "linux", os: "macos", os: "freebsd") fn mkfifo(path: str, mode: u32) -> i32 fails { std.os.Errno } = "mkfifo";
 }
 
 test "b836: restaged include cycle fails only when an edge inside the cycle uses dotdot fallback" {

@@ -594,7 +594,7 @@ pub fn prof_run_samply(
     }
     let failure: Option<ProfileFailure> = Option.None
     let ran_interactive = false
-    if std.os.target() is .Linux | .MacOs {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         if eff_save is .None {
             ran_interactive = true
             let argv: Vec<str> = [samply_bin.clone()]

@@ -129,7 +129,7 @@ priv struct WtFdPair { read_fd: i32, write_fd: i32 }
 priv struct WtByte { byte: u8 }
 
 /// `pipe`, `write` and `close` are thread-safe, so a worker may write the pipe a wait watches.
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv shareable extern service WtPipeSys {
     fn pipe(mut ends: WtFdPair) -> i32 fails { std.os.Errno } = "pipe";
     fn pipe_write(fd: i32, byte: WtByte, count: u64) -> i64 fails { std.os.Errno } = "write";
@@ -429,7 +429,7 @@ test "remove_chan hands back an item a parked wait took through a hand-off" {
 }
 
 test "wait_any on a pipe wakes when another thread writes it, beside an idle inbox" {
-    if !(std.os.linux() || std.os.target_os() == 1u8) || chan_fibers_on() { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || chan_fibers_on() { return }
     provide { std.sys.Poll.Live, std.tasks.Tasks = std.tasks.PoolTasks } {
         let ends = WtFdPair { read_fd: -1, write_fd: -1 };
         let made = provide { WtPipeSys } { WtPipeSys.pipe(mut ends)? };
@@ -443,7 +443,7 @@ test "wait_any on a pipe wakes when another thread writes it, beside an idle inb
             let t = fork {
                 wt_nap(20u64 * WT_MS);
                 // The fork body is emitted on its own, so it carries the target guard too.
-                if std.os.linux() || std.os.target_os() == 1u8 {
+                if std.os.target() is .Linux | .MacOs | .FreeBsd {
                     let _ = try { provide { WtPipeSys } { WtPipeSys.pipe_write(wfd, WtByte { byte: 1u8 }, 1u64)? } } catch { std.os.Errno { .. } => -1i64 };
                 }
             };

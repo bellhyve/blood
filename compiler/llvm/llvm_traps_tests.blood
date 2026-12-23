@@ -366,11 +366,11 @@ test "ensure_coff_alternatenames scans all linker.options headers and handles fl
 }
 
 test "utf8_boundary trap prints the boundary hint on stderr while other traps omit it" {
-    if !std.os.linux() && !std.os.macos() { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let cc = ir_judge_cc()
         assert cc != ""
-        let host_target: str = if std.os.linux() { "x86_64-unknown-linux-gnu" } else { "aarch64-apple-darwin" }
+        let host_target: str = if std.os.linux() { "x86_64-unknown-linux-gnu" } else if std.os.freebsd() { "x86_64-unknown-freebsd" } else { "aarch64-apple-darwin" }
         let rt_ir = unit_rt_ir(RtInput { target: host_target, arena_capacity_bytes: 65536, unchecked_bounds: false })?
         let drv = "#include <string.h>\nextern void __blood_rt_trap(unsigned char kind, unsigned long long site);\nint main(int argc, char **argv) {\n  if (argc > 1 && strcmp(argv[1], \"ovf\") == 0) { __blood_rt_trap(${std.rt.TRAP_INTEGER_OVERFLOW}, 0); return 1; }\n  __blood_rt_trap(${std.rt.TRAP_UTF8_BOUNDARY}, 0);\n  return 1;\n}\n"
         let dir = std.os.temp_dir("/tmp", "blood-utf8-hint")?

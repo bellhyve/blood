@@ -3583,7 +3583,7 @@ test "pkg cli: commit store creates 0644&~umask files while preserving existing 
     provide { std.os.Libc, std.sys.SystemFs } {
         let root = std.os.temp_dir("/tmp", "pkg-cli-mode")?
         defer { pf_cleanup(root) }
-        if std.os.target_os() < 2u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             let probe = "$root/probe"
             {
                 let pfd: std.os.Fd = std.os.open_bytes(probe, std.os.O_WRONLY | std.os.O_CREAT | std.os.O_EXCL, 420u32)?

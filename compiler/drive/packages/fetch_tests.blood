@@ -1011,7 +1011,7 @@ test "pkg_seal and pkg_fetch_in keep directories 0755 and files read-only, inclu
 }
 
 priv extern service PfPosixCwd {
-    @target(os = "linux", os = "macos") fn chdir(dir: str) -> i32 fails { std.os.Errno } = "chdir";
+    @target(os = "linux", os = "macos", os = "freebsd") fn chdir(dir: str) -> i32 fails { std.os.Errno } = "chdir";
 }
 
 test "pkg_seal refuses an empty path without touching CWD" {
@@ -5082,7 +5082,7 @@ test "pkg lock creates package.lock with 0644&~umask and preserves existing 0600
     provide { std.os.Libc, std.sys.SystemFs } {
         let root = std.os.temp_dir("/tmp", "pkg-lock-mode")?
         defer { pf_cleanup(root) }
-        if std.os.target_os() < 2u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             let cache = "$root/cache"
             let old_cache = pkg_cache_root()
             let old_local = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_PKG_ALLOW_LOCAL") } ?? ""

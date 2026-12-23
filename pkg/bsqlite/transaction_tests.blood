@@ -637,7 +637,7 @@ test "create_database & guard_database: concurrent creation, replacement, preexi
 }
 
 test "create_database: SystemFs (dev, inode) revalidation, preexisting sidecars, interrupted 0-byte init and multi-process concurrent creation" {
-    if std.os.target_os() == 0u8 || std.os.target_os() == 1u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         provide { std.sys.SystemFs, std.sys.SystemProcess } {
             let (pid, nonce) = std.sys.Fs.temp_seed("b2_bsqlite_cr")
             let dir: str = "/tmp/b2_bsqlite_cr_${pid}_${nonce}"
@@ -1006,8 +1006,10 @@ priv fn verify_missing_identity_suite() needs { std.sys.Fs, MissingIdCtrl } fail
     assert std.sys.Fs.read("/db-wal")?.len() == 0u64;
     // The index name was created before its identity could be verified; missing
     // identity fails closed and never authorizes unlinking the SHM.
-    assert std.sys.Fs.exists("/db-shm")?;
-    std.sys.Fs.remove("/db-shm")?;
+    if shared_wal_supported() {
+        assert std.sys.Fs.exists("/db-shm")?;
+        std.sys.Fs.remove("/db-shm")?;
+    };
     std.sys.Fs.remove("/db-wal")?;
     std.sys.Fs.remove("/db")?;
 
@@ -1048,13 +1050,15 @@ priv fn verify_missing_identity_suite() needs { std.sys.Fs, MissingIdCtrl } fail
     };
     std.sys.Fs.remove("/db-journal")?;
 
-    std.sys.Fs.write("/db-shm", zero_image(128))?;
-    provide { MissingIdFs } {
-        MissingIdCtrl.configure(IdMask.SidecarsZero { dev: 77 }, IdRace.None);
-        assert try { let _ = write_test_script("SELECT x FROM base_t")?; false } catch { e => e is .Io };
-        assert try { let _ = write_test_script("INSERT INTO base_t VALUES(502)")?; false } catch { e => e is .Io };
+    if shared_wal_supported() {
+        std.sys.Fs.write("/db-shm", zero_image(128))?;
+        provide { MissingIdFs } {
+            MissingIdCtrl.configure(IdMask.SidecarsZero { dev: 77 }, IdRace.None);
+            assert try { let _ = write_test_script("SELECT x FROM base_t")?; false } catch { e => e is .Io };
+            assert try { let _ = write_test_script("INSERT INTO base_t VALUES(502)")?; false } catch { e => e is .Io };
+        };
+        std.sys.Fs.remove("/db-shm")?;
     };
-    std.sys.Fs.remove("/db-shm")?;
     assert write_test_script("SELECT x FROM base_t")? == "500\n";
     std.sys.Fs.remove("/db")?;
 }

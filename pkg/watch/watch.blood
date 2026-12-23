@@ -2,7 +2,7 @@
 ///
 /// One shared `Watch` owns configuration, non-reused monotonic `u32` root IDs, `walk.Ignore` per
 /// root, the last-event-wins `Coalescer`, overflow queue, and dispatches to
-/// `Backend.Linux` (`inotify` + `epoll` + `DirSlab`), `Backend.Darwin` (`FSEvents`), or
+/// `Backend.Linux` (native `inotify` and `DirSlab` on Linux and FreeBSD), `Backend.Darwin` (`FSEvents`), or
 /// `Backend.Windows` (`ReadDirectoryChangesExW`/`W` + private IOCP); unsupported OSes fail with
 /// `ENOSYS`. Zero C files on every OS.
 namespace watch
@@ -360,10 +360,10 @@ pub linear struct Watch {
     priv core: Core,
 }
 
-/// Opens a watcher for the current OS (`inotify` + `epoll` on Linux, `FSEvents` on macOS,
+/// Opens a watcher for the current OS (`inotify` on Linux and FreeBSD, `FSEvents` on macOS,
 /// `ReadDirectoryChangesExW`/`W` + private IOCP on Windows, `ENOSYS` on unsupported OSes).
 pub fn Watch.open(move cfg: Config) -> Watch needs { std.sys.Fs } fails { std.sys.IoError } {
-    let backend: Backend = if std.os.target_os() == 0u8 {
+    let backend: Backend = if std.os.target() is .Linux | .FreeBsd {
         Backend.Linux { state: LinuxWatch.open()? }
     } else if std.os.target_os() == 1u8 {
         Backend.Darwin { state: DarwinWatch.open()? }
@@ -431,7 +431,7 @@ priv fn set_win_buf_bytes(mut w: Watch, bytes: u32) {
     )
 }
 
-/// Number of live watched entries (`DirSlab.count()` live slab records on Linux, counting each
+/// Number of live watched entries (`DirSlab.count()` live slab records on Linux and FreeBSD, counting each
 /// overlapping root's record separately; attached `FSEvents` streams on macOS; live attached root
 /// handles on Windows).
 pub fn Watch.count(w: Watch) -> u64 {

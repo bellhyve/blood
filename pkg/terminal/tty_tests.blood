@@ -3,6 +3,8 @@
 namespace terminal;
 
 test "std os signal and timer constants match darwin" {
+    // FreeBSD numbers several `NOTE_*` differently; `sys_abi_tests` pins them.
+    if std.os.freebsd() { return }
     let filt_ok: bool = (std.os.EVFILT_READ == -1 && std.os.EVFILT_WRITE == -2)
         && (std.os.EVFILT_SIGNAL == -6 && std.os.EVFILT_TIMER == -7);
     let note_a: bool = (std.os.NOTE_SECONDS == 1 && std.os.NOTE_USECONDS == 2)
@@ -37,22 +39,34 @@ fn tty_expect(fd: i32, want: [u8]) -> bool needs { std.os.Libc, HostSys } fails 
 }
 
 fn tty_o_noctty() -> i32 {
-    if std.os.linux() { 0x100i32 } else { 0x20000i32 }
+    if std.os.linux() { 0x100i32 } else if std.os.freebsd() { 0x8000i32 } else { 0x20000i32 }
 }
 
 fn tty_tiocswinsz() -> u64 {
     if std.os.linux() { 0x5414u64 } else { 0x8008_7467u64 }
 }
 
-/// Open a POSIX PTY master/slave peer path via `/dev/ptmx` (Linux devpts or macOS TIOCPTY*).
+/// FreeBSD has no `/dev/ptmx` without `pty(4)`; `posix_openpt` needs no grant or unlock step.
+priv fn tty_open_master(flags: i32) -> i32 needs { std.os.Libc } fails { std.os.Errno } {
+    if std.os.target() is .FreeBsd {
+        std.os.Libc.posix_openpt(flags)?
+    } else {
+        std.os.Libc.open("/dev/ptmx", flags, 0u32)?
+    }
+}
+
+/// Open a POSIX PTY master/slave peer path (Linux and FreeBSD devpts or macOS TIOCPTY*).
 fn tty_open_pty_master_and_path() -> (i32, str) needs { std.os.Libc } fails { std.os.Errno } {
     let master_flags: i32 = if std.os.linux() { std.os.O_RDWR } else { std.os.O_RDWR | tty_o_noctty() }
-    let master: i32 = std.os.Libc.open("/dev/ptmx", master_flags, 0u32)?
+    let master: i32 = tty_open_master(master_flags)?
     let peer: str = try {
         let value = std.os.SockValue { bytes: [0u8; 128] }
         if std.os.linux() {
             let _ = std.os.Libc.ioctl(master, 0x4004_5431u64, mut value)?
             let _ = std.os.Libc.ioctl(master, 0x8004_5430u64, mut value)?
+            "/dev/pts/${std.os.SockValue.load_u32_le(value, 0u64)}"
+        } else if std.os.freebsd() {
+            let _ = std.os.Libc.ioctl(master, 0x4004_740fu64, mut value)? // TIOCGPTN
             "/dev/pts/${std.os.SockValue.load_u32_le(value, 0u64)}"
         } else {
             let _ = std.os.Libc.ioctl(master, 0x2000_7454u64, mut value)? // TIOCPTYGRANT
@@ -74,6 +88,8 @@ fn tty_open_pty_master_and_path() -> (i32, str) needs { std.os.Libc } fails { st
 fn tty_lflag_is_raw(attrs: std.os.SockValue) -> bool {
     if std.os.linux() {
         (std.os.SockValue.load_u32_le(attrs, 12u64) & 0x800bu32) == 0u32
+    } else if std.os.freebsd() {
+        (std.os.SockValue.load_u32_le(attrs, 12u64) & 0x588u32) == 0u32
     } else {
         (std.os.SockValue.load_u32_le(attrs, 24u64) & 0x588u32) == 0u32
     }
@@ -81,14 +97,14 @@ fn tty_lflag_is_raw(attrs: std.os.SockValue) -> bool {
 
 /// Whether `attrs` has `OPOST` cleared in `c_oflag`.
 priv fn tty_opost_is_off(attrs: std.os.SockValue) -> bool {
-    let off: u64 = if std.os.linux() { 4u64 } else { 8u64 }
+    let off: u64 = if std.os.target() is .Linux | .FreeBsd { 4u64 } else { 8u64 }
     (std.os.SockValue.load_u32_le(attrs, off) & 1u32) == 0u32
 }
 
 /// TCGETS / TIOCGETA: compare the kernel's opaque snapshot before entry and after restoration.
 fn tty_attrs(fd: i32) -> std.os.SockValue needs { std.os.Libc } fails { std.os.Errno } {
     let attrs = std.os.SockValue { bytes: [0; 128] }
-    let req: u64 = if std.os.linux() { 0x5401u64 } else { 0x4048_7413u64 }
+    let req: u64 = if std.os.linux() { 0x5401u64 } else if std.os.freebsd() { 0x402c_7413u64 } else { 0x4048_7413u64 }
     let _ = std.os.Libc.ioctl(fd, req, mut attrs)?
     attrs
 }
@@ -96,7 +112,7 @@ fn tty_attrs(fd: i32) -> std.os.SockValue needs { std.os.Libc } fails { std.os.E
 /// Compare two `tty_attrs` snapshots, ignoring macOS's transient kernel-managed `PENDIN` bit
 /// (`0x2000_0000` in `c_lflag`, byte 27), which Darwin sets when returning from raw to canonical mode.
 fn tty_attrs_eq(a: std.os.SockValue, b: std.os.SockValue) -> bool {
-    if std.os.linux() { return std.bytes.eq(a.bytes, b.bytes) }
+    if std.os.target() is .Linux | .FreeBsd { return std.bytes.eq(a.bytes, b.bytes) }
     let x: std.os.SockValue = a
     let y: std.os.SockValue = b
     x.bytes[27u64] = x.bytes[27u64] & 0xDFu8
@@ -107,7 +123,7 @@ fn tty_attrs_eq(a: std.os.SockValue, b: std.os.SockValue) -> bool {
 /// Compare two `F_GETFL` snapshots, ignoring XNU's sticky internal `FWASWRITTEN` bit (`0x10000`),
 /// which macOS exposes after the first `write()` to a PTY and `F_SETFL` cannot clear.
 fn tty_flags_eq(a: i32, b: i32) -> bool {
-    if std.os.linux() { return a == b }
+    if std.os.target() is .Linux | .FreeBsd { return a == b }
     let mask: i32 = 0x7FFF_FFFFi32 ^ 0x10000i32
     (a & mask) == (b & mask)
 }
@@ -178,14 +194,14 @@ priv fn tty_roundtrip() needs { HostSys, std.os.Libc, std.os.ExitCleanup, std.sy
 }
 
 test "a real pty restores modes, flags and raw settings, wakes on SIGWINCH and rolls back failed entry" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { HostSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys } {
         assert (try tty_roundtrip()) is .Ok { .. }
     }
 }
 
 priv fn tty_r4_sigwinch_wait_ex() -> bool needs { HostSys, TermWakeCtlSys, std.os.Libc, std.os.TermWaitBridge, std.os.ExitCleanup, std.sys.ProcSys } fails { std.os.Errno } {
-    if std.os.target_os() >= 2u8 { return false }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return false }
     let (master, peer) = tty_open_pty_master_and_path()?
     defer { tty_test_close(master) }
     let fd = std.os.Libc.open(peer, std.os.O_RDWR | tty_o_noctty(), 0)?
@@ -210,13 +226,13 @@ priv fn tty_r4_sigwinch_wait_ex() -> bool needs { HostSys, TermWakeCtlSys, std.o
 }
 
 test "r4 blood_term_wait_ex supports SIGWINCH-only wait and borrowed host keeps watcher alive" {
-    if std.os.target_os() < 2u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         let ok: bool = provide { HostSys, TermWakeCtlSys, std.os.Libc, TermExitBridgeLive, std.os.ExitCleanup, std.sys.ProcSys } {
             try { tty_r4_sigwinch_wait_ex()? } catch { std.os.Errno { .. } => false }
         }
         assert ok
     } else {
-        assert std.os.target_os() >= 2u8
+        assert !(std.os.target() is .Linux | .MacOs | .FreeBsd)
     }
 }
 
@@ -265,7 +281,7 @@ priv fn ttt_zero_heap_batch_turn(
 }
 
 test "steady state input diff flush batch allocates zero heap" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { HostSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys } {
         let g: Grid = new_grid(120, 40);
         let enc: Encoder = new_encoder(true);
@@ -317,7 +333,7 @@ priv fn tty_check_frames(fd: i32, total: u64) -> bool needs { std.os.Libc } fail
 }
 
 test "Host.write resumes short nonblocking writes without losing or repeating a byte" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { HostSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys, std.tasks.Tasks = std.tasks.PoolTasks } {
         // A cooperative single-threaded interpreter cannot run a blocking pipe reader.
         if std.tasks.Tasks.width() < 2 { return }
@@ -350,7 +366,7 @@ test "Host.write resumes short nonblocking writes without losing or repeating a 
 }
 
 priv fn tty_r8_inline_resize_teardown() -> bool needs { HostSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys } fails { std.os.Errno } {
-    if std.os.target_os() >= 2u8 { return true }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return true }
     let (master, peer) = tty_open_pty_master_and_path()?
     defer { tty_test_close(master) }
     let fd = std.os.Libc.open(peer, std.os.O_RDWR | tty_o_noctty(), 0)?
@@ -419,7 +435,7 @@ priv fn tty_r8_inline_resize_teardown() -> bool needs { HostSys, std.os.Libc, st
 }
 
 test "inline teardown updates in place on PTY resize without duplicating DECRC" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { HostSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys } {
         assert match (try tty_r8_inline_resize_teardown()) { .Ok(v) => v, .Err { .. } => false }
     }

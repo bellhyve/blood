@@ -1,0 +1,581 @@
+S1778	NONE	ok	high	Win32 comptime-worker path is correctly pruned or bypassed.
+S1779	NONE	ok	high	Win32 comptime-worker path is correctly pruned or bypassed.
+S1780	NONE	ok	high	Win32 comptime-worker path is correctly pruned or bypassed.
+S1781	NONE	ok	high	Win32 comptime-worker path is correctly pruned or bypassed.
+S1782	NONE	ok	high	Win32 comptime-worker path is correctly pruned or bypassed.
+S1783	NONE	ok	high	Win32 comptime-worker path is correctly pruned or bypassed.
+S1784	NONE	ok	high	Win32 comptime-worker path is correctly pruned or bypassed.
+S1785	NONE	ok	high	Win32 comptime-worker path is correctly pruned or bypassed.
+S1786	NONE	ok	high	Win32 comptime-worker path is correctly pruned or bypassed.
+S1787	NONE	ok	high	Win32 comptime-worker path is correctly pruned or bypassed.
+S1788	NONE	ok	high	Win32 comptime-worker path is correctly pruned or bypassed.
+S1789	NONE	ok	high	Win32 comptime-worker path is correctly pruned or bypassed.
+S1790	NONE	ok	high	Win32 comptime-worker path is correctly pruned or bypassed.
+S1791	POSIX	error	high	FreeBSD has getppid, fork, setpgid, dup2 and alarm (include/unistd.h).
+S1792	OWN	error	high	connect uses BSD sockaddr_un (sun_len plus 104-byte sun_path, sys/sys/un.h); usleep itself is portable.
+S1793	OFF	ok	high	Linux prctl service stays Linux only; FreeBSD parent-death signaling uses procctl.
+S1794	POSIX	ok	high	Existing Windows/Wasm exclusion admits the POSIX worker path.
+S1795	POSIX	ok	high	Existing Windows/Wasm exclusion admits the POSIX worker path.
+S1796	POSIX	error	high	Admits flock retry path; POSIX client usleep binding needs its target mask widened.
+S1797	POSIX	ok	high	Existing Windows/Wasm exclusion admits the POSIX worker path.
+S1798	POSIX	ok	high	Existing Windows/Wasm exclusion admits the POSIX worker path.
+S1799	POSIX	ok	high	Existing Windows/Wasm exclusion admits the POSIX worker path.
+S1800	POSIX	ok	high	Existing Windows/Wasm exclusion admits the POSIX worker path.
+S1801	POSIX	error	high	Admits waitpid/retry path; POSIX client usleep binding is missing.
+S1802	OFF	ok	high	Do not rely on procfs; FreeBSD already skips /proc/self/fd and takes the scan fallback.
+S1803	OWN	wrong	high	Use close_range (include/unistd.h) around kept FDs; /dev/fd is not a guaranteed exhaustive list and the current fallback scans only through the capped limit.
+S1804	POSIX	ok	high	Existing Windows/Wasm exclusion admits the POSIX worker path.
+S1805	POSIX	error	high	dup2 ABI is portable but PosixWkSys target mask currently omits FreeBSD.
+S1806	POSIX	error	high	Admits child setup, whose POSIX fork service must be provided.
+S1807	OWN	ok	high	procctl(P_PID, 0, PROC_PDEATHSIG_CTL, &sig), sys/sys/procctl.h; existing alarm still bounds orphans.
+S1808	POSIX	error	high	Admits isolated fork execution; POSIX fork service must be provided.
+S1809	POSIX	ok	high	Existing Windows/Wasm exclusion admits the POSIX worker path.
+S1810	POSIX	ok	high	Existing Windows/Wasm exclusion admits the POSIX worker path.
+S1811	OWN	wrong	high	F_DUPFD_CLOEXEC=17, sys/sys/fcntl.h; neither Linux 1030 nor Darwin 67.
+S1812	POSIX	ok	high	Already admits FreeBSD to POSIX private directory setup; add FreeBSD to the diagnostic.
+S1813	POSIX	ok	high	OS lookup feeds the Windows/Wasm dispatch; existing /tmp/UID path fits FreeBSD.
+S1814	NONE	ok	high	FreeBSD correctly skips Windows worker directory selection.
+S1815	POSIX	ok	high	Wasm exclusion already leaves the POSIX /tmp/UID path for FreeBSD.
+S1816	NONE	ok	high	FreeBSD correctly skips the Windows pipe endpoint.
+S1817	POSIX	ok	high	Admits a pathname AF_UNIX endpoint; unsupported text omits FreeBSD.
+S1818	POSIX	ok	high	Existing exclusion admits FreeBSD to lock-file flock probe.
+S1819	POSIX	ok	high	Existing exclusion admits locked socket cleanup with FreeBSD stat ABI supplied centrally.
+S1820	POSIX	ok	high	Existing exclusion admits POSIX lstat and flock liveness checks.
+S1821	POSIX	ok	high	Guard already admits the descriptor duplication path; fix command value separately.
+S1822	POSIX	error	high	Admits descriptor-based spawn; needs PosixWkClientSys binding on FreeBSD.
+S1823	NONE	ok	high	FreeBSD skips Windows worker entrypoint.
+S1824	POSIX	ok	high	Existing worker entry accepts FreeBSD and validates the three arguments.
+S1825	DARWIN	wrong	high	BSD wire bytes: sun_len then sun_family (sys/sys/un.h); existing Darwin encoder works with corrected path cap.
+S1826	DARWIN	wrong	high	FreeBSD UNIX stream connect can return ECONNREFUSED on full queue (sys/kern/uipc_usrreq.c); retain lifetime check before retry.
+S1827	POSIX	error	high	Admits UNIX connect, but its client service is unavailable until the target mask and ABI are fixed.
+S1828	LINUX	wrong	high	Use atomic socket-type flags, with FreeBSD SOCK_CLOEXEC=0x10000000 and SOCK_NONBLOCK=0x20000000 from sys/sys/socket.h in std.
+S1829	LINUX	ok	high	Atomic socket flags make the extra fcntl unnecessary; extra setup is harmless once FreeBSD fcntl ABI is fixed.
+S1830	LINUX	ok	high	Use the default branch with FreeBSD MSG_NOSIGNAL supplied by std send; avoid Darwin SO_NOSIGPIPE=4130 (FreeBSD 0x800).
+S1831	NONE	ok	high	FreeBSD skips Windows worker RPC.
+S1832	POSIX	ok	high	Existing guard admits FreeBSD RPC; unsupported text omits FreeBSD.
+S1833	POSIX	error	high	POSIX flock and spawn-lock path already selected; client service binding missing.
+S1834	NONE	ok	high	FreeBSD skips Windows worker startup.
+S1835	POSIX	ok	high	Admits POSIX worker lifecycle; unsupported text omits FreeBSD.
+S1836	POSIX	ok	high	Existing exclusion admits POSIX poll/EOF path.
+S1837	POSIX	ok	high	FreeBSD correctly takes slash-separated path branch.
+S1838	POSIX	ok	high	POSIX mkdir fallback with private mode is appropriate.
+S1839	POSIX	ok	high	FreeBSD correctly reaches POSIX lstat ownership check once the predicate admits it.
+S1840	POSIX	wrong	high	Stat permission/UID check must admit FreeBSD; it currently rejects every cache object.
+S1841	POSIX	ok	high	FreeBSD correctly requires regular file and POSIX owner-only check.
+S1842	LINUX	ok	high	FreeBSD shared ELF libraries use .so.
+S1843	POSIX	ok	high	FreeBSD takes the descriptor-based POSIX verification path.
+S1844	OWN	wrong	high	fdlopen(int,int), include/dlfcn.h, maps the verified file descriptor; avoid /proc/self/fd and path reopening.
+S1845	POSIX	ok	high	FreeBSD correctly chooses isolated POSIX worker instead of Win32 in-process execution.
+S1846	POSIX	ok	high	FreeBSD correctly chooses isolated POSIX fallback-table execution.
+S1847	POSIX	error	high	FreeBSD enters isolation path; required POSIX worker services need their masks widened.
+S1848	POSIX	error	high	Compiler indirect C-ABI call service also needed on native FreeBSD.
+S1849	OFF	ok	high	Darwin arm admits only AArch64; amd64 FreeBSD must skip it.
+S1850	LINUX	wrong	high	The x86_64 architecture-to-object mapping already suits FreeBSD amd64; currently returns None.
+S1851	NONE	ok	high	FreeBSD correctly skips Win32 native architecture probe.
+S1852	POSIX	wrong	high	FreeBSD must join POSIX dynamic-loader path; dlopen in include/dlfcn.h.
+S1853	LINUX	ok	high	RTLD_NOW=2 and RTLD_LOCAL=0 in include/dlfcn.h, so Linux flag expression is correct.
+S1854	NONE	ok	high	FreeBSD correctly skips LoadLibraryExW special handling.
+S1855	POSIX	wrong	high	dlclose ABI in include/dlfcn.h; untouched dispatch returns false and leaves library loaded.
+S1856	NONE	ok	high	FreeBSD correctly skips FreeLibrary.
+S1857	POSIX	wrong	high	dlsym ABI in include/dlfcn.h; untouched dispatch reports unsupported.
+S1858	NONE	ok	high	FreeBSD correctly skips GetProcAddress.
+S1859	POSIX	error	high	Non-Wasm guard already admits FreeBSD; indirect call service mask omits it.
+S1860	POSIX	error	high	Non-Wasm guard already admits FreeBSD; two-argument indirect-call service is missing.
+S1861	OFF	ok	high	Existing Linux word and bit 1 retain their independent meaning.
+S1862	OFF	ok	high	Existing macOS word and bit 2 retain their independent meaning.
+S1863	NONE	ok	high	Existing Windows word and bit 4 retain their independent meaning.
+S1864	OWN	error	high	Keep Wasm bit 8; append freebsd/FreeBsd bit 16 and expand table and derived mask per port/DESIGN.md.
+S1865	OWN	error	high	Portable worker ops can join; split waitid to use 64-bit id_t and FreeBSD siginfo_t (sys/sys/wait.h, _types.h, signal.h).
+S1866	LINUX	error	high	FreeBSD exports int clearenv(void), include/stdlib.h and lib/libc/stdlib/Symbol.map.
+S1867	OFF	ok	high	FreeBSD has unsetenv but can use clearenv instead of the Darwin enumeration workaround.
+S1868	LINUX	error	high	getppid returns pid_t (32-bit), include/unistd.h and sys/sys/_types.h; needed for the parent-death race check.
+S1869	OWN	ok	high	Keep Linux prctl gated; FreeBSD parent-death API is procctl with PROC_PDEATHSIG_CTL (sys/sys/procctl.h).
+S1870	OFF	ok	high	Linux raw pidfd syscall stays unavailable; existing no-pidfd wait works. FreeBSD process descriptors require pdfork.
+S1871	OWN	error	high	waitid(idtype_t,id_t,siginfo_t*,int), 64-bit id_t; sys/sys/wait.h, sys/sys/_types.h and sys/sys/signal.h.
+S1872	POSIX	wrong	high	Poll readiness works; numeric OS whitelist currently always returns false.
+S1873	POSIX	wrong	high	dup2 retry is portable; current whitelist returns false.
+S1874	POSIX	wrong	high	Admit FreeBSD to POSIX child setup, with standard-layer signal ABI corrected.
+S1875	OFF	ok	high	Darwin unsetenv loop unnecessary when FreeBSD uses clearenv.
+S1876	POSIX	wrong	high	Child entry should dispatch to native POSIX worker; current whitelist exits 1.
+S1877	POSIX	wrong	high	Worker can set cwd/environment and invoke case on FreeBSD; current guard exits 1.
+S1878	LINUX	wrong	high	FreeBSD clearenv in include/stdlib.h; skipping it leaves inherited environment.
+S1879	OFF	ok	high	Skip the Darwin environment-clearing workaround; use FreeBSD clearenv.
+S1880	POSIX	wrong	high	POSIX mask logic fits with std ABI fixed; FreeBSD SIG_BLOCK=1 and sigset_t is four u32 words.
+S1881	POSIX	wrong	high	Allow restoring pre-batch signal mask; FreeBSD SIG_SETMASK=3 (sys/sys/signal.h).
+S1882	POSIX	wrong	high	FreeBSD sigpending can check pending batch signals; current guard always reports none.
+S1883	OWN	wrong	high	Use procctl(P_PID,0,PROC_PDEATHSIG_CTL,&sig) (sys/sys/procctl.h), then compare getppid; current line skips arming.
+S1884	OWN	wrong	high	FreeBSD sigaction is handler, flags, four-u32 sigset; SA_NOCLDWAIT=0x20 (sys/sys/signal.h, sys/sys/_sigset.h).
+S1885	OWN	wrong	high	SA_NOCLDWAIT=0x20 matches Darwin, but sigaction layout differs (sys/sys/signal.h); add FreeBSD dispatch.
+S1886	POSIX	wrong	high	kill with negative PID targets process group; current guard skips group cleanup.
+S1887	POSIX	wrong	high	waitpid WNOHANG ownership probe works; current guard skips cleanup decision.
+S1888	POSIX	wrong	high	poll can report socket disconnect; current guard always reports connected.
+S1889	POSIX	wrong	high	Two-descriptor poll wait is portable; current guard always fails.
+S1890	POSIX	wrong	high	Admit FreeBSD to active child cleanup after waitid/sigaction ABI adapters are provided.
+S1891	OWN	error	high	FreeBSD P_PID=0, WEXITED=16 and 64-bit id_t for waitid (sys/sys/wait.h, sys/sys/_types.h).
+S1892	OWN	wrong	high	WNOWAIT=8 and WEXITED=16, sys/sys/wait.h, unlike both existing flags.
+S1893	DARWIN	ok	high	FreeBSD si_pid at offset 12 matches word3 (sys/sys/signal.h); use corrected waitid ABI.
+S1894	POSIX	wrong	high	Admit FreeBSD to spawn/capture path after waitid and fork bindings are supplied.
+S1895	DARWIN	ok	high	Existing no-pidfd arm is correct with portable polling; FreeBSD process descriptors are a different API.
+S1896	POSIX	wrong	high	Current whitelist rejects running prepared native test cases.
+S1897	POSIX	wrong	high	Current whitelist rejects shared prepared-case scheduling and cleanup.
+S1898	POSIX	wrong	high	FreeBSD poll also has int timeout; capped long waits must resume toward the real deadline.
+S1899	POSIX	wrong	high	Admit FreeBSD socket POLLOUT deadline polling; current guard fails.
+S1900	POSIX	wrong	high	Admit FreeBSD framed nonblocking writes after std send suppresses SIGPIPE.
+S1901	POSIX	error	high	fork and setpgid share native signatures on FreeBSD (include/unistd.h).
+S1902	POSIX	error	high	fflush(FILE*) including NULL is available in include/stdio.h.
+S1903	POSIX	wrong	high	Native FreeBSD needs fflush(NULL) before worker fork; guard returns early.
+S1904	OWN	error	high	No pthread_is_threaded_np in include/pthread_np.h; KERN_PROC_PID + ki_numthreads, sys/sys/sysctl.h and sys/sys/user.h.
+S1905	OWN	ok	high	Bind addclosefrom_np directly via include/spawn.h or use RTLD_DEFAULT=-2 from include/dlfcn.h; Linux dlsym handle 0 is wrong.
+S1906	OWN	wrong	high	FreeBSD provides direct posix_spawn_file_actions_addclosefrom_np (include/spawn.h); Linux dlsym handle 0 is not RTLD_DEFAULT here.
+S1907	POSIX	wrong	high	Current OS cutoff ignores worker idle override from environment on FreeBSD.
+S1908	NONE	ok	high	FreeBSD correctly skips the Windows DACL-specific directory setup.
+S1909	POSIX	wrong	high	FreeBSD needs POSIX mkdir/UID verification; current guard rejects private directories.
+S1910	NONE	ok	high	FreeBSD correctly bypasses the Windows private-worker directory branch.
+S1911	POSIX	wrong	high	FreeBSD can use /tmp/prefix-uid; current cutoff rejects it.
+S1912	POSIX	wrong	high	POSIX mode/UID fstat verification needed; current guard rejects all FreeBSD directories.
+S1913	POSIX	wrong	high	FreeBSD needs nofollow private-directory open; current guard rejects it.
+S1914	POSIX	wrong	high	FreeBSD needs staged-file permission tightening; current guard returns early.
+S1915	NONE	ok	high	FreeBSD correctly skips Windows user-SID worker path.
+S1916	NONE	ok	high	Win32 private-directory service is correctly absent.
+S1917	NONE	ok	high	Win32 security function-pointer service is correctly absent.
+S1918	NONE	ok	high	FreeBSD correctly bypasses Win32 symbol resolution.
+S1919	NONE	ok	high	FreeBSD correctly bypasses Win32 handle close.
+S1920	NONE	ok	high	FreeBSD correctly bypasses Win32 LocalFree.
+S1921	NONE	ok	high	FreeBSD correctly bypasses loading Win32 security API.
+S1922	NONE	ok	high	FreeBSD correctly bypasses Win32 library release.
+S1923	NONE	ok	high	FreeBSD correctly bypasses Win32 current user SID lookup.
+S1924	NONE	ok	high	FreeBSD correctly bypasses Win32 process token lookup.
+S1925	NONE	ok	high	FreeBSD correctly bypasses Win32 SID text conversion.
+S1926	NONE	ok	high	FreeBSD correctly bypasses Win32 SID trust check.
+S1927	NONE	ok	high	FreeBSD correctly bypasses Win32 user SID formatting.
+S1928	NONE	ok	high	FreeBSD correctly bypasses Win32 security descriptor allocation.
+S1929	NONE	ok	high	FreeBSD correctly bypasses Win32 same-user process check.
+S1930	NONE	ok	high	FreeBSD correctly bypasses Win32 private directory creation.
+S1931	NONE	ok	high	FreeBSD correctly bypasses Win32 owner/DACL validation.
+S1932	NONE	ok	high	FreeBSD correctly bypasses Win32 kernel-object ACL check.
+S1933	NONE	ok	high	FreeBSD correctly bypasses Win32 file-handle ACL check.
+S1934	NONE	ok	high	FreeBSD correctly bypasses Win32 file security wrapper.
+S1935	NONE	ok	high	FreeBSD correctly bypasses Win32 path security wrapper.
+S1936	LINUX	ok	high	No Darwin post-accept setsockopt recovery needed when using FreeBSD send(MSG_NOSIGNAL).
+S1937	POSIX	wrong	high	Admit portable UID comparison after std unix_peer uses FreeBSD peer ABI; current guard denies all peers.
+S1938	POSIX	wrong	high	FreeBSD should unlink inode-matching stale socket; current guard skips cleanup.
+S1939	NONE	ok	high	Windows-only no-fork exception correctly skipped.
+S1940	OWN	wrong	high	Use sysctl KERN_PROC_PID and kinfo_proc.ki_numthreads (sys/sys/sysctl.h and sys/sys/user.h); current function returns false.
+S1941	OFF	ok	high	Linux /proc/self/task path must stay Linux-only; FreeBSD needs a native thread count.
+S1942	POSIX	wrong	high	FreeBSD waitpid reap is needed; current cutoff returns None.
+S1943	POSIX	wrong	high	FreeBSD bounded waitpid/WNOHANG reap is needed; current cutoff returns None.
+S1944	POSIX	wrong	high	FreeBSD has POSIX pipes; current cutoff reports unsupported.
+S1945	LINUX	wrong	high	pipe2(int[2],int) in include/unistd.h supports atomic O_CLOEXEC with FreeBSD flag from std.
+S1946	POSIX	wrong	high	Admit FreeBSD to POSIX worker spawn attributes with correct sigset and flags.
+S1947	OWN	wrong	high	include/spawn.h: SETPGROUP=0x02, SETSIGDEF=0x10, SETSIGMASK=0x20; no Darwin CLOEXEC_DEFAULT. Fix centralized flags.
+S1948	POSIX	wrong	high	FreeBSD should reach POSIX spawn with explicit close-from file action.
+S1949	OWN	wrong	high	FreeBSD has direct addclosefrom_np (include/spawn.h); current guard skips descriptor sanitation, Linux helper uses wrong dlsym handle.
+S1950	POSIX	wrong	high	FreeBSD can detach using fork/setpgid; current cutoff returns false.
+S1951	POSIX	error	high	mmap/munmap/memmove and dl* can share bindings; sys/sys/mman.h, include/string.h, include/dlfcn.h.
+S1952	OFF	ok	high	Darwin pthread JIT protection and icache functions stay Darwin-only.
+S1953	POSIX	wrong	high	Native munmap needed; numeric OS cutoff returns false.
+S1954	OFF	ok	high	Darwin MAP_JIT and pthread write-protect path stays absent on FreeBSD amd64.
+S1955	OFF	ok	high	Darwin MAP_JIT write/protection protocol is correctly skipped.
+S1956	POSIX	wrong	high	FreeBSD dlopen available; current cutoff returns null handle.
+S1957	POSIX	wrong	high	FreeBSD dlclose available; current cutoff returns false.
+S1958	POSIX	wrong	high	FreeBSD dlsym available; current cutoff returns null symbol.
+S1959	OFF	ok	high	Darwin arm64 test worker private directory is not needed on amd64 FreeBSD.
+S1960	OFF	ok	high	Darwin arm64 worker peer gate stays disabled.
+S1961	OFF	ok	high	Do not enable Darwin JIT server on FreeBSD amd64.
+S1962	OFF	ok	high	Darwin arm64 worker entrypoint correctly exits unsupported.
+S1963	OFF	ok	high	Shared reap is portable, but this caller is private to the disabled Darwin worker.
+S1964	OFF	ok	high	Darwin-only worker spawn stays in its present unsupported path.
+S1965	OFF	ok	high	Darwin JIT socket dial stays disabled.
+S1966	OFF	ok	high	Darwin JIT socket retry stays disabled.
+S1967	OFF	ok	high	Darwin JIT client connection stays disabled.
+S1968	OFF	ok	high	Darwin arm64 test worker socket startup stays disabled.
+S1969	OFF	ok	high	Darwin arm64 worker reuse/start dispatch stays disabled.
+S1970	OFF	ok	high	Darwin JIT endpoint retirement is unreachable through FreeBSD's normal routes.
+S1971	OFF	ok	high	Darwin arm64 worker route declines, leaving conventional test execution.
+S1972	OFF	ok	high	No Darwin JIT arena to release on amd64 FreeBSD.
+S1973	OFF	ok	high	Darwin MAP_JIT and platform libraries are inappropriate on FreeBSD amd64.
+S1974	OFF	ok	high	Mach-O AArch64 image installation stays disabled.
+S1975	OFF	ok	high	Open is portable but private to Mach-O arm64 provider provisioning, which is off for this target.
+S1976	OFF	ok	high	Verified parent walk is inside the Darwin provider backend, not FreeBSD sysroot setup.
+S1977	OFF	ok	high	Mode tightening here belongs to the disabled Darwin arm64 provider backend.
+S1978	OFF	ok	high	Darwin provider cache path is not used by FreeBSD amd64.
+S1979	OFF	ok	high	Pins a Darwin dylib provider; FreeBSD need not enable this backend.
+S1980	POSIX	ok	high	Generic image locks choose the POSIX per-UID directory; private_worker_dir needs its own guard fix.
+S1981	LINUX	ok	high	FreeBSD tag already selects hashed case-sensitive POSIX lock name instead of the Darwin singleton or Windows case fold.
+S1982	OFF	ok	high	Darwin arm64 JIT case prep is off on FreeBSD amd64.
+S1983	OFF	ok	high	Linux dual-mapping fast backend stays off; service includes Linux-specific loader/fd behavior.
+S1984	OFF	ok	high	Keep Linux resident x64 JIT disabled; conventional backend is the FreeBSD route.
+S1985	OFF	ok	high	FreeBSD memfd_create lacks MFD_EXEC in sys/sys/mman.h; Linux JIT memfd helper stays off.
+S1986	OFF	ok	high	Linux x64 JIT arena is not needed for the conventional FreeBSD backend.
+S1987	OFF	ok	high	No Linux x64 JIT arena to unmap on FreeBSD.
+S1988	OFF	ok	high	Linux resident JIT import binding stays disabled.
+S1989	OFF	ok	high	Linux resident JIT dual-map publication stays disabled.
+S1990	OFF	ok	high	getsid itself is portable, but this service is private to the Linux x64 worker.
+S1991	OFF	ok	high	Keep raw Linux pidfd syscalls pruned; no FreeBSD ABI equivalence.
+S1992	OFF	ok	high	Linux x64 worker directory is not needed by the conventional FreeBSD backend.
+S1993	OFF	ok	high	Linux x64 worker endpoint identity remains backend-specific.
+S1994	OFF	ok	high	Linux /proc/PID/stat syntax cannot be used on FreeBSD; leave worker probe off.
+S1995	OFF	ok	high	Linux x64 endpoint retirement need not run on FreeBSD.
+S1996	OFF	ok	high	Linux x64 worker sidecar cleanup remains disabled.
+S1997	OFF	ok	high	Linux x64 worker own-endpoint retirement stays disabled.
+S1998	OFF	ok	high	kill(pid,0) is portable, but this helper belongs to the disabled Linux worker.
+S1999	OFF	ok	high	Linux worker exit check depends on /proc start ticks; existing refusal remains appropriate.
+S2000	OFF	ok	high	Linux pooled-worker identity/liveness check depends on Linux process metadata.
+S2001	OFF	ok	high	Linux pidfd_open helper correctly returns ENOSYS.
+S2002	OFF	ok	high	Linux pidfd_send_signal helper correctly returns ENOSYS.
+S2003	OFF	ok	high	Orphan busy-marker sweep is private to the Linux x64 worker pool.
+S2004	OFF	ok	high	Portable kill fallback is only for Linux pooled workers; keep path disabled.
+S2005	OFF	ok	high	Linux worker eviction remains disabled; its identity checks are Linux-specific.
+S2006	OFF	ok	high	Linux x64 pool sweep and capacity policy are unused on FreeBSD.
+S2007	OFF	ok	high	FreeBSD does not need Linux SO_PEERCRED PID for the disabled Linux launcher protocol.
+S2008	OFF	ok	high	Linux resident worker spawn stays disabled.
+S2009	OFF	ok	high	Generic reap helper is not needed from the disabled Linux x64 channel.
+S2010	OFF	ok	high	Linux x64 worker accept path remains disabled.
+S2011	OFF	ok	high	Linux x64 worker dial stays disabled.
+S2012	OFF	ok	high	Linux x64 worker backoff stays disabled.
+S2013	OFF	ok	high	Linux x64 worker connection/pool dispatcher stays disabled.
+S2014	OFF	ok	high	Specialized dynamic x64 publisher emits Linux runtime ABI; conventional FreeBSD link remains available.
+S2015	OFF	ok	high	Linux-only fast dynamic x64 output is correctly declined on FreeBSD.
+S2016	OFF	ok	high	Only probes glibc/musl interpreters for the fast backend; FreeBSD system linker supplies its own interpreter.
+S2017	POSIX	wrong	high	Shared owner-only cache helper uses portable POSIX operations; current cutoff rejects FreeBSD.
+S2018	OFF	ok	high	Linux shebang worker launcher must fall back to conventional FreeBSD executable output.
+S2019	OFF	ok	high	Linux x64 standalone fast emitter is correctly declined; use conventional FreeBSD linker.
+S2020	OFF	ok	high	Linux /proc/self/fd plus glibc RTLD_NOLOAD dance remains disabled; use fdlopen for FreeBSD comptime.
+S2021	OFF	ok	high	Fast x64 provider layer1 loader remains Linux-only.
+S2022	OFF	ok	high	Linux x64 worker arena startup is correctly declined.
+S2023	OFF	ok	high	No Linux arena/runtime handle to release on FreeBSD.
+S2024	OWN	ok	high	FreeBSD F_DUPFD_CLOEXEC=17, sys/sys/fcntl.h; existing Linux fast-backend consumers remain gated off.
+S2025	OFF	ok	high	Linux launcher service contains raw pidfd and prctl; keep pruned for FreeBSD.
+S2026	OFF	ok	high	prctl parent-death helper is private to the disabled Linux launcher.
+S2027	OFF	ok	high	Standard descriptor reservation here belongs only to Linux fast launcher.
+S2028	OFF	ok	high	Linux SCM_RIGHTS launcher frame is not portable as laid out; leave launcher off.
+S2029	OFF	ok	high	Linux pidfd-based program wait stays off for FreeBSD native launcher fallback.
+S2030	OFF	ok	high	Portable dup2 operation is only reached from disabled Linux fast launcher.
+S2031	OFF	ok	high	Linux execution path depends on fast worker and SCM_RIGHTS ABI; ordinary launch is separate.
+S2032	OFF	ok	high	Linux image launcher correctly declines FreeBSD.
+S2033	OFF	ok	high	Linux internal launcher entrypoint correctly reports unsupported.
+S2034	OFF	ok	high	Witness mapping here is for disabled Linux x64 arena; conventional tests can use normal witnesses.
+S2035	OFF	ok	high	Linux worker pre-fork predicate stays false; shared single_threaded needs a FreeBSD implementation separately.
+S2036	OFF	ok	high	Linux provider resident worker service stays disabled.
+S2037	OFF	ok	high	Linux x64 worker entrypoint exits unsupported.
+S2038	OFF	ok	high	Fast Linux worker preflight declines, allowing conventional backend selection.
+S2039	OFF	ok	high	Linux x64 test-window worker declines; use standard test executor.
+S2040	POSIX	ok	high	Default telemetry path falls through to HOME with no Windows app-data lookup.
+S2041	POSIX	ok	high	FreeBSD goes to HOME-based telemetry resolver.
+S2042	POSIX	ok	high	Passing the actual OS tag preserves the non-Windows HOME path.
+S2043	POSIX	ok	high	FreeBSD uses nonblocking nofollow append open; std must supply its flag values.
+S2044	POSIX	ok	high	FreeBSD takes fchmod permission tightening instead of Windows/Wasm no-op.
+S2045	POSIX	ok	high	FreeBSD needs O_NONBLOCK on lockfile open; existing branch selects it.
+S2046	POSIX	ok	high	Telemetry locking remains enabled on FreeBSD; Wasm-only skip is correct.
+S2047	POSIX	ok	high	FreeBSD skips Wasm append path and uses normal locked destination handling.
+S2048	POSIX	ok	high	FreeBSD continues into native telemetry rotation logic.
+S2049	POSIX	ok	high	FreeBSD takes POSIX rotation path rather than Win32 close-first path.
+S2050	OFF	ok	high	Apple dSYM install requires a macOS host; normal link/install path is correct on FreeBSD.
+S2051	NONE	ok	high	Windows verbatim path normalization applies only to Windows flavor.
+S2052	NONE	ok	high	Windows verbatim path test correctly false for POSIX flavor.
+S2053	NONE	ok	high	FreeBSD path flavor skips Windows drive-relative resolution.
+S2054	POSIX	ok	high	Caller supplies case-sensitive policy for FreeBSD; Windows flavor override is appropriate.
+S2055	LINUX	ok	high	Default FreeBSD path collision matching stays case-sensitive like Linux.
+S2056	LINUX	ok	high	Default FreeBSD cache-root overlap uses case-sensitive path matching, like Linux.
+S2057	POSIX	ok	high	FreeBSD correctly enforces effective-UID ownership with std stat adapter.
+S2058	POSIX	ok	high	FreeBSD reaches POSIX directory mode save/tighten traversal.
+S2059	POSIX	ok	high	FreeBSD uses native directory mode restoration.
+S2060	POSIX	ok	high	FreeBSD uses descriptor-relative renameat path; Windows no-replace API stays bypassed.
+S2061	POSIX	ok	high	FreeBSD does not bypass descriptor-based retirement checks as Wasm does.
+S2062	POSIX	ok	high	FreeBSD reaches POSIX retirement identity handling instead of Windows fallback.
+S2063	POSIX	wrong	high	Failed retirement needs POSIX rename rollback; whitelist currently abandons it.
+S2064	POSIX	ok	high	FreeBSD reaches normal retired-directory identity validation.
+S2065	POSIX	ok	high	FreeBSD uses POSIX stat identity instead of Windows file number.
+S2066	POSIX	ok	high	FreeBSD supports sibling lock via flock; already admitted.
+S2067	POSIX	ok	high	FreeBSD reaches normal lock-verified retired directory cleanup.
+S2068	POSIX	ok	high	FreeBSD device/inode FileId fits existing POSIX branch.
+S2069	POSIX	ok	high	FreeBSD bypasses Wasm None identity fallback.
+S2070	POSIX	wrong	high	FreeBSD POSIX cache roots should permit retiring allowed trash; currently rejects all.
+S2071	NONE	ok	high	FreeBSD should bypass special Windows sharing and overlap restrictions.
+S2072	POSIX	wrong	high	Call passes correct OS; helper whitelist still stops FreeBSD pruning retired trash.
+S2073	POSIX	ok	high	FreeBSD admitted to descriptor-relative checkout directory traversal.
+S2074	POSIX	ok	high	FreeBSD admitted to checked nofollow checkout file reads.
+S2075	POSIX	ok	high	FreeBSD admitted to descriptor-relative checked replacement.
+S2076	POSIX	ok	high	FreeBSD uses descriptor-relative POSIX package scaffolding.
+S2077	POSIX	ok	high	FreeBSD flavor correctly recognizes slash-rooted absolute paths.
+S2078	NONE	ok	high	FreeBSD flavor bypasses Windows path key rules.
+S2079	POSIX	ok	high	Join FreeBSD relative paths with slash; existing fallback is correct.
+S2080	POSIX	ok	high	FreeBSD uses POSIX slash-only parent parsing.
+S2081	POSIX	ok	high	FreeBSD resolves dot segments using POSIX separator/case behavior.
+S2082	POSIX	ok	high	FreeBSD scans slash components for .blood checkout root.
+S2083	NONE	ok	high	Runtime OS tag is passed through; only Windows needs sharing-violation retries.
+S2084	POSIX	ok	high	FreeBSD uses POSIX raw-inherit environment stripping once that std entrypoint is ported.
+S2085	POSIX	ok	high	FreeBSD correctly checks owner and directory mode via POSIX stat.
+S2086	POSIX	ok	high	FreeBSD checks opened directory ownership rather than Windows bypass.
+S2087	POSIX	ok	high	FreeBSD validates cache directory UID/mode in existing fallback.
+S2088	POSIX	ok	high	FreeBSD correctly requires same-UID, non-writable-by-others executable regular file.
+S2089	POSIX	ok	high	FreeBSD executes permission tightening instead of Windows no-op.
+S2090	POSIX	ok	high	FreeBSD reaches descriptor-relative publishing; Windows/Wasm rename fallback remains isolated.
+S2091	OFF	ok	high	Do not dispatch Linux x64 worker/launcher hidden flags on FreeBSD.
+S2092	POSIX	ok	high	Actual OS/triple pass-through works once host target is fixed; explicitly unsupported sampler choices stay rejected.
+S2093	POSIX	wrong	high	FreeBSD should dial the daemon over nonblocking AF_UNIX; cutoff returns unavailable.
+S2094	POSIX	wrong	high	Daemon probe should attempt POSIX socket connection; cutoff returns None.
+S2095	POSIX	wrong	high	Admit FreeBSD to fd promotion after fixing F_DUPFD_CLOEXEC separately.
+S2096	POSIX	wrong	high	FreeBSD supports flock and deadline retry; cutoff returns false.
+S2097	POSIX	wrong	high	FreeBSD supports group/PID kill and waitpid; cutoff skips cleanup.
+S2098	POSIX	wrong	high	FreeBSD should enter bounded daemon child reaping.
+S2099	POSIX	wrong	high	FreeBSD needs inherited descriptor setup and POSIX daemon spawn.
+S2100	POSIX	wrong	high	FreeBSD should use POSIX framed request/reply deadline logic.
+S2101	POSIX	wrong	high	FreeBSD should connect and perform socket round trip.
+S2102	POSIX	wrong	high	FreeBSD supports readiness-pipe reads under deadline; cutoff returns false.
+S2103	POSIX	wrong	high	FreeBSD supports pipe readiness handshake; cutoff returns false.
+S2104	POSIX	wrong	high	FreeBSD should retire stale daemon socket under lifetime/inode checks.
+S2105	POSIX	wrong	high	FreeBSD daemon startup is prematurely refused; POSIX socket and spawn paths apply.
+S2106	POSIX	wrong	high	FreeBSD adoption must retain normal socket/descriptor cleanup logic.
+S2107	POSIX	wrong	high	FreeBSD should be eligible for opt-in BLOOD_DAEMON on live disk; cutoff silently uses local execution.
+S2108	POSIX	wrong	high	Explicit daemon commands should admit FreeBSD live filesystem and update Linux/macOS-only diagnostic.
+S2109	POSIX	error	high	chdir(const char*) available with same return/signature in include/unistd.h.
+S2110	POSIX	wrong	high	Need chdir to daemon request cwd; numeric cutoff refuses FreeBSD.
+S2111	POSIX	wrong	high	FreeBSD daemon requests should reach normal host dispatch.
+S2112	POSIX	wrong	high	Use locked POSIX retirement; current cutoff only closes bodies without normal endpoint cleanup.
+S2113	POSIX	wrong	high	FreeBSD should try lock-controlled idle retirement instead of immediate true.
+S2114	POSIX	wrong	high	FreeBSD daemon socket retirement/setup handler should reach normal lock path.
+S2115	POSIX	wrong	high	FreeBSD can run stdio daemon; numeric cutoff exits 2.
+S2116	POSIX	wrong	high	FreeBSD can serve a listening UNIX socket after std ABI fixes; cutoff exits 2.
+S2117	POSIX	wrong	high	FreeBSD should validate absolute private-daemon endpoint and inode.
+S2118	POSIX	wrong	high	FreeBSD should admit internal socket-daemon bootstrap; cutoff exits 2.
+S2119	DARWIN	ok	high	PIPE_BUF=512 in sys/sys/syslimits.h; existing fallback chunk is correct.
+S2120	OWN	wrong	high	FreeBSD F_DUPFD_CLOEXEC=17 (sys/sys/fcntl.h), not Darwin 67; needed when daemon is enabled.
+S2121	POSIX	wrong	high	Enable FreeBSD daemon eligibility with same opt-in and CI checks.
+S2122	POSIX	wrong	high	FreeBSD needs lstat-based private directory ownership check.
+S2123	POSIX	wrong	high	FreeBSD absolute DB/socket path generation is currently refused.
+S2124	POSIX	wrong	high	FreeBSD flock on borrowed raw fd is portable; cutoff reports ENOSYS.
+S2125	POSIX	wrong	high	FreeBSD needs nonblocking alive-file lock probe; cutoff incorrectly returns false.
+S2126	POSIX	wrong	high	FreeBSD should check daemon liveness lock and socket.
+S2127	POSIX	wrong	high	FreeBSD needs inode-checked socket unlink and descriptor cleanup under lock.
+S2128	POSIX	wrong	high	FreeBSD poll with zero timeout works; cutoff always returns false.
+S2129	POSIX	wrong	high	FreeBSD POSIX poll deadline loop is needed; cutoff returns false.
+S2130	POSIX	wrong	high	FreeBSD should reach nonblocking, bounded, and indefinite poll cases.
+S2131	POSIX	wrong	high	FreeBSD should enter ordinary socket/pipe writes with std SIGPIPE handling.
+S2132	POSIX	wrong	high	FreeBSD supports framing writes with scoped pipe SIGPIPE handling.
+S2133	POSIX	wrong	high	Frame length encoding/write path is host-neutral over FreeBSD POSIX descriptors.
+S2134	POSIX	wrong	high	FreeBSD can run framed reads and readiness deadlines; cutoff rejects them.
+S2135	POSIX	wrong	high	FreeBSD should read bounded length-prefixed frames over POSIX descriptors.
+S2136	POSIX	wrong	high	FreeBSD should use the shared request encoder and socket sender.
+S2137	POSIX	wrong	high	FreeBSD should use shared reply encoder and socket sender.
+S2138	POSIX	ok	high	FreeBSD takes POSIX chmod recovery for legacy sealed package directories.
+S2139	POSIX	ok	high	FreeBSD reaches descriptor-relative executable validation; std must supply AT_FDCWD and access ABI.
+S2140	POSIX	ok	high	FreeBSD retries removal after restoring owner-write access with chmod.
+S2141	POSIX	ok	high	FreeBSD preserves native executable mode on extracted package objects.
+S2142	POSIX	ok	high	Actual host tag works for LLVM objdump first; GNU fallback needs separate ELF host policy if desired.
+S2143	POSIX	ok	high	FreeBSD correctly treats only slash as explicit path separator for rival executable.
+S2144	OFF	ok	high	Linux perf command and data collection stay unsupported on FreeBSD.
+S2145	OFF	ok	high	FreeBSD should not retry via Linux sampler/SIGPROF fallback implementation.
+S2146	OFF	ok	high	Skip Linux sampler preflight on FreeBSD; pmcstat would be a separate backend.
+S2147	POSIX	ok	high	FreeBSD correctly bypasses Win32 spawn and selects POSIX stats setup.
+S2148	POSIX	wrong	high	FreeBSD can posix_spawn with stats fd inheritance after std ABI changes; cutoff returns ENOSYS.
+S2149	POSIX	wrong	medium	FreeBSD POSIX stats-file and fd path fits when runtime stats emission is enabled; guard currently returns None.
+S2150	POSIX	ok	high	FreeBSD wait4 ru_maxrss is KiB (lib/libsys/getrusage.2); helper already admits FreeBSD.
+S2151	OFF	ok	medium	Linux parent-RSS workaround is not needed for normal FreeBSD reporting; native time also differs from GNU time.
+S2152	OFF	ok	medium	Skip Linux-specific peak-RSS correction; FreeBSD samples thread RSS in sys/kern/kern_clock.c.
+S2153	POSIX	ok	high	FreeBSD uses POSIX process/rusage path; unsupported counters should remain empty.
+S2154	OFF	ok	high	Linux perf hardware-counter extra passes remain off; FreeBSD PMC requires a different backend.
+S2155	POSIX	ok	high	Diagnostic passes real OS through to shared tool hint; no host cutoff here.
+S2156	POSIX	ok	high	FreeBSD recognizes slash-rooted profile paths, not Windows drive/UNC.
+S2157	POSIX	wrong	medium	Admit FreeBSD to missing runtime allocator-stat detection once FreeBSD stats emission is wired.
+S2158	OFF	ok	medium	Skip Linux parent-floor RSS refresh; FreeBSD std wait4/rusage should provide native units.
+S2159	POSIX	wrong	medium	FreeBSD should report absent live-heap rows when POSIX stats collection is enabled.
+S2160	POSIX	ok	high	Pass actual host tag to generic missing samply tool diagnostic.
+S2161	NONE	ok	high	FreeBSD should skip Windows-only allocator limitation warning.
+S2162	POSIX	wrong	high	FreeBSD stats rerun must reproduce thread-sweep baseline env; cutoff uses wrong default.
+S2163	POSIX	ok	high	Pass actual host tag through to generic missing samply diagnostic.
+S2164	POSIX	wrong	high	FreeBSD ELF supports DWARF; cutoff prevents allocation-callsite symbolization build.
+S2165	POSIX	ok	high	Pass actual host tag through to external tool availability hint.
+S2166	NONE	ok	high	FreeBSD should skip Windows-only allocator limitation warning.
+S2167	POSIX	wrong	high	FreeBSD stats rerun should reproduce thread-sweep baseline environment.
+S2168	OFF	ok	high	Linux hybrid sampling message should stay off without a native FreeBSD sampling backend.
+S2169	OFF	ok	high	Apple sample command is not available on FreeBSD.
+S2170	OFF	ok	high	Apple xctrace is not available on FreeBSD.
+S2171	OFF	ok	high	Linux perf backend remains unsupported on FreeBSD.
+S2172	OFF	ok	high	Linux-specific libprof.so discovery should remain absent until a native profiler is ported.
+S2173	OFF	ok	high	SIGPROF exists, but Linux libprof implementation is not a compatible FreeBSD sampler.
+S2174	OFF	ok	high	Current runtime sampler is explicitly Linux/macOS only and reports unavailable for FreeBSD.
+S2175	OFF	ok	high	No Darwin dSYM generation for FreeBSD ELF output.
+S2176	POSIX	wrong	medium	If a working external samply is installed, native spawn/wait preserves its terminal; current guard captures interactive output instead.
+S2177	POSIX	ok	high	Blocking waitpid helper already admits FreeBSD.
+S2178	POSIX	ok	high	Nonblocking waitpid helper already admits FreeBSD.
+S2179	POSIX	ok	high	FreeBSD uses POSIX PID/process-group kill and reap.
+S2180	POSIX	ok	high	FreeBSD can enter bounded POSIX waitpid path.
+S2181	OFF	ok	high	dsymutil is for Mach-O dSYM; FreeBSD ELF stays outside this path.
+S2182	LINUX	wrong	high	ELF llvm-symbolizer/addr2line backend should admit FreeBSD; current selection only recognizes Linux and Darwin.
+S2183	POSIX	ok	high	Actual OS/triple pass-through works; external-platform sampler validation remains correct.
+S2184	LINUX	ok	medium	LLVM-first path works; FreeBSD may also use installed ELF-compatible objdump fallback rather than requiring LLVM specifically.
+S2185	POSIX	ok	high	Generic LLVM tool warning remains valid with real FreeBSD OS tag; hint table separate.
+S2186	OWN	wrong	high	Use sysctl CTL_HW/HW_MODEL=6/2 from sys/sys/sysctl.h or a FreeBSD amd64 label; Linux /proc/cpuinfo is not needed.
+S2187	OWN	wrong	high	FreeBSD model via CTL_HW/HW_MODEL (sys/sys/sysctl.h); non-Linux helper otherwise returns unknown.
+S2188	LINUX	wrong	high	FreeBSD dladdr dli_fbase is mapbase (libexec/rtld-elf/rtld.c); use existing ELF PIE vs fixed-address bias detection.
+S2189	POSIX	wrong	high	FreeBSD can read regular stats file with POSIX lstat/open; numeric cutoff skips it.
+S2190	POSIX	ok	high	FreeBSD takes case-preserving POSIX artifact path keys.
+S2191	POSIX	ok	high	FreeBSD computes POSIX root-relative query key, bypassing Windows fold rules.
+S2192	POSIX	ok	high	FreeBSD does not treat backslash as trailing directory separator.
+S2193	POSIX	ok	high	FreeBSD can use POSIX source stat/ctime cache comparison with correct stat ABI.
+S2194	POSIX	ok	high	FreeBSD can use pinned root/parent directory probes; currently uses valid but slower absolute-path fallback.
+S2195	POSIX	ok	high	FreeBSD should use mapped catalog index and skip Windows eager fallback.
+S2196	POSIX	ok	high	FreeBSD uses existing mapped-index path with computed offsets.
+S2197	POSIX	ok	high	FreeBSD uses lazy checkout catalog instead of Windows eager-only behavior.
+S2198	POSIX	wrong	high	Trim POSIX trailing separators to keep O_NOFOLLOW effective for presentation directory probe.
+S2199	POSIX	wrong	high	FreeBSD needs protected descriptor-relative host presentation writes; current path falls back to weaker name-based operations.
+S2200	POSIX	ok	high	Live FreeBSD paths correctly treat backslash as ordinary byte.
+S2201	POSIX	ok	high	Live FreeBSD paths require POSIX absolute-root semantics.
+S2202	POSIX	ok	high	FreeBSD flavor collapse preserves backslash as data and treats slash runs as POSIX separators.
+S2203	POSIX	ok	medium	Existing compatibility helper preserves explicit UNC spellings; live POSIX callers use flavor-aware collapse.
+S2204	POSIX	ok	high	Case-preserving relative anchor uses slash-only separators on FreeBSD.
+S2205	POSIX	ok	high	FreeBSD already eligible for frozen non-image cache reuse.
+S2206	POSIX	ok	high	FreeBSD reaches POSIX checkout resolution instead of Windows verbatim handling.
+S2207	POSIX	ok	high	FreeBSD uses POSIX single-leaf validation and descriptor-relative nofollow open.
+S2208	POSIX	ok	high	FreeBSD ctime and mode can justify cache reuse; existing fallback verifies content instead.
+S2209	POSIX	wrong	high	Admit FreeBSD absolute sysroot cache path; current whitelist rejects all paths.
+S2210	LINUX	ok	high	Leave FreeBSD /tmp and /var literal; /private rewrite is macOS-specific.
+S2211	POSIX	ok	high	FreeBSD performs descriptor-based sysroot permission sealing.
+S2212	POSIX	ok	high	FreeBSD admitted to std-store permission/publish logic via POSIX descriptors.
+S2213	POSIX	ok	high	FreeBSD chooses POSIX single-leaf validation.
+S2214	POSIX	ok	high	FreeBSD runtime artifact leaves use POSIX validation semantics.
+S2215	POSIX	ok	high	FreeBSD sysroot leaf validation keeps POSIX name rules.
+S2216	POSIX	ok	high	FreeBSD reopens dot relative to dir for independent directory scan cursor.
+S2217	POSIX	ok	high	FreeBSD sysroot writes use POSIX byte leaf checks and exclusive open.
+S2218	POSIX	ok	high	FreeBSD uses POSIX work-base selection, bypassing Windows temp rules.
+S2219	POSIX	ok	high	FreeBSD uses POSIX source/destination leaf safety checks.
+S2220	POSIX	ok	high	FreeBSD reaches native descriptor-relative sysroot copy instead of scan fallback.
+S2221	POSIX	ok	high	FreeBSD correctly uses POSIX identity-preserving publication path.
+S2222	POSIX	ok	high	FreeBSD can restore touched output permissions through opened directory handle.
+S2223	POSIX	ok	high	FreeBSD correctly skips closing descriptor early for Windows rmdir semantics.
+S2224	OWN	wrong	high	target_os_bit currently maps 4 to zero; FreeBSD target mask needs 16 per port/DESIGN.md and compiler/def.blood.
+S2225	OFF	ok	high	FreeBSD uses conventional test executables, not Linux resident x64 JIT batches.
+S2226	OFF	ok	high	FreeBSD amd64 stays out of Darwin arm64 batch/JIT policy.
+S2227	POSIX	ok	high	FreeBSD checks POSIX root containment without Windows verbatim normalization.
+S2228	POSIX	ok	high	FreeBSD uses exact case-sensitive root proof with resolved POSIX paths.
+S2229	NONE	ok	high	Windows-specific path prefix normalization is skipped for FreeBSD flavor.
+S2230	POSIX	ok	high	FreeBSD uses ordinary POSIX checkout root path resolution.
+S2231	POSIX	ok	high	FreeBSD does not need a logical Windows cwd/junction proof.
+S2232	POSIX	ok	high	FreeBSD path containment proof uses POSIX resolved cwd rather than Windows handling.
+S2233	POSIX	ok	high	FreeBSD fallback anchoring follows POSIX cwd behavior.
+S2234	POSIX	ok	high	FreeBSD already uses pinned dirfd expectation updates on real filesystem.
+S2235	POSIX	ok	high	FreeBSD uses renameat-based log publication; note about numeric cutoff is outdated after FreeBSD port.
+S2236	POSIX	ok	high	FreeBSD reads test-run log through POSIX dirfd path.
+S2237	POSIX	ok	high	FreeBSD trims slash without treating backslash as a directory separator.
+S2238	POSIX	ok	high	FreeBSD correctly enables POSIX stat-cache reuse with native ctime.
+S2239	NONE	ok	high	FreeBSD has no Windows logical cwd to attach to replay metadata.
+S2240	POSIX	wrong	high	FreeBSD POSIX timings can persist with locking; current selector demotes them to read-only.
+S2241	POSIX	ok	high	FreeBSD retains requested timings mode instead of Windows/Wasm downgrade.
+S2242	POSIX	ok	high	FreeBSD correctly reads timing state via dirfd.
+S2243	POSIX	ok	high	FreeBSD already admitted to descriptor-based timing file persistence.
+S2244	POSIX	ok	high	FreeBSD checks Unix file mode/access rather than Windows executable extension.
+S2245	POSIX	wrong	high	FreeBSD faccessat is available (include/unistd.h); cutoff skips effective executable-access verification.
+S2246	OFF	ok	high	Skip Apple clang shim resolution; FreeBSD /usr/bin/clang is not an Xcode shim.
+S2247	POSIX	ok	high	FreeBSD resolves CC through POSIX PATH instead of PATHEXT.
+S2248	POSIX	ok	high	FreeBSD canonical CC path is revalidated for executable access.
+S2249	NONE	ok	high	FreeBSD does not append Windows LLVM lookup directories.
+S2250	POSIX	ok	high	FreeBSD can compare inode/ctime for CC generation reuse with native stat ABI.
+S2251	OFF	ok	high	Linux direct mold route stays disabled; link FreeBSD via the native clang driver.
+S2252	POSIX	ok	high	FreeBSD ctime/device/inode freshness guard is already applied.
+S2253	POSIX	ok	high	FreeBSD can read persistent native memo with POSIX identity and timestamp discipline.
+S2254	POSIX	ok	high	FreeBSD can write persistent native memo under existing POSIX policy.
+S2255	POSIX	ok	high	FreeBSD enters native fd stat memo path; Windows case stays excluded.
+S2256	POSIX	ok	high	FreeBSD can use conventional native test witness support once runtime is ported.
+S2257	POSIX	ok	high	FreeBSD syncs parent directory for durable publication; no Windows-only skip.
+S2258	POSIX	ok	high	FreeBSD does not bypass directory sync.
+S2259	POSIX	ok	high	FreeBSD opens file/dir read-only before fsync, as the native POSIX branch does.
+S2260	POSIX	ok	high	Backslash remains ordinary filename byte on FreeBSD.
+S2261	POSIX	ok	high	Native FreeBSD append path is already admitted; requires centralized open values.
+S2262	POSIX	ok	high	FreeBSD checks same-euid ownership for native stats append.
+S2263	POSIX	ok	high	FreeBSD environment lookup remains case-sensitive.
+S2264	OWN	error	high	New .FreeBsd must map to x86_64-unknown-freebsd in host_target_of; current enum match is exhaustive only for old tags (port/DESIGN.md).
+S2265	POSIX	ok	high	FreeBSD uses std native host CPU detection, bypassing Win32 query.
+S2266	POSIX	error	high	setenv(const char*,const char*,int) in include/stdlib.h; attribute omits a needed FreeBSD op.
+S2267	POSIX	error	high	unsetenv(const char*) returns int in include/stdlib.h; missing FreeBSD target mask.
+S2268	NONE	ok	high	Win32 _putenv_s correctly stays pruned.
+S2269	POSIX	error	high	FreeBSD enters POSIX setenv path; service mask currently omits it.
+S2270	POSIX	error	high	FreeBSD enters POSIX unsetenv path; service mask currently omits it.
+S2271	POSIX	ok	high	FreeBSD skips Windows spawn emulation and reaches POSIX execve replacement.
+S2272	POSIX	ok	high	FreeBSD skips Wasm refusal and reaches POSIX execve replacement.
+S2273	POSIX	error	high	FreeBSD sysconf(int) returns long on amd64 (include/unistd.h); add to service mask.
+S2274	NONE	ok	high	Win32 memory status call correctly stays pruned.
+S2275	OWN	wrong	high	FreeBSD _SC_PHYS_PAGES=121 and _SC_PAGESIZE=47 (include/unistd.h); Linux values 85/30 are wrong.
+S2276	OWN	wrong	high	FreeBSD _SC_PHYS_PAGES=121 and _SC_PAGESIZE=47 (include/unistd.h); Darwin values 200/29 are wrong.
+S2277	NONE	ok	high	FreeBSD should skip GlobalMemoryStatusEx; its own sysconf path belongs before fallback.
+S2278	POSIX	ok	high	FreeBSD correctly selects PathStyle.Posix.
+S2279	POSIX	ok	high	FreeBSD uses XDG/HOME user cache resolution rather than LOCALAPPDATA.
+S2280	POSIX	ok	high	FreeBSD chooses POSIX temp environment and fallback rather than Win32 temp precedence.
+S2281	POSIX	ok	high	FreeBSD uses real effective UID for secure cache identification.
+S2282	OFF	ok	high	Linux cgroup probes stay off; normal FreeBSD CPU and RAM inputs are separate.
+S2283	POSIX	ok	high	FreeBSD already reaches real shared job-pool open instead of Wasm inactive fallback.
+S2284	POSIX	ok	high	FreeBSD uses POSIX job-pool directory handle, skipping Win32 implementation.
+S2285	POSIX	ok	high	FreeBSD admitted to shared jobserver environment/setup logic.
+S2286	POSIX	ok	high	FreeBSD uses XDG_RUNTIME_DIR or /tmp UID jobserver base.
+S2287	DARWIN	wrong	high	ENOLCK=77 (sys/sys/errno.h), matching Darwin; default -1 misses safe no-lock fallback.
+S2288	OFF	ok	high	glibc version symbol probing stays Linux-only; FreeBSD rtld is not glibc.
+S2289	OFF	ok	high	Do not resolve gnu_get_libc_version or use Linux RTLD_DEFAULT handle on FreeBSD.
+S2290	OFF	ok	high	GNU/Linux loader policy stays scoped; FreeBSD supports DT_RELR separately but conservative no-pack is valid.
+S2291	OFF	ok	high	FreeBSD need not run glibc capability probe; conservative ELF relative relocations are valid.
+S2292	OFF	ok	high	Keep traditional TLS dialect for FreeBSD port; current GNU2 TLS optimization is optional and Linux-only.
+S2293	OFF	ok	high	Darwin framework paths are Mach-O/macOS-only; FreeBSD ELF bypasses them.
+S2294	LINUX	ok	medium	May use Linux scoped as-needed around libm with native lld; current plain -lm still links, possibly adding a dependency.
+S2295	OWN	error	high	Add separate amd64 FreeBSD target using x86_64-unknown-freebsd and no Linux GNU ABI (port/DESIGN.md).
+S2296	OFF	ok	high	FreeBSD native libc is not Linux musl; leave musl constant scoped to Linux.
+S2297	OFF	ok	high	Target.is_linux must remain false for independent FreeBSD target.
+S2298	NONE	ok	high	Android NDK has no native FreeBSD host tag; skip scanning its host toolchain layout.
+S2299	NONE	error	high	Keep Android NDK autodiscovery off; exhaustive OS matches must add FreeBsd to the existing None arms.
+S2300	OFF	ok	high	MacOS direct ld64/Xcode cache discovery stays off on FreeBSD.
+S2301	OFF	ok	high	Linux GNU direct-mold fast path stays off; native clang drives FreeBSD startup files and libraries.
+S2302	POSIX	ok	high	FreeBSD toolchain base uses HOME rather than LOCALAPPDATA.
+S2303	POSIX	ok	high	FreeBSD toolchain-root error correctly names HOME.
+S2304	LINUX	ok	low	FreeBSD has plain ar (UPDATING); verify the installed ar supports deterministic rcsD before sharing fallback. llvm-ar path already works.
+S2305	OFF	ok	medium	Existing fallback assumes GNU objcopy behavior; FreeBSD plain objcopy is not reliably GNU. Keep explicit llvm-objcopy path.
+S2306	OFF	ok	high	Do not treat FreeBSD ld as GNU ld.bfd with --force-group-allocation; LLVM objcopy plus ld.lld already works.
+S2307	POSIX	wrong	high	Current generic hint says llvm-ar unavailable on FreeBSD; make it installable via host-tool hint table.
+S2308	POSIX	wrong	high	Current generic hint says llvm-objcopy unavailable on FreeBSD; retain LLVM preference and fix hint table.
+S2309	POSIX	ok	high	Generic missing ld.lld hint already works for FreeBSD host.
+S2310	POSIX	ok	high	FreeBSD requires executable mode bits for host tool discovery with POSIX style.
+S2311	NONE	ok	high	Windows PATH parsing helper correctly uses native Win32 parser only on Windows.
+S2312	OFF	ok	high	xcrun is macOS-only and stays disabled on FreeBSD.
+S2313	POSIX	ok	high	FreeBSD real OS tag selects POSIX lookup, with Windows LLVM folders and xcrun disabled.
+S2314	OWN	wrong	medium	FreeBSD needs its own install hint in host_tool_install_hint_for; FreeBSD-toolchain is documented in UPDATING (20250527).
+S2315	OFF	ok	high	SDK name applies to non-macOS Apple targets only; FreeBSD has no Apple SDK.
+S2316	OFF	ok	high	FreeBSD has no Apple SDK-specific environment override.
+S2317	OFF	ok	high	FreeBSD should not run /usr/bin/xcrun.
+S2318	NONE	ok	high	Windows COFF direct lld-link discovery stays disabled on FreeBSD.
+S2319	OFF	ok	high	FreeBSD does not write Darwin ld64 filelist or probe Apple SDK for direct link.
+S2320	POSIX	ok	high	FreeBSD correctly enforces actual ThinLTO cache ownership by euid.
+S2321	POSIX	ok	high	FreeBSD already reaches ThinLTO per-DB lock and directory setup.
+S2322	POSIX	ok	high	FreeBSD uses descriptor-relative native setup rather than Windows path fallback.
+S2323	OFF	ok	high	Native FreeBSD should not select Linux direct mold planner.
+S2324	OFF	ok	high	dSYM staging is Apple-only and correctly skipped on FreeBSD.
+S2325	POSIX	ok	high	FreeBSD link output lock directory takes POSIX owner validation.
+S2326	LINUX	ok	high	Ordinary FreeBSD absolute lock paths stay case-sensitive, like Linux.
+S2327	LINUX	ok	high	Passes real OS tag so lock case normalization leaves FreeBSD paths unchanged.
+S2328	POSIX	ok	high	FreeBSD skips Windows wasm-ld lookup and uses generic native PATH locations.
+S2329	POSIX	ok	high	FreeBSD skips Windows Clang search and uses POSIX compiler path.
+S2330	DARWIN	ok	high	FreeBSD's native clang can use existing unversioned PATH lookup; BLOOD_CC selects another compiler when needed.
+S2331	POSIX	ok	high	FreeBSD skips Windows wasm-target clang.exe handling.
+S2332	POSIX	ok	high	FreeBSD versioned compiler names have no .exe suffix.
+S2333	POSIX	ok	high	FreeBSD uses normal POSIX BLOOD_WASM_LD sample path.
+S2334	OFF	ok	high	FreeBSD compiler failures should never suggest Xcode Command Line Tools.
+S2335	NONE	ok	high	FreeBSD correctly bypasses Windows SDK/MSVC diagnostics.
+S2336	OWN	error	high	cc_prereq_hint has exhaustive old OS matches; add FreeBSD toolchain guidance (FreeBSD-toolchain in UPDATING, 20250527).
+S2337	POSIX	ok	high	FreeBSD toolchain cache path uses HOME and POSIX separators.
+S2338	OFF	ok	high	Actual FreeBSD OS tag should get no prebuilt release archive until the project publishes one; port/DESIGN.md is jail bootstrap only.
+S2339	POSIX	ok	high	FreeBSD architecture detection uses host_arch_raw rather than Win32 host query.
+S2340	POSIX	ok	medium	FreeBSD takes POSIX chmod mode repair; libc getopt supports option terminator in lib/libc/stdlib/getopt.c.
+S2341	POSIX	ok	high	FreeBSD takes descriptor-relative nofollow ancestor creation instead of Windows/Wasm fallback.
+S2342	POSIX	ok	high	FreeBSD install lock uses POSIX behavior without Windows sharing retry rules.
+S2343	POSIX	ok	high	FreeBSD installed toolchain uses executable blood and sealed std-store, not blood.exe layout.
+S2344	POSIX	ok	high	FreeBSD nonblocking nofollow open avoids FIFO blocking before regular-file validation.
+S2345	POSIX	ok	high	FreeBSD tar uses POSIX ./ prefix for relative archive operands.
+S2346	POSIX	ok	medium	FreeBSD should chmod stage executable and directory modes as on POSIX hosts.
+S2347	POSIX	ok	high	FreeBSD reaches descriptor-relative atomic symlink switching.
+S2348	POSIX	ok	high	FreeBSD supports local POSIX toolchain-default activation through symlinks.
+S2349	POSIX	ok	high	FreeBSD update ETag cache already uses POSIX directory identity handling.
+S2350	POSIX	ok	high	If releases exist, FreeBSD uses normal toolchain install/default commands instead of PowerShell.
+S2351	POSIX	ok	high	FreeBSD uses POSIX update installation branch when a matching release is published.
+S2352	OFF	ok	high	Keep automatic update target unsupported until a stable FreeBSD manifest entry/release channel exists.
+S2353	POSIX	ok	high	FreeBSD architecture lookup correctly uses host_arch_raw rather than Win32 query.
+S2354	NONE	ok	high	Windows process architecture remains blank when not Windows.
+S2355	NONE	ok	high	FreeBSD does not scrub MSVC LIB for Windows cross-architecture lld-link.
+S2356	NONE	ok	high	Windows-only lld-link architecture test correctly false on FreeBSD.
+S2357	OWN	error	high	spawn_failure_hint and clang_install_how need exhaustive FreeBSD arms; use FreeBSD-toolchain/Clang context (UPDATING, 20250527).
+S2358	POSIX	ok	high	FreeBSD BLOOD_CC example with slash path is correct.

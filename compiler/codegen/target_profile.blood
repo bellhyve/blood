@@ -1,4 +1,4 @@
-/// Single source of truth for Blood's eighteen machine profiles.
+/// Single source of truth for Blood's nineteen machine profiles.
 ///
 /// Every target fact lives once in `TARGET_PROFILES` using pure `copy enum` fields (zero `str`
 /// fields, zero heap allocation, `@budget(max_heap_allocs: 0)` lookup). Both `compiler` (LLVM
@@ -63,7 +63,7 @@ pub fn compiler.apple_sdk(os: TargetOsKind) -> Option<AppleSdk> {
         TargetOsKind.VisionOsSimulator => .Some(AppleSdk.XrSimulator),
         TargetOsKind.WatchOs => .Some(AppleSdk.WatchOs),
         TargetOsKind.WatchOsSimulator => .Some(AppleSdk.WatchSimulator),
-        TargetOsKind.Linux | TargetOsKind.Android | TargetOsKind.Windows | TargetOsKind.Wasi | TargetOsKind.Unknown => .None,
+        TargetOsKind.Linux | TargetOsKind.Android | TargetOsKind.FreeBsd | TargetOsKind.Windows | TargetOsKind.Wasi | TargetOsKind.Unknown => .None,
     }
 }
 
@@ -82,7 +82,7 @@ pub fn compiler.apple_os_runs_on_mac(os: TargetOsKind) -> bool {
         TargetOsKind.MacOs | TargetOsKind.MacCatalyst | TargetOsKind.IosSimulator
         | TargetOsKind.TvosSimulator | TargetOsKind.VisionOsSimulator | TargetOsKind.WatchOsSimulator => true,
         TargetOsKind.Ios | TargetOsKind.Tvos | TargetOsKind.VisionOs | TargetOsKind.WatchOs
-        | TargetOsKind.Linux | TargetOsKind.Android | TargetOsKind.Windows | TargetOsKind.Wasi | TargetOsKind.Unknown => false,
+        | TargetOsKind.Linux | TargetOsKind.Android | TargetOsKind.FreeBsd | TargetOsKind.Windows | TargetOsKind.Wasi | TargetOsKind.Unknown => false,
     }
 }
 
@@ -183,6 +183,7 @@ pub enum LlvmTarget {
     Aarch64Watchos,
     Aarch64WatchosSimulator,
     Aarch64Android,
+    X86_64FreeBsd,
 }
 
 /// The instruction set a target's emitted code runs on.
@@ -220,6 +221,7 @@ pub enum TargetOsKind {
     WatchOs,
     WatchOsSimulator,
     Android,
+    FreeBsd,
 }
 
 /// The object and executable container format a target emits.
@@ -331,6 +333,11 @@ priv fn linux_profile(target: LlvmTarget, arch: TargetArch, c_abi: CAbi, c_narro
     TargetProfile { target, arch, os: TargetOsKind.Linux, ptr_width: PtrWidth.B64, c_abi, c_narrow_int_ext, c_bool_ext, obj_format: ObjFormat.Elf, weak_strategy: WeakStrategy.ElfComdat, blame_section: BlameSection.DotBloodBlame, errno: ErrnoKind.GlibcLocation, endian: Endian.Little }
 }
 
+/// FreeBSD shares x86-64 System V and ELF with Linux, and Darwin's `__error` for `errno`.
+priv fn freebsd_profile(target: LlvmTarget, arch: TargetArch, c_abi: CAbi) -> TargetProfile {
+    TargetProfile { target, arch, os: TargetOsKind.FreeBsd, ptr_width: PtrWidth.B64, c_abi, c_narrow_int_ext: CNarrowIntExt.SignZeroExt, c_bool_ext: CBoolExt.ZeroExt, obj_format: ObjFormat.Elf, weak_strategy: WeakStrategy.ElfComdat, blame_section: BlameSection.DotBloodBlame, errno: ErrnoKind.DarwinError, endian: Endian.Little }
+}
+
 priv fn windows_profile(target: LlvmTarget, arch: TargetArch, c_abi: CAbi, c_bool_ext: CBoolExt) -> TargetProfile {
     TargetProfile { target, arch, os: TargetOsKind.Windows, ptr_width: PtrWidth.B64, c_abi, c_narrow_int_ext: CNarrowIntExt.None, c_bool_ext, obj_format: ObjFormat.Coff, weak_strategy: WeakStrategy.CoffComdat, blame_section: BlameSection.Omitted, errno: ErrnoKind.MsvcErrno, endian: Endian.Little }
 }
@@ -339,7 +346,7 @@ priv fn wasm_profile(target: LlvmTarget, os: TargetOsKind, blame_section: BlameS
     TargetProfile { target, arch: TargetArch.Wasm32, os, ptr_width: PtrWidth.B32, c_abi: CAbi.Wasm32, c_narrow_int_ext: CNarrowIntExt.SignZeroExt, c_bool_ext: CBoolExt.ZeroExt, obj_format: ObjFormat.Wasm, weak_strategy: WeakStrategy.WasmWeak, blame_section, errno: ErrnoKind.GlibcLocation, endian: Endian.Little }
 }
 
-pub const TARGET_PROFILES: [TargetProfile; 18] = [
+pub const TARGET_PROFILES: [TargetProfile; 19] = [
     apple_arm64_profile(LlvmTarget.Aarch64MacOs, TargetOsKind.MacOs),
     TargetProfile { target: LlvmTarget.X86_64MacOs, arch: TargetArch.X86_64, c_abi: CAbi.SysV64, ..apple_arm64_profile(LlvmTarget.Aarch64MacOs, TargetOsKind.MacOs) },
     linux_profile(LlvmTarget.X86_64Linux, TargetArch.X86_64, CAbi.SysV64, CNarrowIntExt.SignZeroExt, CBoolExt.ZeroExt),
@@ -358,6 +365,7 @@ pub const TARGET_PROFILES: [TargetProfile; 18] = [
     apple_arm64_profile(LlvmTarget.Aarch64Watchos, TargetOsKind.WatchOs),
     apple_arm64_profile(LlvmTarget.Aarch64WatchosSimulator, TargetOsKind.WatchOsSimulator),
     TargetProfile { target: LlvmTarget.Aarch64Android, arch: TargetArch.Aarch64, os: TargetOsKind.Android, ptr_width: PtrWidth.B64, c_abi: CAbi.Aapcs64, c_narrow_int_ext: CNarrowIntExt.None, c_bool_ext: CBoolExt.None, obj_format: ObjFormat.Elf, weak_strategy: WeakStrategy.ElfComdat, blame_section: BlameSection.DotBloodBlame, errno: ErrnoKind.BionicErrno, endian: Endian.Little },
+    freebsd_profile(LlvmTarget.X86_64FreeBsd, TargetArch.X86_64, CAbi.SysV64),
 ]
 
 /// The zero-based index of `t` in `TARGET_PROFILES`.
@@ -382,6 +390,7 @@ priv fn target_profile_index(t: LlvmTarget) -> u64 {
         LlvmTarget.Aarch64Watchos => 15u64,
         LlvmTarget.Aarch64WatchosSimulator => 16u64,
         LlvmTarget.Aarch64Android => 17u64,
+        LlvmTarget.X86_64FreeBsd => 18u64,
     }
 }
 
@@ -411,6 +420,7 @@ priv fn target_names(t: LlvmTarget) -> (str, str) {
         LlvmTarget.Aarch64Watchos => ("watchos-arm64", "arm64-apple-watchos26.0"),
         LlvmTarget.Aarch64WatchosSimulator => ("watchos-sim-arm64", "arm64-apple-watchos10.0-simulator"),
         LlvmTarget.Aarch64Android => ("android-arm64", "aarch64-unknown-linux-android28"),
+        LlvmTarget.X86_64FreeBsd => ("freebsd-x64", "x86_64-unknown-freebsd"),
     }
 }
 
@@ -449,7 +459,7 @@ pub fn TargetProfile.test_bin_ext(p: TargetProfile) -> str {
 }
 
 /// The `std.os.Os` / `@target(os = ...)` tag bit index: `0` Linux (including Android), `1` Darwin
-/// (macOS and every Apple app destination), `2` Windows, `3` WASM. Android shares the Linux tag
+/// (macOS and every Apple app destination), `2` Windows, `3` WASM, `4` FreeBSD. Android shares the Linux tag
 /// (matching Apple's app platforms sharing the Darwin tag), so no new `Os` variant or mask bit is
 /// introduced.
 @budget(max_heap_allocs: 0)
@@ -457,6 +467,7 @@ pub fn TargetProfile.os_tag(p: TargetProfile) -> u8 {
     if p.os is TargetOsKind.Linux || p.os is TargetOsKind.Android { 0u8 }
     else if p.os is TargetOsKind.Windows { 2u8 }
     else if p.os is TargetOsKind.Wasi || p.os is TargetOsKind.Unknown { 3u8 }
+    else if p.os is TargetOsKind.FreeBsd { 4u8 }
     else { 1u8 }
 }
 
@@ -530,7 +541,7 @@ pub fn TargetProfile.uses_comdat(p: TargetProfile) -> bool {
 priv enum SuffixEmpty { Allow, Require }
 /// The C environment / ABI family is independent of the LLVM machine layout: Linux has two (`Gnu` and `Musl`), and Android uses `Android` (Bionic).
 @derive(std.Eq, std.Ord, std.Hash, std.Show, bind.Pack, Copy)
-pub enum ParsedEnv { Darwin, Gnu, Msvc, Wasm, Musl, Android }
+pub enum ParsedEnv { Darwin, Gnu, Msvc, Wasm, Musl, Android, FreeBsd }
 
 /// Canonical validated build target: one `TARGET_PROFILES` machine profile plus its C environment,
 /// keeping Linux GNU and musl distinct while sharing LLVM lowering.
@@ -552,9 +563,9 @@ pub fn ParsedTarget.triple(t: ParsedTarget) -> str {
     t.profile().triple()
 }
 
-/// The vendor field of an LLVM triple. `Distro` is a Linux distribution's own vendor token as
+/// The vendor field of an LLVM triple. `Distro` is a Linux distribution's or FreeBSD ports' own vendor token as
 /// `clang -dumpmachine` prints it (`x86_64-redhat-linux-gnu`, `x86_64-alpine-linux-musl`,
-/// `x86_64-suse-linux`); it names no ABI of its own, so it is accepted on Linux only.
+/// `x86_64-suse-linux`, `x86_64-portbld-freebsd15.1`); it names no ABI of its own, so it is accepted on those two only.
 @derive(Copy)
 priv enum ParsedVendor { None, Apple, Pc, Unknown, Distro }
 
@@ -565,7 +576,7 @@ priv fn triple_vendor_named(part: str) -> Option<ParsedVendor> {
     else { .None }
 }
 
-/// Whether `part` can be a Linux distribution's vendor token: a lowercase ASCII letter followed by
+/// Whether `part` can be a Linux distribution's (or FreeBSD ports', `portbld`) vendor token: a lowercase ASCII letter followed by
 /// lowercase letters, digits or `_`, and never a token the parser already reads as an
 /// architecture, OS, environment or named vendor, so `x86_64-gnu-linux` and
 /// `aarch64-darwin-apple` stay refused.
@@ -626,6 +637,7 @@ priv fn triple_os_named(part: str) -> Option<TargetOsKind> {
     }
     if part == "linux" { Option.Some(TargetOsKind.Linux) }
     else if part == "windows" { Option.Some(TargetOsKind.Windows) }
+    else if part.starts_with("freebsd") && triple_is_version_suffix(part, 7, SuffixEmpty.Allow) { Option.Some(TargetOsKind.FreeBsd) }
     else if part == "wasi"
         || (part.starts_with("wasip") && triple_is_version_suffix(part, 5, SuffixEmpty.Require))
         || (part.starts_with("wasi") && triple_is_version_suffix(part, 4, SuffixEmpty.Require))
@@ -691,6 +703,7 @@ pub fn compiler.triple_default_env(os: TargetOsKind) -> ParsedEnv {
     match os {
         TargetOsKind.Linux => ParsedEnv.Gnu,
         TargetOsKind.Android => ParsedEnv.Android,
+        TargetOsKind.FreeBsd => ParsedEnv.FreeBsd,
         TargetOsKind.Windows => ParsedEnv.Msvc,
         TargetOsKind.Wasi | TargetOsKind.Unknown => ParsedEnv.Wasm,
         _ => ParsedEnv.Darwin,
@@ -702,6 +715,7 @@ priv fn triple_env_matches(os: TargetOsKind, env: ParsedEnv) -> bool {
     match (os, env) {
         (TargetOsKind.Linux, ParsedEnv.Gnu) | (TargetOsKind.Linux, ParsedEnv.Musl) => true,
         (TargetOsKind.Android, ParsedEnv.Android) => true,
+        (TargetOsKind.FreeBsd, ParsedEnv.FreeBsd) => true,
         (TargetOsKind.Windows, ParsedEnv.Msvc) => true,
         (TargetOsKind.Wasi, ParsedEnv.Wasm) => true,
         (TargetOsKind.Unknown, ParsedEnv.Wasm) => true,
@@ -813,7 +827,7 @@ priv fn parse_triple(name: str) -> Option<ParsedTarget> {
     if vendor is ParsedVendor.Apple && !triple_os_is_apple(os) { return .None }
     if apple_os_is_app(os) && !(vendor is ParsedVendor.Apple) { return .None }
     if vendor is ParsedVendor.Pc && !(os is TargetOsKind.Windows || os is TargetOsKind.Linux) { return .None }
-    if vendor is ParsedVendor.Distro && !(os is TargetOsKind.Linux) { return .None }
+    if vendor is ParsedVendor.Distro && !(os is TargetOsKind.Linux || os is TargetOsKind.FreeBsd) { return .None }
     let resolved_env: ParsedEnv = match env {
         .Some(value) => value,
         .None => triple_default_env(os),
@@ -848,7 +862,7 @@ pub fn compiler.target_ptr_width(t: LlvmTarget) -> PtrWidth {
     target_profile(t).ptr_width
 }
 
-/// `std.os.Os`'s tag for `t`: `0` Linux, `1` macOS, `2` Windows, `3` WASM.
+/// `std.os.Os`'s tag for `t`: `0` Linux, `1` macOS, `2` Windows, `3` WASM, `4` FreeBSD.
 @budget(max_heap_allocs: 0)
 pub fn target_os_tag(t: LlvmTarget) -> u8 {
     target_profile(t).os_tag()

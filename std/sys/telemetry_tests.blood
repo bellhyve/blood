@@ -260,7 +260,7 @@ test "HostTelemetry.Live host probes stay portable across target guards" {
     let os = std.os.target_os()
     assert snap.logical_cpus >= 1
     assert snap.perf_cpus >= 1 && snap.perf_cpus <= snap.logical_cpus
-    if os == 0 || os == 1 {
+    if os == 0 || os == 1 || os == 4 {
         assert snap.proc_cpu_ns > 0
     } else {
         assert snap.proc_cpu_ns == 0

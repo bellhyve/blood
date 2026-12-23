@@ -84,7 +84,7 @@ priv fn lt_hover_has(mut be: LspBackend, uri: str, src: str, off: u64, want: str
 }
 
 test "lsp_backend: scratch isolation, diagnostics, Phase.Access, hover/def/symbols, inline attr, and last-good recovery" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let dir = std.os.temp_dir(sse_tmp(), "b2-lsp")?
         defer { std.os.remove_all(dir) ?? () }
@@ -225,7 +225,7 @@ test "lsp_backend: scratch isolation, diagnostics, Phase.Access, hover/def/symbo
 }
 
 test "lsp_backend: existing store tree stays untouched, reuses Session, recovers on external HEAD advance, and isolates branches" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let dir = std.os.temp_dir(sse_tmp(), "b2-lsp-ro")?
         defer { std.os.remove_all(dir) ?? () }
@@ -297,7 +297,7 @@ test "lsp_backend: existing store tree stays untouched, reuses Session, recovers
 }
 
 test "lsp_backend: symlinked root preserves client URI and UTF-16/UTF-8 non-ASCII diagnostic columns" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let dir = std.os.temp_dir(sse_tmp(), "b2-lsp-sym")?
         defer { std.os.remove_all(dir) ?? () }
@@ -445,7 +445,7 @@ priv layer LtProofCountFs: std.sys.Fs needs { std.sys.Fs, LtProofGate } {
     ..
 }
 test "lsp_backend: mounted std-store hover and dot-call hover (frozen), local std/, and fail-closed bad std-store" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess, LtProofStore } {
         blood.dev_x64.enable_test_host_override()
         let dir = std.os.temp_dir(sse_tmp(), "b2-lsp-std")?
@@ -614,7 +614,7 @@ test "lsp_backend: lsp_build_diag_reply sorts diagnostics deterministically for 
 }
 
 test "lsp_backend: hover escapes triple backticks in signature, trims with --- separator, and returns None when blank" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let uri = "file:///repo/consts.blood"
         let text = "namespace demo;\nconst S: str = \"```\"\n"
@@ -663,7 +663,7 @@ test "lsp_backend: hover escapes triple backticks in signature, trims with --- s
 }
 
 test "lsp_backend: derive stubs are excluded from physical spans, hover, and symbols" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let dir = std.os.temp_dir(sse_tmp(), "b2-lsp-derive")?
         defer { std.os.remove_all(dir) ?? () }

@@ -1187,7 +1187,7 @@ test "pool_env_limit_fd scans Linux environ files across chunk boundaries and NU
 }
 
 test "pool_env_run_linux and pool_env_run_darwin release their fd and buffer on a normal call" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return }
+    if !(std.os.target() is .Linux | .MacOs) || std.perf.steps() != 0u64 { return }
     if std.os.target_os() == 0u8 {
         let flags: i32 = std.os.O_RDONLY | std.os.O_CLOEXEC;
         let slot1 = JobEnv { cell: 0u64, w1: 0u64, w2: 0u64, w3: 0u64, w4: 0u64 };
@@ -1241,12 +1241,12 @@ test "pool_env_run_linux and pool_env_run_darwin release their fd and buffer on 
     }
 }
 
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv shareable extern service RtBufEnvSys {
     fn setenv(name: str, value: str, overwrite: i32) -> i32 = "setenv";
 }
 
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv shareable extern service RtBufNopThreadSym {
     @c_symbol("rt_buf_test_nop_pthread_entry") fn entry() -> std.ffi.CFn<u64>;
 }
@@ -1265,7 +1265,7 @@ priv fn rt_buf_test_nop_pthread_entry(arg: u64) -> u64 {
 /// `setenv`/`putenv`, never read from mutated live `environ`, never sanitizer knobs) and
 /// `PoolTasks.width()`.
 priv fn rt_buf_test_mt_latch() {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let exec_limit: u64 = pool_env_limit_mt();
     let was_mt: bool = host_multi_threaded();
     assert pool_state() == POOL_IDLE
@@ -1327,7 +1327,7 @@ priv fn rt_buf_test_mt_latch() {
 }
 
 test "rt_sanitize_init latches BLOOD_THREADS and Tasks.width when a foreign pthread exists before pool_start" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return }
     provide { std.test.TrapChild } {
         std.test.expect_clean(|| { rt_buf_test_mt_latch() })
     }
@@ -2214,6 +2214,9 @@ test "host_multi_threaded fails safe when __libc_single_threaded is absent and r
         if std.os.linux() {
             let sym: u64 = provide { std.rt.RtSys } { std.rt.RtSys.dlsym(0u64, "__libc_single_threaded") }
             assert host_multi_threaded() == linux_sym_multi_threaded(sym)
+        } else if std.os.target() is .FreeBsd {
+            let sym: u64 = provide { std.rt.RtSys } { std.rt.RtSys.dlsym(DARWIN_RTLD_DEFAULT, "__isthreaded") }
+            assert sym != 0u64 && host_multi_threaded() == (rt_load_u8(sym, 0u64) != 0u8)
         } else {
             let threaded: bool = provide { RtMallocOpt } { RtMallocOpt.pthread_is_threaded() != 0i32 }
             assert host_multi_threaded() == threaded
@@ -3028,7 +3031,7 @@ test "prof_sanitize_cstr_to saturates max_bytes near u64.MAX, spans past 4 KiB, 
 }
 
 test "rt_prof_init_env rejects closed fd, mismatched PPID, and skips fcntl when already latched" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let env: u64 = rt_alloc(24u64)
         rt_store_u64(env, 16u64, 0u64)
@@ -3084,7 +3087,7 @@ test "rt_prof_init_env rejects closed fd, mismatched PPID, and skips fcntl when 
 }
 
 test "prof_emit_exit_to_fd emits incomplete marker without hanging when lock is held" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let path: str = "/tmp/blood-prof-lock-test-${std.os.current_pid()}.tsv"
         defer { std.os.unlink_quiet(path.clone()) }
@@ -3113,7 +3116,7 @@ test "prof_emit_exit_to_fd emits incomplete marker without hanging when lock is 
 }
 
 priv fn prof_test_emit_once() -> str needs { std.os.Libc } fails { std.os.Errno, std.Malformed } {
-    if std.os.target_os() >= 2u8 { return "" }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return "" }
     let path: str = "/tmp/blood-prof-inf-${std.os.current_pid()}-${std.sync.next_unique_id()}.tsv"
     let wfd = std.os.open(path.clone(), std.os.O_RDWR | std.os.O_CREAT | std.os.O_EXCL, 384u32)?
     defer { std.os.unlink_quiet(path.clone()) }
@@ -3132,7 +3135,7 @@ priv fn prof_test_emit_once() -> str needs { std.os.Libc } fails { std.os.Errno,
 }
 
 test "prof_emit_exit_to_fd flags in-flight peer jobs and non-owner exit even when lock is uncontended" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     if (tls_get(TLS_FLAGS) & (POOL_WORKER_BIT | BLK_WORKER_BIT)) != 0u64 { return }
     provide { std.os.Libc } {
         let ctl_slot: u64 = root_at(ROOT_PROF_CTL)
@@ -3206,7 +3209,7 @@ priv fn prof_counter_worker_alloc(n: u64) -> u64 {
 }
 
 test "rt_prof_enable_counters and rt_prof_snapshot_allocs track scalar totals without setting CACHE_PROF_SITES_ON" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     if (tls_get(TLS_FLAGS) & (POOL_WORKER_BIT | BLK_WORKER_BIT)) != 0u64 { return }
     let ctl_slot: u64 = root_at(ROOT_PROF_CTL)
     let lk_slot: u64 = root_at(ROOT_PROF_LOCK)
@@ -3822,7 +3825,7 @@ test "prof_table_insert_callers keys distinct callers separately and preserves o
 }
 
 test "rt_prof_retain tracks arena heap live/peak bytes and ignores segments created before init" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.test.TrapChild } {
         let (status, _) = std.test.child_report(|| {
             let ctl_slot: u64 = root_at(ROOT_PROF_CTL)
@@ -3852,7 +3855,7 @@ test "rt_prof_retain tracks arena heap live/peak bytes and ignores segments crea
 }
 
 test "rt_prof_register_exit sets PROF_CTL_EXIT_REG once so retry after trap does not duplicate atexit" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     // Mutate ROOT_PROF_CTL strictly inside an isolated forked child so neither parent threads nor atexit are affected.
     provide { std.os.Libc, std.test.TrapChild } {
         let (status, _) = std.test.child_report(|| {

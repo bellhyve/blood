@@ -398,7 +398,7 @@ test "pin_genesis verifies identical_pack on a matching hardlink in Ordered and 
 }
 
 test "pin_genesis keeps hardlink across host ctime-only bump and still rejects corrupt bytes" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess, std.sys.SystemEnv } {
         let dir = std.os.temp_dir(std.sys.temp_dir(), "k2-pin-ctime")?
         defer { std.os.remove_all(dir) ?? () }
@@ -630,7 +630,7 @@ test "genesis table bound accepts exact fit and fails closed on zero, overflow, 
     }
 }
 
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv extern service SgIoTestPosix {
     fn symlink(target: str, linkpath: str) -> i32 fails { std.os.Errno } = "symlink";
     fn mkfifo(path: str, mode: u32) -> i32 fails { std.os.Errno } = "mkfifo";
@@ -845,7 +845,7 @@ priv layer SgIoProbeFs: std.sys.Fs needs { std.sys.Fs, SgIoProbe } {
             match swap {
                 .None => ()
                 .SymlinkToMoved => {
-                    if std.os.target_os() >= 2u8 {
+                    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
                         fail std.sys.io_of(std.os.ENOSYS, path)
                     }
                     std.sys.Fs.rename(path, moved)?
@@ -856,7 +856,7 @@ priv layer SgIoProbeFs: std.sys.Fs needs { std.sys.Fs, SgIoProbe } {
                     }
                 }
                 .WriterlessFifo => {
-                    if std.os.target_os() >= 2u8 {
+                    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
                         fail std.sys.io_of(std.os.ENOSYS, path)
                     }
                     // Fail fast instead of blocking forever if a caller uses blocking `.Read`.
@@ -938,7 +938,7 @@ test "read_bounded opens with ReadNonBlockNoFollow and rejects TOCTOU symlink an
             assert st.read_nb_nf_opens == 1u64 && st.read_opens == 0u64 && st.other_opens == 0u64
         }
     }
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess, std.sys.SystemEnv, SgIoProbeStore } {
         let root = std.os.temp_dir(std.sys.temp_dir(), "k2-sg-q7")?
         defer { std.os.remove_all(root) ?? () }
@@ -1059,7 +1059,7 @@ test "Session.save_genesis writes genesis.k2 durably via exclusive temp, Stable 
             assert StdGenesis.open("/durable-gen-clean", key, 29)?.catalog() == expected_catalog
         }
     }
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess, std.sys.SystemEnv } {
         let root = std.os.temp_dir(std.sys.temp_dir(), "k2-sg-q9")?
         defer { std.os.remove_all(root) ?? () }

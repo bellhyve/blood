@@ -588,7 +588,7 @@ priv fn reset_index_for_generation(mut p: Pager) needs { std.sys.Fs } fails { Er
 
 priv fn guard_restore_main_shared_raw(raw: i32) -> bool needs { std.sys.Fs } {
     let ok = true
-    if !(std.os.target() is .MacOs) {
+    if !main_lock_single() {
         let whole_ok = try { guard_try_slot(raw, .SharedNonBlocking)? } catch { e => { let _ = e; false } }
         if !whole_ok { ok = false }
     }
@@ -621,7 +621,7 @@ priv fn upgrade_shared_writer_until(mut p: Pager, deadline: u64) needs { std.sys
     let wait = GUARD_WAIT_MIN_NS
     loop {
         if guard_try_slot(main.raw, .RangeExclusive { start: GUARD_LOCK_START, len: GUARD_LOCK_LEN })? {
-            let ok = if !(std.os.target() is .MacOs) {
+            let ok = if !main_lock_single() {
                 try { guard_try_slot(main.raw, .ExclusiveNonBlocking)? } catch {
                     e => {
                         let _ = guard_restore_or_poison(mut p, main)
@@ -785,7 +785,7 @@ priv fn downgrade_wal_writer(mut p: Pager) needs { std.sys.Fs } fails { Error } 
         .Ok(v) => v,
         .Err(e) => fail e
     }
-    let main_ok = if !(std.os.target() is .MacOs) {
+    let main_ok = if !main_lock_single() {
         guard_try_slot(main.raw, .SharedNonBlocking)?
     } else { true }
     if !main_ok {

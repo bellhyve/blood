@@ -218,6 +218,30 @@ priv shareable extern service WinPerfSys {
     priv fn get_process_memory_info(proc: u64, mut pmc: WinProcessMemoryCounters, cb: u32) -> i32 = "K32GetProcessMemoryInfo";
 }
 
+@target(os: "linux", os: "macos", os: "freebsd")
+priv extern service RusageSys {
+    priv fn getrusage(who: i32, mut out: CRusage) -> i32 = "getrusage";
+    priv fn wait4(pid: i32, mut status: std.sys.SpawnStatus, options: i32, mut out: CRusage) -> i32 fails { std.os.Errno } = "wait4";
+    priv fn getloadavg(mut out: CLoadAvg, nelem: i32) -> i32 = "getloadavg";
+}
+
+@repr(C)
+priv struct FreeBsdRssMib {
+    words: [i32; 4],
+}
+
+/// FreeBSD 15.1 amd64 kinfo_proc: 1088 bytes, with signed `ki_rssize` at byte 264.
+@repr(C)
+priv struct FreeBsdProcInfo {
+    words: [i64; 136],
+}
+
+@target(os: "freebsd")
+priv extern service FreeBsdRssSys {
+    fn sysctl(mut name: FreeBsdRssMib, len: u32, mut out: FreeBsdProcInfo, mut out_len: u64, new: u64, new_len: u64) -> i32 = "sysctl";
+    fn getpagesize() -> i32 = "getpagesize";
+}
+
 /// Private libc seam for self-profiling syscalls present on both Linux and macOS.
 @target(os: "linux", os: "macos")
 priv extern service PerfSys {
@@ -235,9 +259,6 @@ priv extern service PerfSys {
     priv fn open_path(path: str, flags: i32, ...mode: u32) -> i32 fails { std.os.Errno } = "open";
     priv fn read_statm(fd: i32, mut buf: StatmBuf, len: u64) -> i64 fails { std.os.Errno } = "read";
     priv fn close_fd(fd: i32) -> i32 = "close";
-    priv fn getrusage(who: i32, mut out: CRusage) -> i32 = "getrusage";
-    priv fn wait4(pid: i32, mut status: std.sys.SpawnStatus, options: i32, mut out: CRusage) -> i32 fails { std.os.Errno } = "wait4";
-    priv fn getloadavg(mut out: CLoadAvg, nelem: i32) -> i32 = "getloadavg";
     priv fn getpagesize() -> i32 = "getpagesize";
     priv fn dlsym(handle: u64, name: str) -> u64 = "dlsym";
     priv fn mmap(hint: u64, bytes: u64, prot: i32, flags: i32, fd: i32, off: u64) -> u64 = "mmap";
@@ -488,8 +509,8 @@ priv fn parse_be_stall_cpuinfo(bytes: [u8; 128], len: u64) -> Option<(u64, u8)> 
 
 /// Current resident set size of this process in bytes, or `None` if the host cannot report it.
 /// Reads `/proc/self/statm` with zero heap allocations on Linux, `proc_pid_rusage`
-/// (`RUSAGE_INFO_V4.ri_resident_size`) on macOS, and `K32GetProcessMemoryInfo` (`WorkingSetSize`)
-/// on Windows.
+/// (`RUSAGE_INFO_V4.ri_resident_size`) on macOS, `KERN_PROC_PID` on FreeBSD, and
+/// `K32GetProcessMemoryInfo` (`WorkingSetSize`) on Windows.
 @overflow(trap)
 pub fn std.perf.rss_bytes() -> Option<u64> {
     if std.os.linux() {
@@ -513,6 +534,17 @@ pub fn std.perf.rss_bytes() -> Option<u64> {
             }
             .None => Option.None,
         }
+    } else if std.os.target() is .FreeBsd {
+        let name: FreeBsdRssMib = FreeBsdRssMib { words: [1, 14, 1, std.os.current_pid().to_i32()] }
+        let info: FreeBsdProcInfo = FreeBsdProcInfo { words: [0i64; 136] }
+        let bytes: u64 = 1088u64
+        let rc: i32 = provide { FreeBsdRssSys } { FreeBsdRssSys.sysctl(mut name, 4u32, mut info, mut bytes, 0u64, 0u64) }
+        if rc != 0i32 || bytes != 1088u64 || (info.words[0] & 0xFFFF_FFFFi64) != 1088i64 || info.words[33] <= 0i64 {
+            return .None
+        }
+        let page_size: i32 = provide { FreeBsdRssSys } { FreeBsdRssSys.getpagesize() }
+        if page_size <= 0i32 { return .None }
+        mul_checked_u64(info.words[33].to_u64(), page_size.to_u64())
     } else if std.os.target() is .Windows {
         match win_read_process_memory_counters() {
             .Some(pmc) => win_pmc_working_set(pmc),
@@ -523,10 +555,10 @@ pub fn std.perf.rss_bytes() -> Option<u64> {
     }
 }
 
-/// Scales Linux's KiB `ru_maxrss` by 1024; reads macOS's byte `ru_maxrss` directly.
+/// Linux and FreeBSD report `ru_maxrss` in KiB; macOS reports bytes.
 @overflow(trap)
 priv fn rusage_rss(raw: i64) -> Option<u64> {
-    if raw <= 0i64 { Option.None } else if std.os.linux() { mul_checked_u64(raw.to_u64(), 1024u64) } else { Option.Some(raw.to_u64()) }
+    if raw <= 0i64 { Option.None } else if std.os.target() is .Linux | .FreeBsd { mul_checked_u64(raw.to_u64(), 1024u64) } else { Option.Some(raw.to_u64()) }
 }
 priv fn ru_u64(v: i64) -> u64 { if v > 0i64 { v.to_u64() } else { 0u64 } }
 
@@ -534,9 +566,9 @@ priv fn ru_u64(v: i64) -> u64 { if v > 0i64 { v.to_u64() } else { 0u64 } }
 /// On macOS `suseconds_t` is a signed 32-bit integer in a 64-bit slot, so mask and sign-extend
 /// the low 32 bits before clamping negatives to zero.
 @overflow(trap)
-priv fn ru_timeval_ns(sec_word: i64, usec_word: i64, is_linux: bool) -> u64 {
+priv fn ru_timeval_ns(sec_word: i64, usec_word: i64, wide_usec: bool) -> u64 {
     let sec: u64 = if sec_word > 0i64 { sec_word.to_u64() } else { 0u64 }
-    let usec_i64: i64 = if is_linux {
+    let usec_i64: i64 = if wide_usec {
         usec_word
     } else {
         (usec_word.to_u64() & 0xffff_ffffu64).to_i32().to_i64()
@@ -573,15 +605,15 @@ pub fn std.perf.wait4_rusage(pid: i32) -> (std.sys.Exit, std.perf.RusageDelta) n
     }
     let st: std.sys.SpawnStatus = std.sys.SpawnStatus { value: 0i32 }
     let ru: CRusage = CRusage { words: [0i64; 18] }
-    provide { PerfSys } {
+    provide { RusageSys } {
         loop {
-            let done: bool = try { let _ = PerfSys.wait4(pid, mut st, 0i32, mut ru)?; true } catch { std.os.Errno { code } => if code == std.os.EINTR { false } else { fail std.os.Errno { code } } }
+            let done: bool = try { let _ = RusageSys.wait4(pid, mut st, 0i32, mut ru)?; true } catch { std.os.Errno { code } => if code == std.os.EINTR { false } else { fail std.os.Errno { code } } }
             if done { break () }; continue()
         }
     }
-    let is_linux: bool = std.os.linux()
-    let user_ns: u64 = ru_timeval_ns(ru.words[CRUSAGE_UTIME_SEC_WORD], ru.words[CRUSAGE_UTIME_USEC_WORD], is_linux)
-    let sys_ns: u64 = ru_timeval_ns(ru.words[CRUSAGE_STIME_SEC_WORD], ru.words[CRUSAGE_STIME_USEC_WORD], is_linux);
+    let wide_usec: bool = std.os.target() is .Linux | .FreeBsd
+    let user_ns: u64 = ru_timeval_ns(ru.words[CRUSAGE_UTIME_SEC_WORD], ru.words[CRUSAGE_UTIME_USEC_WORD], wide_usec)
+    let sys_ns: u64 = ru_timeval_ns(ru.words[CRUSAGE_STIME_SEC_WORD], ru.words[CRUSAGE_STIME_USEC_WORD], wide_usec);
     (std.sys.wait_exit(st.value), std.perf.RusageDelta { peak_rss_bytes: rusage_rss(ru.words[CRUSAGE_MAXRSS_WORD]), minor_faults: ru_u64(ru.words[CRUSAGE_MINFLT_WORD]), major_faults: ru_u64(ru.words[CRUSAGE_MAJFLT_WORD]), voluntary_csw: ru_u64(ru.words[CRUSAGE_NVCSW_WORD]), involuntary_csw: ru_u64(ru.words[CRUSAGE_NIVCSW_WORD]), user_ns, sys_ns })
 }
 
@@ -589,11 +621,11 @@ pub fn std.perf.wait4_rusage(pid: i32) -> (std.sys.Exit, std.perf.RusageDelta) n
 /// or `None` on unsupported targets (Windows, WASM) or when unavailable.
 /// Requires `std.os.Libc` so sandboxed packages cannot observe host load.
 pub fn std.perf.host_loadavg_1m() -> Option<f64> needs { std.os.Libc } {
-    if !(std.os.target() is .Linux | .MacOs) {
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
         return .None
     }
     let buf: CLoadAvg = CLoadAvg { vals: [0.0, 0.0, 0.0] }
-    let n: i32 = provide { PerfSys } { PerfSys.getloadavg(mut buf, 1i32) }
+    let n: i32 = provide { RusageSys } { RusageSys.getloadavg(mut buf, 1i32) }
     if n < 1i32 { return .None }
     let v: f64 = buf.vals[0]
     if !(v >= 0.0) || v == 1.0 / 0.0 { return .None }
@@ -614,8 +646,15 @@ pub fn std.perf.peak_rss_bytes() -> Option<u64> {
         return .None
     }
     let ru: CRusage = CRusage { words: [0i64; 18] }
-    if provide { PerfSys } { PerfSys.getrusage(RUSAGE_SELF, mut ru) } != 0i32 { return .None }
-    rusage_rss(ru.words[CRUSAGE_MAXRSS_WORD])
+    if provide { RusageSys } { RusageSys.getrusage(RUSAGE_SELF, mut ru) } != 0i32 { return .None }
+    let peak: Option<u64> = rusage_rss(ru.words[CRUSAGE_MAXRSS_WORD])
+    if !std.os.freebsd() { return peak }
+    // FreeBSD raises `ru_maxrss` only on clock ticks, so a young process can lag its own size.
+    match (peak, std.perf.rss_bytes()) {
+        (.Some(a), .Some(b)) => .Some(if a > b { a } else { b })
+        (.None, now) => now
+        (seen, .None) => seen
+    }
 }
 
 @overflow(trap)

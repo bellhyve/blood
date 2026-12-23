@@ -161,7 +161,7 @@ test "cache switches follow command-line order" {
 }
 
 test "an opted-in walk saves mapped file and directory hits and rejects stale ones" {
-    if std.os.target_os() >= 2 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide {
         std.sys.SystemFs, std.os.Libc, std.sys.Clock.Live,
         std.sys.Env.Test, std.sys.Stdio.Null,
@@ -362,7 +362,7 @@ priv fn seed_stale_dir_items(mut subs: Vec<walk.RawDirItem>, mut files: Vec<walk
 }
 
 test "probe_dir_snap clears pre-populated subs and kept_files on every false return" {
-    if !std.os.linux() && !std.os.macos() { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.sys.SystemFs, std.os.Libc } {
         let .Some(plan) = test_plan(["TODO"])? else { assert false; return }
         let tmp: str = std.os.temp_dir("/tmp", "b2_bgrep_snap_clr")?

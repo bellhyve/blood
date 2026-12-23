@@ -36,7 +36,7 @@ priv const POSIX_S_IFCHR: u16 = 0x2000u16
 priv const POSIX_F_GETFD: i32 = 1i32
 
 priv fn posix_o_noctty() -> i32 {
-    if std.os.linux() { 0x100i32 } else { 0x20000i32 }
+    if std.os.target() is .FreeBsd { 0x8000i32 } else if std.os.linux() { 0x100i32 } else { 0x20000i32 }
 }
 
 priv fn fd_is_closed(fd: i32) -> bool needs { std.os.Libc } {

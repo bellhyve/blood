@@ -147,14 +147,19 @@ pub fn host_target_of(cpu: std.os.CpuArch, os: std.os.Os) -> Target {
         .Linux => if arm { LINUX_ARM64 } else { LINUX_X64 }
         .Windows => if arm { WINDOWS_ARM64 } else { WINDOWS_X64 }
         .MacOs | .Wasm => if arm { MACOS_ARM64 } else { MACOS_X64 }
+        .FreeBsd => FREEBSD_X64
     }
 }
 
 /// Physical host `Target` of this compiler process, ignoring `BLOOD_NATIVE_TARGET`.
 pub fn physical_host_target() -> Target {
-    let os = std.os.target()
-    let cpu = if os is .Windows { windows_host_cpu() } else { std.os.host_cpu() }
-    host_target_of(cpu, os)
+    if std.os.target() is .FreeBsd {
+        FREEBSD_X64
+    } else {
+        let os = std.os.target()
+        let cpu = if os is .Windows { windows_host_cpu() } else { std.os.host_cpu() }
+        host_target_of(cpu, os)
+    }
 }
 
 /// Host `Target` for native builds and test runs: the host's CPU and OS, honoring
@@ -207,9 +212,9 @@ pub const CALLS_OFF: str = "off"
 /// std.sys.Env is read-only. Keep the process-wide writes used for child inheritance
 /// behind host_setenv, with the platform-specific entry points private to the driver.
 priv extern service DriveEnvSys {
-    @target(os: "linux", os: "macos", os: "wasm")
+    @target(os: "linux", os: "macos", os: "wasm", os: "freebsd")
     fn setenv(name: str, value: str, overwrite: i32) -> i32 fails { std.os.Errno } = "setenv";
-    @target(os: "linux", os: "macos", os: "wasm")
+    @target(os: "linux", os: "macos", os: "wasm", os: "freebsd")
     fn unsetenv(name: str) -> i32 fails { std.os.Errno } = "unsetenv";
     @target(os: "windows")
     fn putenv_s(name: str, value: str) -> i32 = "_putenv_s";
@@ -316,9 +321,9 @@ priv struct WinMemoryStatusEx {
 }
 
 /// Host physical-memory queries: `sysconf(_SC_PHYS_PAGES)` / `_SC_PAGESIZE` on Linux (85, 30) and
-/// macOS (200, 29), and `GlobalMemoryStatusEx` on Windows. Each op is pruned on other targets.
+/// macOS (200, 29), FreeBSD (121, 47), and `GlobalMemoryStatusEx` on Windows.
 priv shareable extern service DriveMemSys {
-    @target(os: "linux", os: "macos")
+    @target(os: "linux", os: "macos", os: "freebsd")
     fn sysconf(name: i32) -> i64 = "sysconf";
     @target(os: "windows")
     fn global_memory_status_ex(mut status: WinMemoryStatusEx) -> i32 = "GlobalMemoryStatusEx";
@@ -350,6 +355,11 @@ pub fn host_ram_gib() -> Option<u64> {
     if std.os.target() is .MacOs {
         let pages = provide { DriveMemSys } { DriveMemSys.sysconf(200i32) }
         let page_size = provide { DriveMemSys } { DriveMemSys.sysconf(29i32) }
+        return host_pages_to_gib(pages, page_size)
+    }
+    if std.os.target() is .FreeBsd {
+        let pages = provide { DriveMemSys } { DriveMemSys.sysconf(121i32) }
+        let page_size = provide { DriveMemSys } { DriveMemSys.sysconf(47i32) }
         return host_pages_to_gib(pages, page_size)
     }
     if std.os.target() is .Windows {

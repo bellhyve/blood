@@ -5,12 +5,12 @@
 namespace std;
 
 /// `struct stat` as `std.sys.FsSys.lstat` fills it, kept as words because the field layout
-/// differs by OS (144 bytes on arm64 macOS, x86_64 Linux, and wasm32-wasi); `std.sys.stat_*` read
-/// it at the build target's offsets.
+/// differs by OS. FreeBSD's 224-byte `struct stat` sizes it; `std.sys.stat_*` read fields at the
+/// build target's offsets.
 @derive(Copy)
 @repr(C)
 pub struct std.sys.CStat {
-    words: [i64; 18],
+    words: [i64; 28],
 }
 
 /// The `struct stat` field offsets of the build target's kernel, one place: every reader of
@@ -56,6 +56,9 @@ pub fn std.sys.stat_layout() -> std.sys.StatLayout {
     if std.os.target() is .Wasm {
         return std.sys.wasi_stat_layout()
     }
+    if std.os.freebsd() {
+        return std.sys.freebsd_stat_layout()
+    }
     // Windows packs `CStat` at Darwin's offsets (`win_pack_cstat`), using words 16 and 17 for the
     // volume serial and high file-ID half, but states no birth time: only macOS fills
     // `st_birthtimespec` (byte 80, word 10). A `.None` here keeps [[std.sys.stat_birth]] from
@@ -66,6 +69,13 @@ pub fn std.sys.stat_layout() -> std.sys.StatLayout {
         Option.None
     };
     std.sys.StatLayout { dev_mask: 0xffffffffu64, rdev_at: 3, rdev_mask: 0xffffffffu64, mode_at: 0, mode_shift: 32, nlink_at: 0, nlink_shift: 48, nlink_mask: 65535u64, size_at: 12, blocks_at: 13, atime_at: 4, mtime_at: 6, ctime_at: 8, ino_at: 1, uid_at: 2, uid_shift: 0, gid_at: 2, gid_shift: 32, flags_at: 14, flags_shift: 32, birth_at: birth_at }
+}
+
+/// FreeBSD amd64's `struct stat` in words (`<sys/stat.h>`, 224 bytes): `st_dev` 0, `st_ino` 8,
+/// `st_nlink` 16, 2B `st_mode` 24, `st_uid` 28, `st_gid` 32, `st_rdev` 40, `st_atim` 48, `st_mtim`
+/// 64, `st_ctim` 80, `st_birthtim` 96, `st_size` 112, `st_blocks` 120, `st_flags` 132.
+pub fn std.sys.freebsd_stat_layout() -> std.sys.StatLayout {
+    std.sys.StatLayout { dev_mask: 0xffffffffffffffffu64, rdev_at: 5, rdev_mask: 0xffffffffffffffffu64, mode_at: 3, mode_shift: 0, nlink_at: 2, nlink_shift: 0, nlink_mask: 0xffffffffffffffffu64, size_at: 14, blocks_at: 15, atime_at: 6, mtime_at: 8, ctime_at: 10, ino_at: 1, uid_at: 3, uid_shift: 32, gid_at: 4, gid_shift: 0, flags_at: 16, flags_shift: 32, birth_at: Option.Some(12) }
 }
 
 /// `wasi-libc`'s `struct stat` in words (`wasm32-wasip1`, 144 bytes, 8-byte aligned): matches
@@ -115,6 +125,8 @@ pub struct std.sys.DirentLayout {
 pub fn std.sys.dirent_layout() -> std.sys.DirentLayout {
     if std.os.linux() {
         std.sys.DirentLayout { rec_at: 16, namlen_at: Option.None, type_at: 18, name_at: 19 }
+    } else if std.os.freebsd() {
+        std.sys.DirentLayout { rec_at: 16, namlen_at: Option.Some(20), type_at: 18, name_at: 24 }
     } else {
         std.sys.DirentLayout { rec_at: 16, namlen_at: Option.Some(18), type_at: 20, name_at: 21 }
     }
@@ -148,11 +160,11 @@ pub fn std.os.lstat(path: str) -> std.sys.CStat needs { std.os.Libc } fails { st
 }
 
 pub fn std.sys.zero_stat() -> std.sys.CStat {
-    std.sys.CStat { words: [0; 18] }
+    std.sys.CStat { words: [0; 28] }
 }
 
-/// The `st_mode` of `st`: a `u16` at byte 4 on Darwin/Windows, a `u32` at byte 24 on x86_64 Linux
-/// and WASM, and byte 16 on aarch64 Linux.
+/// The `st_mode` of `st`: a `u16` at byte 4 on Darwin/Windows or byte 24 on FreeBSD, and a `u32`
+/// at byte 24 on x86_64 Linux and WASM or byte 16 on aarch64 Linux.
 pub fn std.sys.stat_mode(st: std.sys.CStat) -> u16 {
     mode_of(st, std.sys.stat_layout())
 }
@@ -164,7 +176,7 @@ priv fn mode_of(st: std.sys.CStat, n: std.sys.StatLayout) -> u16 {
     (w & 65535).to_u64().to_u16()
 }
 
-/// The `st_size` of `st`: byte 96 on Darwin/Windows, byte 48 on Linux and WASM.
+/// The `st_size` of `st`: byte 112 on FreeBSD, 96 on Darwin/Windows, 48 on Linux and WASM.
 pub fn std.sys.stat_size(st: std.sys.CStat) -> i64 {
     st.words[std.sys.stat_layout().size_at]
 }
@@ -172,13 +184,13 @@ pub fn std.sys.stat_size(st: std.sys.CStat) -> i64 {
 /// A `CStat` with only `st_mode` and `st_size` set, at the build target's offsets: what a fake
 /// `fstat` reports.
 pub fn std.sys.stat_of(mode: u16, size: i64) -> std.sys.CStat {
-    let words: [i64; 18] = [0; 18];
+    let words: [i64; 28] = [0; 28];
     std.sys.put_stat(mut words, mode.to_u64().to_i64(), size);
     std.sys.CStat { words: words }
 }
 
 /// Writes `mode` and `size` into `words` at the build target's `struct stat` offsets.
-pub fn std.sys.put_stat(mut words: [i64; 18], mode: i64, size: i64) {
+pub fn std.sys.put_stat(mut words: [i64; 28], mode: i64, size: i64) {
     let n: std.sys.StatLayout = std.sys.stat_layout();
     words[n.mode_at] = mode << n.mode_shift;
     words[n.size_at] = size;
@@ -200,12 +212,12 @@ fn stat_timespec_at(st: std.sys.CStat, at: u64) -> std.os.Timespec {
     }
 }
 
-/// The `st_atim` of `st`: byte 32 on Darwin/Windows, byte 72 on Linux and WASM.
+/// The `st_atim` of `st`: byte 48 on FreeBSD, 32 on Darwin/Windows, 72 on Linux and WASM.
 pub fn std.sys.stat_atime(st: std.sys.CStat) -> std.os.Timespec {
     stat_timespec_at(st, std.sys.stat_layout().atime_at)
 }
 
-/// The `st_mtim` of `st`: byte 48 on Darwin/Windows, byte 88 on Linux and WASM.
+/// The `st_mtim` of `st`: byte 64 on FreeBSD, 48 on Darwin/Windows, 88 on Linux and WASM.
 pub fn std.sys.stat_mtime(st: std.sys.CStat) -> std.os.Timespec {
     stat_timespec_at(st, std.sys.stat_layout().mtime_at)
 }
@@ -237,7 +249,7 @@ pub fn std.sys.stat_ctime_wasi(st: std.sys.CStat) -> std.os.Timespec {
     std.sys.stat_timespec_wasi(st, std.sys.wasi_stat_layout().ctime_at)
 }
 
-/// The `st_ctim` of `st`: byte 64 on Darwin/Windows, byte 104 on both Linux CPUs, and
+/// The `st_ctim` of `st`: byte 80 on FreeBSD, byte 64 on Darwin/Windows, byte 104 on both Linux CPUs, and
 /// `wasi-libc`'s bytes 104/112 (`i64` sec, low `i32` nsec) on WASM.
 pub fn std.sys.stat_ctime(st: std.sys.CStat) -> std.os.Timespec {
     stat_timespec_at(st, std.sys.stat_layout().ctime_at)
@@ -255,9 +267,8 @@ pub fn std.sys.stat_birth_of(st: std.sys.CStat, n: std.sys.StatLayout) -> Option
     }
 }
 
-/// The `st_birthtim` of `st` (Darwin's `st_birthtimespec`, byte 80): when the entry itself was
-/// created, which a later write or a rename leaves alone. `None` where the kernel states no birth
-/// time (Linux, Windows, WASM).
+/// The `st_birthtim` of `st` (byte 96 on FreeBSD or 80 on Darwin): when the entry itself was
+/// created. `None` where the kernel states no birth time (Linux, Windows, WASM).
 pub fn std.sys.stat_birth(st: std.sys.CStat) -> Option<std.os.Timespec> {
     std.sys.stat_birth_of(st, std.sys.stat_layout())
 }
@@ -273,7 +284,7 @@ pub fn std.sys.stat_dev(st: std.sys.CStat) -> u64 {
     stat_number(st).dev
 }
 
-/// POSIX `st_rdev`: `u32` at byte 24 on Darwin, `u64` at byte 40 (x86_64 Linux, WASM) or byte 32
+/// POSIX `st_rdev`: `u32` at byte 24 on Darwin, `u64` at byte 40 (FreeBSD, x86_64 Linux, WASM) or byte 32
 /// (aarch64 Linux), and `0` on Windows.
 pub fn std.sys.stat_rdev(st: std.sys.CStat) -> u64 {
     if std.os.windows() { return 0u64 }
@@ -281,19 +292,19 @@ pub fn std.sys.stat_rdev(st: std.sys.CStat) -> u64 {
     st.words[n.rdev_at].to_u64() & n.rdev_mask
 }
 
-/// The `st_nlink` of `st`: `u16` at byte 6 on Darwin/Windows, `u64` at 16 (x86_64 Linux, WASM)
+/// The `st_nlink` of `st`: `u16` at byte 6 on Darwin/Windows, `u64` at 16 (FreeBSD, x86_64 Linux, WASM)
 /// or `u32` at 20 (aarch64 Linux).
 pub fn std.sys.stat_nlink(st: std.sys.CStat) -> u64 {
     let n: std.sys.StatLayout = std.sys.stat_layout();
     (st.words[n.nlink_at].to_u64() >> n.nlink_shift) & n.nlink_mask
 }
 
-/// The `st_blocks` (512-byte blocks) of `st`: byte 104 on Darwin/Windows, byte 64 on Linux and WASM.
+/// The `st_blocks` (512-byte blocks) of `st`: byte 120 on FreeBSD, 104 on Darwin/Windows, 64 on Linux and WASM.
 pub fn std.sys.stat_blocks(st: std.sys.CStat) -> i64 {
     st.words[std.sys.stat_layout().blocks_at]
 }
 
-/// The `st_flags` of `st`: `u32` at byte 116 on Darwin, `0` on Linux and WASM.
+/// The `st_flags` of `st`: `u32` at byte 132 on FreeBSD or 116 on Darwin, `0` on Linux and WASM.
 pub fn std.sys.stat_flags(st: std.sys.CStat) -> u32 {
     if std.os.target() is .Linux | .Wasm { return 0 }
     let n: std.sys.StatLayout = std.sys.stat_layout();
@@ -446,6 +457,7 @@ priv fn push_packed(raw: i32, buf: [u8], n: u64, unknown: UnknownEntry, mut out:
         if n > buf.len || n - at < layout.name_at { break std.os.EINVAL }
         let reclen: u64 = dirent_len(buf[at + layout.rec_at], buf[at + layout.rec_at + 1]);
         if reclen < layout.name_at || reclen > n - at { break std.os.EINVAL }
+        if (std.os.target() is .FreeBsd) && std.bytes.load_u64_le(buf, at) == 0u64 { continue(at + reclen) }
         let namlen: u64 = match layout.namlen_at {
             Option.None => packed_namlen(buf, at, layout, reclen),
             Option.Some(len_at) => dirent_len(buf[at + len_at], buf[at + len_at + 1]),
@@ -463,7 +475,7 @@ priv fn push_packed(raw: i32, buf: [u8], n: u64, unknown: UnknownEntry, mut out:
 }
 
 /// Appends the entries of the directory open as `raw` to `out` with `getdents64` (Linux) or
-/// `getdirentries` (Darwin), skipping `.` and `..` and sending each non-UTF-8 name to `invalid`
+/// `getdirentries` (Darwin and FreeBSD), skipping `.` and `..` and sending each non-UTF-8 name to `invalid`
 /// as its raw bytes: `0`, or the `errno` it failed with.
 priv fn read_dir_bulk_raw(raw: i32, _path: str, unknown: UnknownEntry, mut out: Vec<std.sys.DirEntry>, mut invalid: Vec<Vec<u8>>) -> i32 {
     provide { Arena } {
@@ -480,6 +492,8 @@ priv fn read_dir_bulk_raw(raw: i32, _path: str, unknown: UnknownEntry, mut out: 
                                 provide { std.os.FdAtSys } { std.os.getdents64(raw, mut buf)? }
                             } else if std.os.target() is .MacOs {
                                 std.sys.FsSys.getdirentries(raw, mut buf, mut base)?
+                            } else if std.os.target() is .FreeBsd {
+                                provide { std.os.FdAtSys } { std.os.FdAtSys.getdirentries_freebsd(raw, mut buf, mut base)? }
                             } else {
                                 fail std.os.Errno { code: std.os.ENOSYS }
                             },
@@ -569,8 +583,8 @@ priv const CWD_MAX_CAP: u64 = 65536u64;
 priv shareable extern service std.sys.CwdErrnoSys {
     /// `int *__errno_location(void)`: this thread's `errno` on Linux.
     @target(os = "linux") fn errno_location() -> Option<std.ffi.Ptr<i32>> = "__errno_location";
-    /// `int *__error(void)`: this thread's `errno` on Darwin.
-    @target(os = "macos") fn darwin_error() -> Option<std.ffi.Ptr<i32>> = "__error";
+    /// `int *__error(void)`: this thread's `errno` on Darwin and FreeBSD.
+    @target(os = "macos", os = "freebsd") fn bsd_error() -> Option<std.ffi.Ptr<i32>> = "__error";
 }
 
 @overflow(trap)
@@ -580,8 +594,8 @@ priv fn cwd_load_u8(base: u64, off: u64) -> u8 = @intrinsic("rt_load_u8");
 priv fn cwd_errno_cell() -> u64 {
     let cell: Option<std.ffi.Ptr<i32>> = if std.os.linux() {
         provide { std.sys.CwdErrnoSys } { std.sys.CwdErrnoSys.errno_location() }
-    } else if std.os.target() is .MacOs {
-        provide { std.sys.CwdErrnoSys } { std.sys.CwdErrnoSys.darwin_error() }
+    } else if std.os.target() is .MacOs | .FreeBsd {
+        provide { std.sys.CwdErrnoSys } { std.sys.CwdErrnoSys.bsd_error() }
     } else {
         Option.None
     };

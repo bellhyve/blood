@@ -472,7 +472,7 @@ pub fn should_use_tui(opts: AppOpts) -> bool needs { std.sys.Stdio } {
 /// cleanly to non-TUI output, while any genuine type-ahead byte is forwarded into `run_tui`.
 /// On Windows, returns `(false, .None)` directly because `Stdio.is_tty` checks Win32 `GetConsoleMode`.
 priv fn probe_stdin_tty_eof() -> (bool, Option<u8>) needs { terminal.HostSys, std.os.Libc } {
-    if std.os.target_os() < 2u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         if std.os.term_poll(0, std.os.POLLIN, 15) <= 0 { return (false, .None) }
         let one: [u8; 1] = [0u8]
         loop {

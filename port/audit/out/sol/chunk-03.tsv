@@ -1,0 +1,588 @@
+S1190	OWN	error	high	Native inotify exists but IN_NONBLOCK=4 and IN_CLOEXEC=0x100000 (sys/sys/inotify.h); replace epoll setup with kqueue/EVFILT_READ (sys/sys/event.h).
+S1191	LINUX	error	high	inotify_add_watch takes fd, path, and uint32 mask unchanged; sys/sys/inotify.h. Split the declaration from epoll.
+S1192	LINUX	error	high	Batch uses the same inotify_add_watch ABI on each byte pathname; sys/sys/inotify.h.
+S1193	POSIX	error	high	The traversal uses portable DirFd/DirCursor wrappers; FreeBSD has DT_DIR=4 and DT_UNKNOWN=0 (sys/sys/dirent.h). Port their ABI underneath.
+S1194	LINUX	error	high	inotify_rm_watch(int fd, int wd) is unchanged; sys/sys/inotify.h.
+S1195	OWN	error	high	Replace epoll_wait with kevent EVFILT_READ on the inotify fd and convert milliseconds to timespec; sys/sys/event.h.
+S1196	POSIX	error	high	Nonblocking inotify records have the expected wd/mask/cookie/len header; use the shared read wrapper (sys/sys/inotify.h, include/unistd.h).
+S1197	POSIX	error	high	Both watcher handles remain ordinary file descriptors; shared close applies (include/unistd.h).
+S1198	OWN	error	medium	Replace the epoll identity sentinel, e.g. with retained descriptor aliases compared by kcmp/KCMP_FILE=100 (sys/sys/fcntl.h, sys/sys/unistd.h).
+S1199	OWN	error	medium	Linux fdinfo and EPOLL_CTL_MOD do not carry over; FreeBSD kcmp with KCMP_FILE=100 compares retained descriptor identities (sys/sys/unistd.h).
+S1200	POSIX	error	high	The EINTR retry around fstat is reusable through the ported CStat binding; sys/sys/stat.h.
+S1201	OWN	error	high	Use inotify_add_watch_at(ifd, dirfd, ".", mask) for the pinned directory instead of /proc/self/fd; sys/sys/inotify.h and sys/kern/vfs_inotify.c.
+S1202	LINUX	error	medium	The pathname re-probe logic can be reused once wrappers are ported: same inotify_add_watch and IN_MASK_CREATE; sys/sys/inotify.h.
+S1203	OWN	error	high	Initial IN_MASK_CREATE works, but existing-watch identity should use inotify_add_watch_at on the pinned fd; sys/sys/inotify.h.
+S1204	OWN	error	high	Use inotify_add_watch_at for pinned watch handoff between instances, without /proc; sys/sys/inotify.h.
+S1205	OWN	error	high	FreeBSD handoff needs its pinned-fd implementation via inotify_add_watch_at; sys/sys/inotify.h.
+S1206	OWN	error	high	FreeBSD can add a watch on "." relative to the pinned directory fd via inotify_add_watch_at; sys/sys/inotify.h and sys/kern/vfs_inotify.c.
+S1207	OWN	error	high	FreeBSD O_PATH=0x00400000 (sys/sys/fcntl.h), not Linux's 0x00200000; use native open flags and stat ABI.
+S1208	POSIX	error	high	Pinned directory identity and link-count check are portable through the FreeBSD fstat binding; sys/sys/stat.h.
+S1209	OFF	ok	medium	Keep the optional Linux fdinfo liveness probe unavailable; FreeBSD's public inotify interface has no fdinfo view (sys/sys/inotify.h).
+S1210	OWN	error	high	After verifying FileId, use inotify_add_watch_at on the pinned fd instead of the /proc-dependent step; sys/sys/inotify.h.
+S1211	OWN	error	high	Route checked watch addition to the FreeBSD pinned-fd implementation using inotify_add_watch_at; sys/sys/inotify.h.
+S1212	LINUX	ok	medium	The existing no-/proc test path uses IN_MASK_CREATE and pathname lookup, both supported in sys/sys/inotify.h; can remain Linux-only if unused.
+S1213	OWN	error	high	Batch checked additions need the FreeBSD pinned-fd path; inotify_add_watch_at is declared in sys/sys/inotify.h.
+S1214	NONE	ok	high	Win32 I/O completion port creation is skipped.
+S1215	NONE	ok	high	Win32 overlapped directory open is skipped.
+S1216	NONE	ok	high	Win32 directory-to-IOCP association is skipped.
+S1217	NONE	ok	high	Win32 OVERLAPPED cell allocation is skipped.
+S1218	NONE	ok	high	Win32 OVERLAPPED cell teardown is skipped.
+S1219	NONE	ok	high	Win32 notification cell copying is skipped.
+S1220	NONE	ok	high	ReadDirectoryChangesW/ExW registration is skipped.
+S1221	NONE	ok	high	GetQueuedCompletionStatusEx polling is skipped.
+S1222	NONE	ok	high	GetOverlappedResult is skipped.
+S1223	NONE	ok	high	Win32 overlapped cancellation is skipped.
+S1224	NONE	ok	high	Win32 handle-count probe returns zero off Windows.
+S1225	NONE	ok	high	Win32 CloseHandle is skipped.
+S1226	NONE	ok	high	Win32 final UTF-16 path lookup is skipped.
+S1227	OWN	ok	high	Keep epoll bindings Linux-only; expose native inotify separately (sys/sys/inotify.h) and use kevent readiness (sys/sys/event.h).
+S1228	NONE	ok	high	ReadDirectoryChangesW/ExW extern service stays Windows-only.
+S1229	NONE	ok	high	win_mkdir is part of the Windows PAL; its native path is skipped.
+S1230	NONE	ok	high	win_mkdir_at is part of the Windows PAL; its native path is skipped.
+S1231	NONE	ok	high	win_mkdir_at is part of the Windows PAL; its native path is skipped.
+S1232	NONE	ok	high	win_read_dents is part of the Windows PAL; its native path is skipped.
+S1233	NONE	ok	high	win_cwd is part of the Windows PAL; its native path is skipped.
+S1234	NONE	ok	high	win_self_path is part of the Windows PAL; its native path is skipped.
+S1235	NONE	ok	high	win_read is part of the Windows PAL; its native path is skipped.
+S1236	NONE	ok	high	win_overlapped_aux_handle is part of the Windows PAL; its native path is skipped.
+S1237	NONE	ok	high	win_overlapped_complete is part of the Windows PAL; its native path is skipped.
+S1238	NONE	ok	high	win_pread is part of the Windows PAL; its native path is skipped.
+S1239	NONE	ok	high	win_pwrite is part of the Windows PAL; its native path is skipped.
+S1240	NONE	ok	high	win_write is part of the Windows PAL; its native path is skipped.
+S1241	NONE	ok	high	win_lseek is part of the Windows PAL; its native path is skipped.
+S1242	NONE	ok	high	win_ftruncate is part of the Windows PAL; its native path is skipped.
+S1243	NONE	ok	high	win_sync is part of the Windows PAL; its native path is skipped.
+S1244	NONE	ok	high	win_flock is part of the Windows PAL; its native path is skipped.
+S1245	NONE	ok	high	win_query_file_id_info is part of the Windows PAL; its native path is skipped.
+S1246	NONE	ok	high	win_fchmod is part of the Windows PAL; its native path is skipped.
+S1247	NONE	ok	high	win_file_times_ticks is part of the Windows PAL; its native path is skipped.
+S1248	NONE	ok	high	win_set_times_handle is part of the Windows PAL; its native path is skipped.
+S1249	NONE	ok	high	win_set_times_path is part of the Windows PAL; its native path is skipped.
+S1250	NONE	ok	high	win_set_times_fd is part of the Windows PAL; its native path is skipped.
+S1251	NONE	ok	high	win_stat_open_handle is part of the Windows PAL; its native path is skipped.
+S1252	NONE	ok	high	win_stat_ptr is part of the Windows PAL; its native path is skipped.
+S1253	NONE	ok	high	win_fstatat is part of the Windows PAL; its native path is skipped.
+S1254	NONE	ok	high	win_exists is part of the Windows PAL; its native path is skipped.
+S1255	NONE	ok	high	win_read_link is part of the Windows PAL; its native path is skipped.
+S1256	NONE	ok	high	win_retry_mutate is part of the Windows PAL; its native path is skipped.
+S1257	NONE	ok	high	win_retry_mutate is part of the Windows PAL; its native path is skipped.
+S1258	NONE	ok	high	win_strip_readonly_wide is part of the Windows PAL; its native path is skipped.
+S1259	NONE	ok	high	win_try_posix_disposition is part of the Windows PAL; its native path is skipped.
+S1260	NONE	ok	high	win_delete_open_handle is part of the Windows PAL; its native path is skipped.
+S1261	NONE	ok	high	win_unlink_ptr is part of the Windows PAL; its native path is skipped.
+S1262	NONE	ok	high	win_rmdir_ptr is part of the Windows PAL; its native path is skipped.
+S1263	NONE	ok	high	win_unlink_at is part of the Windows PAL; its native path is skipped.
+S1264	NONE	ok	high	win_rename_at_noreplace is part of the Windows PAL; its native path is skipped.
+S1265	NONE	ok	high	win_try_posix_rename is part of the Windows PAL; its native path is skipped.
+S1266	NONE	ok	high	win_rename is part of the Windows PAL; its native path is skipped.
+S1267	NONE	ok	high	win_link is part of the Windows PAL; its native path is skipped.
+S1268	NONE	ok	high	win_link_at is part of the Windows PAL; its native path is skipped.
+S1269	NONE	ok	high	win_query_reparse_tag_strict is part of the Windows PAL; its native path is skipped.
+S1270	NONE	ok	high	win_final_path_wide is part of the Windows PAL; its native path is skipped.
+S1271	NONE	ok	high	win_nt_err is part of the Windows PAL; its native path is skipped.
+S1272	NONE	ok	high	win_nt_open_relative is part of the Windows PAL; its native path is skipped.
+S1273	NONE	ok	high	win_close_failed_open_handle is part of the Windows PAL; its native path is skipped.
+S1274	NONE	ok	high	win_register_opened_handle is part of the Windows PAL; its native path is skipped.
+S1275	NONE	ok	high	win_open_ptr is part of the Windows PAL; its native path is skipped.
+S1276	NONE	ok	high	WinFsSys extern service is part of the Windows PAL; its native path is skipped.
+S1277	NONE	ok	high	WinNtSys extern service is part of the Windows PAL; its native path is skipped.
+S1278	NONE	ok	high	win_fstat is part of the Windows PAL; its native path is skipped.
+S1279	NONE	ok	high	win_read_console is part of the Windows PAL; its native path is skipped.
+S1280	NONE	ok	high	win_stdin_handle is part of the Windows PAL; its native path is skipped.
+S1281	NONE	ok	high	win_read_console_chunk is part of the Windows PAL; its native path is skipped.
+S1282	NONE	ok	high	win_read_console_max is part of the Windows PAL; its native path is skipped.
+S1283	NONE	ok	high	win_read_stdin_file is part of the Windows PAL; its native path is skipped.
+S1284	NONE	ok	high	win_read_stdin_chunk is part of the Windows PAL; its native path is skipped.
+S1285	NONE	ok	high	win_read_stdin_max is part of the Windows PAL; its native path is skipped.
+S1286	NONE	ok	high	win_read_stdin_all is part of the Windows PAL; its native path is skipped.
+S1287	NONE	ok	high	WinHostSys extern service is part of the Windows PAL; its native path is skipped.
+S1288	NONE	ok	high	WinEnvRawSys extern service is part of the Windows PAL; its native path is skipped.
+S1289	NONE	ok	high	win_handle_is_console is part of the Windows PAL; its native path is skipped.
+S1290	NONE	ok	high	win_write_console_wide is part of the Windows PAL; its native path is skipped.
+S1291	NONE	ok	high	win_write_handle is part of the Windows PAL; its native path is skipped.
+S1292	NONE	ok	high	win_write_std is part of the Windows PAL; its native path is skipped.
+S1293	NONE	ok	high	win_is_tty is part of the Windows PAL; its native path is skipped.
+S1294	NONE	ok	high	win_tty_read_console_mode is part of the Windows PAL; its native path is skipped.
+S1295	NONE	ok	high	win_tty_raw_mode is part of the Windows PAL; its native path is skipped.
+S1296	NONE	ok	high	win_tty_restore is part of the Windows PAL; its native path is skipped.
+S1297	NONE	ok	high	enable_vt_fd correctly returns success as a no-op off Windows.
+S1298	NONE	ok	high	enable_vt_if_console correctly returns success as a no-op off Windows.
+S1299	NONE	ok	high	win_env_var is part of the Windows PAL; its native path is skipped.
+S1300	NONE	ok	high	win_hostname is part of the Windows PAL; its native path is skipped.
+S1301	NONE	ok	high	win_random_into is part of the Windows PAL; its native path is skipped.
+S1302	NONE	ok	high	win_random_u64 is part of the Windows PAL; its native path is skipped.
+S1303	NONE	ok	high	win_sleep_ns is part of the Windows PAL; its native path is skipped.
+S1304	NONE	ok	high	win_zone_offset is part of the Windows PAL; its native path is skipped.
+S1305	NONE	ok	high	WinKernelSys extern service is part of the Windows PAL; its native path is skipped.
+S1306	NONE	ok	high	win_load_system_dll is part of the Windows PAL; its native path is skipped.
+S1307	NONE	ok	high	win_process_handle_count is part of the Windows PAL; its native path is skipped.
+S1308	NONE	ok	high	win_wait_connect is part of the Windows PAL; its native path is skipped.
+S1309	NONE	ok	high	win_net_connect_blocking is part of the Windows PAL; its native path is skipped.
+S1310	NONE	ok	high	win_net_connect_blocking_in_bracket is part of the Windows PAL; its native path is skipped.
+S1311	NONE	ok	high	win_connect_blocking_impl is part of the Windows PAL; its native path is skipped.
+S1312	NONE	ok	high	win_net_connect_blocking_sliced is part of the Windows PAL; its native path is skipped.
+S1313	NONE	ok	high	win_net_connect_deadline_at is part of the Windows PAL; its native path is skipped.
+S1314	NONE	ok	high	win_net_connect_deadline is part of the Windows PAL; its native path is skipped.
+S1315	NONE	ok	high	win_connect_start_pinned is part of the Windows PAL; its native path is skipped.
+S1316	NONE	ok	high	win_check_so_error is part of the Windows PAL; its native path is skipped.
+S1317	NONE	ok	high	win_sock_is_bound is part of the Windows PAL; its native path is skipped.
+S1318	NONE	ok	high	win_sock_is_connected is part of the Windows PAL; its native path is skipped.
+S1319	NONE	ok	high	win_net_get_option_pinned is part of the Windows PAL; its native path is skipped.
+S1320	NONE	ok	high	win_net_wait_ready_sliced is part of the Windows PAL; its native path is skipped.
+S1321	NONE	ok	high	win_net_connect_start is part of the Windows PAL; its native path is skipped.
+S1322	NONE	ok	high	win_net_connect_finish is part of the Windows PAL; its native path is skipped.
+S1323	NONE	ok	high	win_net_getaddrinfo is part of the Windows PAL; its native path is skipped.
+S1324	NONE	ok	high	win_net_freeaddrinfo is part of the Windows PAL; its native path is skipped.
+S1325	NONE	ok	high	win_net_bind is part of the Windows PAL; its native path is skipped.
+S1326	NONE	ok	high	win_net_send_to is part of the Windows PAL; its native path is skipped.
+S1327	NONE	ok	high	win_net_recv_from_into is part of the Windows PAL; its native path is skipped.
+S1328	NONE	ok	high	win_net_bind_sa is part of the Windows PAL; its native path is skipped.
+S1329	NONE	ok	high	win_net_port_of is part of the Windows PAL; its native path is skipped.
+S1330	NONE	ok	high	win_net_peer_addr is part of the Windows PAL; its native path is skipped.
+S1331	NONE	ok	high	win_net_bytes_readable is part of the Windows PAL; its native path is skipped.
+S1332	NONE	ok	high	win_fd_resolve_socket is part of the Windows PAL; its native path is skipped.
+S1333	NONE	ok	high	win_wsa_poll_many is part of the Windows PAL; its native path is skipped.
+S1334	NONE	ok	high	win_wsa_last_error_code is part of the Windows PAL; its native path is skipped.
+S1335	NONE	ok	high	win_closesocket is part of the Windows PAL; its native path is skipped.
+S1336	NONE	ok	high	win_wsa_close_socket is part of the Windows PAL; its native path is skipped.
+S1337	NONE	ok	high	win_wsa_raw_nonblock is part of the Windows PAL; its native path is skipped.
+S1338	NONE	ok	high	win_wsa_clear_inherit is part of the Windows PAL; its native path is skipped.
+S1339	NONE	ok	high	win_wsa_raw_set_opt is part of the Windows PAL; its native path is skipped.
+S1340	NONE	ok	high	win_wsa_waker_open_pair is part of the Windows PAL; its native path is skipped.
+S1341	NONE	ok	high	win_wsa_waker_send_byte is part of the Windows PAL; its native path is skipped.
+S1342	NONE	ok	high	win_wsa_waker_drain is part of the Windows PAL; its native path is skipped.
+S1343	NONE	ok	high	WinNetSys extern service is part of the Windows PAL; its native path is skipped.
+S1344	NONE	ok	high	wsa_ensure is part of the Windows PAL; its native path is skipped.
+S1345	NONE	ok	high	win_socket_register is part of the Windows PAL; its native path is skipped.
+S1346	NONE	ok	high	win_last_wsa_errno is part of the Windows PAL; its native path is skipped.
+S1347	NONE	ok	high	win_net_socket_domain is part of the Windows PAL; its native path is skipped.
+S1348	NONE	ok	high	win_net_socket_of is part of the Windows PAL; its native path is skipped.
+S1349	NONE	ok	high	win_net_socket_of_v6 is part of the Windows PAL; its native path is skipped.
+S1350	NONE	ok	high	win_net_set_option_raw is part of the Windows PAL; its native path is skipped.
+S1351	NONE	ok	high	win_net_join_multicast_v4 is part of the Windows PAL; its native path is skipped.
+S1352	NONE	ok	high	Winsock-specific membership option lookup is inside the Windows-only multicast helper.
+S1353	NONE	ok	high	The Windows interface-list parser must continue decoding Windows sockaddr bytes.
+S1354	NONE	ok	high	win_net_local_addrs is part of the Windows PAL; its native path is skipped.
+S1355	NONE	ok	high	win_net_get_option_raw is part of the Windows PAL; its native path is skipped.
+S1356	NONE	ok	high	win_net_set_nonblocking is part of the Windows PAL; its native path is skipped.
+S1357	NONE	ok	high	win_net_bind_listen is part of the Windows PAL; its native path is skipped.
+S1358	NONE	ok	high	win_net_bind_listen_sa is part of the Windows PAL; its native path is skipped.
+S1359	NONE	ok	high	win_accept_inner is part of the Windows PAL; its native path is skipped.
+S1360	NONE	ok	high	win_net_send is part of the Windows PAL; its native path is skipped.
+S1361	NONE	ok	high	win_net_recv is part of the Windows PAL; its native path is skipped.
+S1362	NONE	ok	high	win_net_recv_into is part of the Windows PAL; its native path is skipped.
+S1363	NONE	ok	high	win_net_shutdown_write is part of the Windows PAL; its native path is skipped.
+S1364	NONE	ok	high	win_poll_open is part of the Windows PAL; its native path is skipped.
+S1365	NONE	ok	high	win_poll_register is part of the Windows PAL; its native path is skipped.
+S1366	NONE	ok	high	win_poll_modify is part of the Windows PAL; its native path is skipped.
+S1367	NONE	ok	high	win_poll_deregister is part of the Windows PAL; its native path is skipped.
+S1368	NONE	ok	high	win_waker_open_pair is part of the Windows PAL; its native path is skipped.
+S1369	NONE	ok	high	win_waker_trigger is part of the Windows PAL; its native path is skipped.
+S1370	NONE	ok	high	win_waker_drain is part of the Windows PAL; its native path is skipped.
+S1371	NONE	ok	high	win_waker_close_pair is part of the Windows PAL; its native path is skipped.
+S1372	NONE	ok	high	win_poll_wait is part of the Windows PAL; its native path is skipped.
+S1373	NONE	ok	high	WinCtrlSym extern service is part of the Windows PAL; its native path is skipped.
+S1374	NONE	ok	high	WinSigSys extern service is part of the Windows PAL; its native path is skipped.
+S1375	NONE	ok	high	win_console_ctrl_handler is part of the Windows PAL; its native path is skipped.
+S1376	NONE	ok	high	win_signals_open is part of the Windows PAL; its native path is skipped.
+S1377	NONE	ok	high	win_signals_try_recv is part of the Windows PAL; its native path is skipped.
+S1378	NONE	ok	high	win_signals_wait is part of the Windows PAL; its native path is skipped.
+S1379	NONE	ok	high	win_signals_close is part of the Windows PAL; its native path is skipped.
+S1380	NONE	ok	high	WinCryptCalls extern service is part of the Windows PAL; its native path is skipped.
+S1381	NONE	ok	high	WinCryptMem extern service is part of the Windows PAL; its native path is skipped.
+S1382	NONE	ok	high	win_resolve_crypt_api is part of the Windows PAL; its native path is skipped.
+S1383	NONE	ok	high	win_query_cert_prop is part of the Windows PAL; its native path is skipped.
+S1384	NONE	ok	high	win_query_eku_prop is part of the Windows PAL; its native path is skipped.
+S1385	NONE	ok	high	win_query_cert_eku is part of the Windows PAL; its native path is skipped.
+S1386	NONE	ok	high	win_copy_der_bytes is part of the Windows PAL; its native path is skipped.
+S1387	NONE	ok	high	win_enum_root_store is part of the Windows PAL; its native path is skipped.
+S1388	NONE	ok	high	win_open_system_store is part of the Windows PAL; its native path is skipped.
+S1389	NONE	ok	high	win_load_disallowed_store is part of the Windows PAL; its native path is skipped.
+S1390	NONE	ok	high	win_system_trust_roots is part of the Windows PAL; its native path is skipped.
+S1391	OFF	ok	high	Keep this eventfd-plus-epoll attach off FreeBSD; use the kqueue waker. Native eventfd alone does not supply epoll (sys/sys/eventfd.h, sys/sys/event.h).
+S1392	LINUX	ok	high	An 8-byte eventfd counter write is compatible if eventfd is reused (sys/sys/eventfd.h); the native kqueue waker does not call this helper.
+S1393	LINUX	ok	high	An 8-byte eventfd counter read is compatible (sys/sys/eventfd.h); this helper is unused by the FreeBSD kqueue waker.
+S1394	OWN	error	high	FreeBSD kevent has no syscall flags argument; use EV_RECEIPT in change.flags with the native 64-byte struct kevent (sys/sys/event.h).
+S1395	DARWIN	ok	high	The zero/unused EpollShape is already appropriate for a kqueue poller.
+S1396	OFF	ok	high	epoll_create1 stays Linux-only; FreeBSD has kqueue/kqueue1 (sys/sys/event.h).
+S1397	DARWIN	error	high	The kqueue()+fcntl(F_SETFD,FD_CLOEXEC) call sequence works unchanged once declarations are exposed (sys/sys/event.h, sys/sys/fcntl.h).
+S1398	NONE	ok	high	FreeBSD bypasses the Windows early return and performs fcntl close-on-exec.
+S1399	NONE	ok	high	FreeBSD bypasses the Wasm early return and performs fcntl close-on-exec.
+S1400	OFF	ok	high	Linux epoll_ctl is unavailable to native FreeBSD; kqueue registration belongs in its own ABI binding (sys/sys/event.h).
+S1401	OWN	error	high	Registration needs FreeBSD struct kevent and kevent rather than Darwin Kevent64 (sys/sys/event.h); EV_CLEAR and read/write filters carry over.
+S1402	OFF	ok	high	Leave Linux epoll_pwait2/epoll_wait unavailable; native kevent already takes a timespec (sys/sys/event.h).
+S1403	OWN	error	high	Read readiness into 64-byte native struct kevent entries and call kevent with five arguments (sys/sys/event.h).
+S1404	NONE	ok	high	WinSock poll registration is skipped.
+S1405	OFF	ok	high	Keep the Linux EPOLL_CTL_ADD branch skipped on FreeBSD.
+S1406	OWN	error	high	Route register to the native kevent path with FreeBSD struct kevent (sys/sys/event.h); current fallback returns ENOSYS.
+S1407	OWN	error	high	Interest bookkeeping is reusable, but filter edits must use native kevent records (sys/sys/event.h).
+S1408	NONE	ok	high	WinSock poll modification is skipped.
+S1409	OFF	ok	high	Keep the Linux EPOLL_CTL_MOD branch skipped on FreeBSD.
+S1410	OWN	error	high	Route modify to native kevent changes with FreeBSD struct kevent (sys/sys/event.h).
+S1411	NONE	ok	high	WinSock poll removal is skipped.
+S1412	OFF	ok	high	Keep the Linux EPOLL_CTL_DEL branch skipped on FreeBSD.
+S1413	OWN	error	high	Route deregister to native kevent EV_DELETE and keep registration bookkeeping (sys/sys/event.h).
+S1414	OFF	ok	high	Keep Linux epoll waiting disabled on FreeBSD.
+S1415	OWN	error	high	Dispatch to the FreeBSD kevent wait using its native layout (sys/sys/event.h); keep interruption propagation.
+S1416	NONE	ok	high	FreeBSD correctly skips WSAPoll; add the native wait before this fallback.
+S1417	LINUX	ok	high	Ordinary close would work identically for a FreeBSD eventfd (sys/sys/eventfd.h, include/unistd.h); kqueue wake cells own no separate fd.
+S1418	NONE	ok	high	WinSock wake-pair close is skipped.
+S1419	OFF	ok	high	Leave the eventfd-plus-epoll waker Linux-only; use EVFILT_USER on FreeBSD (sys/sys/event.h).
+S1420	OWN	error	high	Use EVFILT_USER=-11 with native kevent registration and preserve the wake-cell scheme (sys/sys/event.h).
+S1421	NONE	ok	high	FreeBSD correctly skips the WinSock socket-pair waker.
+S1422	LINUX	ok	high	Counter writes work for native eventfd too (sys/sys/eventfd.h); FreeBSD kqueue wake cells take the separate kqueue path.
+S1423	OWN	error	high	Use EVFILT_USER=-11 and NOTE_TRIGGER=0x01000000 with native kevent (sys/sys/event.h).
+S1424	NONE	ok	high	FreeBSD correctly skips triggering a WinSock wake pair.
+S1425	NONE	ok	high	Correctly selects the non-Windows open dispatcher; its FreeBSD backend must be enabled separately.
+S1426	NONE	ok	high	Skips WinSock table cleanup and uses the ordinary fd path.
+S1427	DARWIN	ok	high	The existing non-Linux kqueue batch count is an application choice; size the backing array for native struct kevent.
+S1428	NONE	ok	high	read_raw skips its Windows-only branch on FreeBSD.
+S1429	POSIX	ok	high	The native cleanup path already runs; posix_spawn_file_actions_destroy is declared in include/spawn.h.
+S1430	POSIX	ok	high	The native cleanup path already runs; posix_spawn_file_actions_destroy is declared in include/spawn.h.
+S1431	NONE	ok	high	wait_blocking skips its Windows-only branch on FreeBSD.
+S1432	NONE	ok	high	wait_blocking skips its Wasm-only branch on FreeBSD.
+S1433	POSIX	ok	high	The shared reap-delay path already runs; FreeBSD has usleep(useconds_t) in include/unistd.h.
+S1434	POSIX	ok	high	The shared reap-delay path already runs; FreeBSD has usleep(useconds_t) in include/unistd.h.
+S1435	NONE	ok	high	io_sleep_step skips its Windows/Wasm-only branch on FreeBSD.
+S1436	NONE	ok	high	io_read_stream skips its Wasm-only branch on FreeBSD.
+S1437	NONE	ok	high	io_read_stream skips its Windows-only branch on FreeBSD.
+S1438	NONE	ok	high	PipeChild.pid skips its Windows-only branch on FreeBSD.
+S1439	NONE	ok	high	pipe_write_all_nonblock_posix skips its Windows-only branch on FreeBSD.
+S1440	NONE	ok	high	pipe_write_all_nonblock_posix skips its Wasm-only branch on FreeBSD.
+S1441	NONE	ok	high	PipeChild.write_all skips its Wasm-only branch on FreeBSD.
+S1442	NONE	ok	high	PipeChild.write_all skips its Windows-only branch on FreeBSD.
+S1443	NONE	ok	high	pipe_poll_read skips its Windows-only branch on FreeBSD.
+S1444	NONE	ok	high	pipe_poll_read skips its Wasm-only branch on FreeBSD.
+S1445	NONE	ok	high	win_pipe_read_stream skips its Windows-only branch on FreeBSD.
+S1446	NONE	ok	high	pipe_read_stream skips its Wasm-only branch on FreeBSD.
+S1447	NONE	ok	high	pipe_read_stream skips its Windows-only branch on FreeBSD.
+S1448	NONE	ok	high	PipeChild.close_stdin skips its Wasm-only branch on FreeBSD.
+S1449	NONE	ok	high	PipeChild.close_stdin skips its Windows-only branch on FreeBSD.
+S1450	NONE	ok	high	spawn_stdout_raw skips its Wasm-only branch on FreeBSD.
+S1451	NONE	ok	high	spawn_stdout_raw skips its Windows-only branch on FreeBSD.
+S1452	NONE	ok	high	spawn_stdout_raw skips its Windows-only branch on FreeBSD.
+S1453	NONE	ok	high	ReadPipeChild.read_some skips its Wasm-only branch on FreeBSD.
+S1454	NONE	ok	high	ReadPipeChild.read_some skips its Windows-only branch on FreeBSD.
+S1455	NONE	ok	high	ReadPipeChild.close skips its Wasm-only branch on FreeBSD.
+S1456	NONE	ok	high	ReadPipeChild.close skips its Windows-only branch on FreeBSD.
+S1457	NONE	ok	high	ReadPipeChild.abort skips its Wasm-only branch on FreeBSD.
+S1458	NONE	ok	high	ReadPipeChild.abort skips its Windows-only branch on FreeBSD.
+S1459	NONE	ok	high	run_raw_inherit skips its Wasm-only branch on FreeBSD.
+S1460	NONE	ok	high	run_raw_inherit skips its Windows-only branch on FreeBSD.
+S1461	NONE	ok	high	run_raw_inherit skips its Windows-only branch on FreeBSD.
+S1462	NONE	ok	high	spawn_stdin skips its Wasm-only branch on FreeBSD.
+S1463	NONE	ok	high	spawn_stdin skips its Windows-only branch on FreeBSD.
+S1464	NONE	ok	high	PipeChild.close skips its Wasm-only branch on FreeBSD.
+S1465	NONE	ok	high	PipeChild.close skips its Windows-only branch on FreeBSD.
+S1466	NONE	ok	high	PipeChild.close_exit skips its Wasm-only branch on FreeBSD.
+S1467	NONE	ok	high	PipeChild.close_exit skips its Windows-only branch on FreeBSD.
+S1468	NONE	ok	high	PipeChild.abort skips its Wasm-only branch on FreeBSD.
+S1469	NONE	ok	high	PipeChild.abort skips its Windows-only branch on FreeBSD.
+S1470	NONE	ok	high	open_raw_stream_file skips its Windows-only branch on FreeBSD.
+S1471	NONE	ok	high	open_raw_stream_file skips its Wasm-only branch on FreeBSD.
+S1472	NONE	ok	high	spawn_stdin_raw skips its Wasm-only branch on FreeBSD.
+S1473	NONE	ok	high	spawn_stdin_raw skips its Windows-only branch on FreeBSD.
+S1474	NONE	ok	high	spawn_stdin_raw skips its Windows-only branch on FreeBSD.
+S1475	NONE	ok	high	spawn_io skips its Wasm-only branch on FreeBSD.
+S1476	NONE	ok	high	spawn_io skips its Windows-only branch on FreeBSD.
+S1477	NONE	ok	high	IoChild.pid skips its Windows-only branch on FreeBSD.
+S1478	NONE	ok	high	IoChild.write_all skips its Wasm-only branch on FreeBSD.
+S1479	NONE	ok	high	IoChild.write_all skips its Windows-only branch on FreeBSD.
+S1480	NONE	ok	high	IoChild.write_some skips its Wasm-only branch on FreeBSD.
+S1481	NONE	ok	high	IoChild.write_some skips its Windows-only branch on FreeBSD.
+S1482	NONE	ok	high	IoChild.close_stdin skips its Windows-only branch on FreeBSD.
+S1483	POSIX	ok	high	The native stdin close path already runs on FreeBSD through its libc fd wrappers.
+S1484	NONE	ok	high	IoChild.try_wait skips its Wasm-only branch on FreeBSD.
+S1485	NONE	ok	high	IoChild.try_wait skips its Windows-only branch on FreeBSD.
+S1486	NONE	ok	high	IoChild.wait_within skips its Wasm-only branch on FreeBSD.
+S1487	NONE	ok	high	IoChild.wait_within skips its Windows-only branch on FreeBSD.
+S1488	NONE	ok	high	IoChild.close skips its Wasm-only branch on FreeBSD.
+S1489	NONE	ok	high	IoChild.close skips its Windows-only branch on FreeBSD.
+S1490	NONE	ok	high	IoChild.close_exit skips its Wasm-only branch on FreeBSD.
+S1491	NONE	ok	high	IoChild.close_exit skips its Windows-only branch on FreeBSD.
+S1492	NONE	ok	high	IoChild.wait skips its Wasm-only branch on FreeBSD.
+S1493	NONE	ok	high	IoChild.wait skips its Windows-only branch on FreeBSD.
+S1494	NONE	ok	high	IoChild.abort skips its Wasm-only branch on FreeBSD.
+S1495	NONE	ok	high	IoChild.abort skips its Windows-only branch on FreeBSD.
+S1496	NONE	ok	high	IoChild.detach skips its Windows-only branch on FreeBSD.
+S1497	NONE	ok	high	IoChild.detach skips its Wasm-only branch on FreeBSD.
+S1498	NONE	ok	high	IoChild.detach skips its Windows-only branch on FreeBSD.
+S1499	NONE	ok	high	run_bytes skips its Windows-only branch on FreeBSD.
+S1500	NONE	ok	high	run_bytes skips its Wasm-only branch on FreeBSD.
+S1501	NONE	ok	high	poll_exit skips its Windows-only branch on FreeBSD.
+S1502	NONE	ok	high	poll_exit skips its Wasm-only branch on FreeBSD.
+S1503	NONE	ok	high	open_stream_file_notrunc skips its Windows-only branch on FreeBSD.
+S1504	NONE	ok	high	open_stream_file_notrunc skips its Wasm-only branch on FreeBSD.
+S1505	NONE	ok	high	truncate_regular_stream skips its Windows-only branch on FreeBSD.
+S1506	NONE	ok	high	truncate_regular_stream skips its Wasm-only branch on FreeBSD.
+S1507	NONE	ok	high	spawn_child skips its Windows-only branch on FreeBSD.
+S1508	NONE	ok	high	spawn_child skips its Wasm-only branch on FreeBSD.
+S1509	NONE	ok	high	spawn_in skips its Windows-only branch on FreeBSD.
+S1510	NONE	ok	high	spawn_in skips its Wasm-only branch on FreeBSD.
+S1511	NONE	ok	high	thread_mask skips its Windows-only branch on FreeBSD.
+S1512	NONE	ok	high	thread_mask skips its Wasm-only branch on FreeBSD.
+S1513	NONE	ok	high	kill_tree skips its Windows-only branch on FreeBSD.
+S1514	NONE	ok	high	kill_tree skips its Wasm-only branch on FreeBSD.
+S1515	POSIX	ok	high	FreeBSD already takes the native process-group path; kill accepts negative process-group IDs (sys/sys/signal.h, lib/libsys/kill.2).
+S1516	POSIX	ok	high	FreeBSD already takes the native process-group path; kill accepts negative process-group IDs (sys/sys/signal.h, lib/libsys/kill.2).
+S1517	NONE	ok	high	stream_action skips its Windows-only branch on FreeBSD.
+S1518	NONE	ok	high	stream_action skips its Wasm-only branch on FreeBSD.
+S1519	OWN	wrong	high	F_DUPFD_CLOEXEC=17 on FreeBSD (sys/sys/fcntl.h); the untouched Darwin value is 67.
+S1520	NONE	ok	high	lift_above_stdio skips its Windows-only branch on FreeBSD.
+S1521	NONE	ok	high	lift_above_stdio skips its Wasm-only branch on FreeBSD.
+S1522	NONE	ok	high	pipe_into skips its Windows-only branch on FreeBSD.
+S1523	NONE	ok	high	pipe_into skips its Wasm-only branch on FreeBSD.
+S1524	LINUX	ok	high	FreeBSD has pipe2(int *, int) (include/unistd.h), so use the atomic Linux arm with native O_CLOEXEC; the lock-based fallback can work.
+S1525	NONE	ok	high	close_on_exec skips its Windows-only branch on FreeBSD.
+S1526	NONE	ok	high	close_on_exec skips its Wasm-only branch on FreeBSD.
+S1527	DARWIN	ok	high	SIG_BLOCK=1 on FreeBSD (sys/sys/signal.h), matching the already-selected Darwin value.
+S1528	DARWIN	ok	high	SIG_SETMASK=3 on FreeBSD (sys/sys/signal.h), matching the already-selected Darwin value.
+S1529	OWN	wrong	high	FreeBSD has no POSIX_SPAWN_SETSID in include/spawn.h; libc rejects unknown flags. Detached session creation needs a separate path using setsid (include/unistd.h).
+S1530	OWN	wrong	high	WNOWAIT=8 and WEXITED=16; P_PID=0, P_PGID=2, P_ALL=7 (sys/sys/wait.h). Port the whole waitid selector/flag group.
+S1531	POSIX	error	high	waitpid takes int32 pid_t, int status pointer and int options; sys/sys/wait.h and sys/sys/_types.h.
+S1532	DARWIN	error	high	FreeBSD posix_spawn_file_actions_t is an opaque pointer like Darwin; current oversized holder can store it (include/spawn.h).
+S1533	DARWIN	error	high	Destroy takes a pointer to the pointer-sized opaque FreeBSD file-actions handle, matching Darwin (include/spawn.h).
+S1534	DARWIN	error	high	addopen uses the Darwin-style opaque handle and 16-bit mode_t (include/spawn.h, sys/sys/_types.h).
+S1535	DARWIN	error	high	adddup2 takes a pointer to the Darwin-style opaque handle and two int fds (include/spawn.h).
+S1536	DARWIN	error	high	FreeBSD declares the same addchdir_np symbol with the Darwin-style opaque handle; include/spawn.h.
+S1537	POSIX	error	high	pipe(int[2]) is declared in include/unistd.h and matches the fd pair.
+S1538	LINUX	error	high	pipe2(int[2], int) is declared in include/unistd.h; callers need FreeBSD O_CLOEXEC from sys/sys/fcntl.h.
+S1539	POSIX	error	high	kill(pid_t,int) ABI matches (sys/sys/signal.h and sys/sys/_types.h).
+S1540	POSIX	error	high	Same kill ABI for the errno-reporting variant; sys/sys/signal.h.
+S1541	POSIX	error	high	signal takes int plus a handler pointer and returns a handler pointer on amd64, matching the word representation; sys/sys/signal.h.
+S1542	OWN	error	high	FreeBSD sigaction orders handler, int flags, then 16-byte mask; Darwin orders handler, 4-byte mask, then flags (sys/sys/signal.h, sys/sys/_sigset.h).
+S1543	OWN	error	high	FreeBSD sigaction has handler, flags, then a 16-byte mask and no Linux restorer (sys/sys/signal.h, sys/sys/_sigset.h).
+S1544	POSIX	error	high	FreeBSD exports _exit(int) with the same ABI (include/unistd.h).
+S1545	DARWIN	error	high	posix_spawnp uses pointers to opaque pointer-valued action and attribute handles as on Darwin (include/spawn.h).
+S1546	POSIX	error	high	execve takes a path and two pointer-vector arguments, returning int (include/unistd.h).
+S1547	DARWIN	error	high	posix_spawnattr_init takes a pointer to the opaque pointer-valued handle, like Darwin (include/spawn.h).
+S1548	DARWIN	error	high	posix_spawnattr_destroy uses the same opaque pointer-handle ABI as Darwin (include/spawn.h).
+S1549	DARWIN	error	high	setflags takes the same pointer-to-handle and short as Darwin; flag values still need translation (include/spawn.h).
+S1550	DARWIN	error	high	setpgroup takes the Darwin-style handle and a 32-bit pid_t (include/spawn.h, sys/sys/_types.h).
+S1551	OWN	error	high	setmask uses the pointer-valued spawn handle and a 16-byte sigset_t with four uint32 words (include/spawn.h, sys/sys/_sigset.h); the oversized buffer fits.
+S1552	OWN	error	high	setsigdefault reads a 16-byte FreeBSD sigset_t (include/spawn.h, sys/sys/_sigset.h); existing oversized little-endian storage can hold it.
+S1553	OWN	error	high	sigprocmask uses 16-byte sets of four uint32 words (sys/sys/signal.h, sys/sys/_sigset.h); existing oversized little-endian storage can hold them.
+S1554	OWN	error	high	sigpending writes a 16-byte sigset_t (sys/sys/signal.h, sys/sys/_sigset.h); the oversized buffer is sufficient if zeroed.
+S1555	OWN	error	high	waitid takes signed 64-bit id_t (sys/sys/wait.h, sys/sys/_types.h) and native siginfo_t (sys/sys/signal.h); current id argument is 32-bit.
+S1556	NONE	ok	high	FreeBSD skips the Windows ENOSYS guard for waitid.
+S1557	NONE	ok	high	FreeBSD skips the Wasm ENOSYS guard for waitid.
+S1558	DARWIN	ok	high	FreeBSD si_pid offset 12 and si_status offset 20 match the existing Darwin decoder; CLD codes 1/2/3 also match (sys/sys/signal.h).
+S1559	NONE	ok	high	FreeBSD skips Win32 process startup.
+S1560	NONE	ok	high	FreeBSD skips the Wasm ENOSYS arm and reaches the POSIX process runner.
+S1561	NONE	ok	high	FreeBSD skips the Win32 kill implementation.
+S1562	NONE	ok	high	FreeBSD skips the Wasm kill stub and reaches the POSIX kill binding.
+S1563	POSIX	ok	high	FreeBSD already takes the native batch sleep branch (usleep in include/unistd.h).
+S1564	POSIX	ok	high	FreeBSD already takes the native batch sleep branch (usleep in include/unistd.h).
+S1565	NONE	ok	high	FreeBSD skips the Windows batch process runner.
+S1566	NONE	ok	high	FreeBSD skips the Wasm unsupported batch return.
+S1567	NONE	ok	high	FreeBSD skips the Windows/Wasm rejection and reaches prepared batch execution.
+S1568	NONE	ok	high	FreeBSD bypasses the Windows hold-signals stub and reaches sigprocmask.
+S1569	NONE	ok	high	FreeBSD bypasses the Wasm hold-signals stub and reaches sigprocmask.
+S1570	NONE	ok	high	FreeBSD bypasses the Windows release-signals stub.
+S1571	NONE	ok	high	FreeBSD bypasses the Wasm release-signals stub.
+S1572	NONE	ok	high	FreeBSD bypasses the Windows pending-signal stub.
+S1573	NONE	ok	high	FreeBSD bypasses the Wasm pending-signal stub.
+S1574	NONE	ok	high	FreeBSD correctly reaches the execve path after the Windows/Wasm exclusion.
+S1575	NONE	ok	high	FreeBSD does not use Windows environment-name normalization; keeps Unix byte semantics.
+S1576	NONE	ok	high	FreeBSD reads the POSIX child PID, skipping the Windows slot.
+S1577	NONE	ok	high	FreeBSD skips the Windows rejection and uses the libc poll/read path.
+S1578	NONE	ok	high	FreeBSD skips the Wasm rejection and uses the libc poll/read path.
+S1579	NONE	ok	high	The Windows/Wasm exclusion already admits FreeBSD descriptor reads.
+S1580	NONE	ok	high	The Wasm-only rejection leaves FreeBSD deadline reads reachable.
+S1581	NONE	ok	high	The Windows deadline-read helper is skipped.
+S1582	OFF	ok	high	Leave the Linux signalfd ownership TLS private to Linux. FreeBSD pthread keys exist but the EVFILT_SIGNAL path does not use this service (include/pthread.h).
+S1583	OFF	ok	high	The Linux per-thread signalfd destructor symbol is not needed by the FreeBSD kqueue watcher.
+S1584	OFF	ok	high	Do not run the Linux deferred-unblock TLS destructor on FreeBSD's kqueue signal path.
+S1585	OFF	ok	high	Leave creation of the Linux signalfd ownership key off; FreeBSD uses kqueue signal registrations.
+S1586	OFF	ok	high	FreeBSD does not look up Linux-specific signalfd thread ownership tokens.
+S1587	OFF	ok	high	FreeBSD does not assign Linux-specific signalfd thread ownership tokens.
+S1588	OWN	error	high	Retry policy can stay; call FreeBSD sigaction with handler, flags, and a 16-byte mask (sys/sys/signal.h, sys/sys/_sigset.h).
+S1589	OWN	wrong	high	Restore flags and all four uint32 mask words in native sigaction, rather than a Darwin 32-bit saved mask (sys/sys/signal.h, sys/sys/_sigset.h).
+S1590	DARWIN	error	high	FreeBSD exports the same kqueue(void); the EINTR retry remains valid (sys/sys/event.h).
+S1591	NONE	ok	high	The Windows early return leaves FreeBSD fcntl close-on-exec reachable.
+S1592	NONE	ok	high	The Wasm early return leaves FreeBSD fcntl close-on-exec reachable.
+S1593	OWN	error	high	Register EVFILT_SIGNAL=-6 using native struct kevent with EV_RECEIPT (sys/sys/event.h); Darwin's kevent64 flag argument does not exist.
+S1594	OWN	error	high	Use native kevent and sigaction for signal registration, ignore and rollback (sys/sys/event.h, sys/sys/signal.h); recheck saved-mask storage.
+S1595	OWN	error	high	Zero-timeout receive needs FreeBSD struct kevent from the five-argument kevent call (sys/sys/event.h).
+S1596	OWN	error	high	Wait slicing stays reusable; use native kevent with timespec timeout and FreeBSD event layout (sys/sys/event.h).
+S1597	OWN	wrong	high	Close the kqueue and restore saved native sigaction including all 16 mask bytes (sys/sys/signal.h and sys/sys/_sigset.h).
+S1598	OWN	ok	high	Leave the Linux sigaction binding gated; FreeBSD needs handler/flags/16-byte mask, without sa_restorer (sys/sys/signal.h).
+S1599	OFF	ok	high	Native FreeBSD uses kqueue EVFILT_SIGNAL rather than signalfd (sys/sys/event.h).
+S1600	OFF	ok	high	Keep Linux signalfd open and thread-mask bookkeeping disabled on FreeBSD.
+S1601	OFF	ok	high	Keep Linux signalfd record reads disabled; FreeBSD receives kevent records (sys/sys/event.h).
+S1602	OFF	ok	high	Keep Linux signalfd wait disabled; use FreeBSD kevent waits (sys/sys/event.h).
+S1603	OFF	ok	high	FreeBSD kqueue does not need signalfd-specific temporary SIG_IGN during thread unblocking.
+S1604	OFF	ok	high	Leave the Linux signalfd deferred thread-unblock queue disabled for FreeBSD kqueue.
+S1605	OFF	ok	high	FreeBSD does not need Linux signalfd close and owner-thread mask cleanup.
+S1606	NONE	ok	high	The Windows early return leaves permanent SIGPIPE ignore reachable.
+S1607	NONE	ok	high	The Wasm early return leaves permanent SIGPIPE ignore reachable.
+S1608	NONE	ok	high	FreeBSD bypasses the Windows-only inactive guard return.
+S1609	NONE	ok	high	FreeBSD bypasses the Wasm-only inactive guard return.
+S1610	OWN	wrong	high	Install and save native sigaction for FreeBSD SIGPIPE; it has flags before its 16-byte mask (sys/sys/signal.h, sys/sys/_sigset.h).
+S1611	OWN	ok	high	Keep Linux handling separate; add a FreeBSD arm using the native non-restorer sigaction layout (sys/sys/signal.h).
+S1612	NONE	ok	high	FreeBSD bypasses the Windows-only restore return.
+S1613	NONE	ok	high	FreeBSD bypasses the Wasm-only restore return.
+S1614	OWN	wrong	high	Restore full FreeBSD sigaction and compare its native flags and 16-byte mask (sys/sys/signal.h, sys/sys/_sigset.h).
+S1615	OWN	ok	high	Do not apply Linux SA_RESTORER masking to FreeBSD; native struct sigaction has no restorer member (sys/sys/signal.h).
+S1616	OFF	ok	high	Leave Darwin F_SETNOSIGPIPE/F_GETNOSIGPIPE disabled (not in sys/sys/fcntl.h); FreeBSD SO_NOSIGPIPE is socket-only (sys/sys/socket.h).
+S1617	OFF	ok	high	Leave Darwin stderr fcntl cleanup disabled; it has no corresponding FreeBSD fcntl commands (sys/sys/fcntl.h).
+S1618	DARWIN	ok	medium	Native-kqueue handling can keep the existing raw TID path once the runtime intrinsic uses FreeBSD's thr_self(long *) (sys/sys/thr.h).
+S1619	OFF	ok	high	No Linux signalfd ownership-token lookup on FreeBSD.
+S1620	OFF	ok	high	No Linux signalfd deferred-unblock work on the kqueue signal path.
+S1621	OWN	wrong	high	Include FreeBSD kqueue watcher dispositions when resetting child signals, using native sigaction and POSIX_SPAWN_SETSIGDEF=0x10 (sys/sys/signal.h, include/spawn.h).
+S1622	POSIX	wrong	high	Once scoped SIGPIPE ignore is installed on FreeBSD, include it in the existing child signal-default reset logic (include/spawn.h).
+S1623	OFF	ok	high	Leave the Linux signalfd open path disabled on FreeBSD.
+S1624	OWN	error	high	Add a FreeBSD watcher open route using native kevent and sigaction; sys/sys/event.h and sys/sys/signal.h.
+S1625	NONE	ok	high	FreeBSD skips Windows console-signal watcher creation.
+S1626	NONE	ok	high	FreeBSD skips Windows console-signal receive handling.
+S1627	OFF	ok	high	Leave Linux signalfd receive disabled on FreeBSD.
+S1628	OWN	error	high	Dispatch nonblocking signal receive through native kevent, sys/sys/event.h.
+S1629	NONE	ok	high	FreeBSD skips Windows console-signal wait handling.
+S1630	OFF	ok	high	Leave Linux signalfd wait disabled on FreeBSD.
+S1631	OWN	error	high	Dispatch timed wait through the native FreeBSD kevent layout, sys/sys/event.h.
+S1632	OFF	ok	high	Leave Linux signalfd teardown disabled on FreeBSD.
+S1633	OWN	wrong	high	Route FreeBSD close through fd closure and native sigaction restoration; sys/sys/event.h and sys/sys/signal.h.
+S1634	NONE	ok	high	FreeBSD skips Windows console-signal closure and its handle handling.
+S1635	POSIX	error	high	clock_gettime has the same int clock ID and amd64 pair of 64-bit timespec fields (include/time.h, sys/sys/_timespec.h).
+S1636	OFF	ok	high	FreeBSD sysctlbyname exists, but this service only probes Darwin's hw.perflevel0.logicalcpu; leave the probe off (sys/sys/sysctl.h).
+S1637	OWN	error	high	Add an exhaustive FreeBSD match arm: CLOCK_PROCESS_CPUTIME_ID=15 (sys/sys/_clock_id.h).
+S1638	OFF	ok	high	Leave the Darwin performance-core sysctl probe off on FreeBSD; zero preserves the logical-CPU default.
+S1639	NONE	ok	high	FreeBSD skips the Windows/Wasm snapshot-only return and reaches the process CPU clock.
+S1640	OFF	ok	high	Skip Linux /proc and cgroup telemetry; the Darwin probe also falls back to logical CPU count on FreeBSD.
+S1641	LINUX	ok	high	FreeBSD already falls through to the same filesystem-based root loader as Linux; its bundle list includes /etc/ssl/cert.pem and ca-root-nss.crt.
+S1642	NONE	ok	high	FreeBSD skips Windows certificate-store loading and reaches the POSIX root bundle loader.
+S1643	POSIX	wrong	high	Include FreeBSD in the blocking UNIX accept readiness prewait; its pollfd/POLLIN ABI works through the native wrapper (sys/sys/poll.h).
+S1644	OFF	ok	high	UringSys service is confined to the unavailable Linux io_uring backend.
+S1645	OFF	ok	high	UringWake.open is confined to the unavailable Linux io_uring backend.
+S1646	OFF	ok	high	UringWake.signal is confined to the unavailable Linux io_uring backend.
+S1647	OFF	ok	high	UringWake.drain is confined to the unavailable Linux io_uring backend.
+S1648	OFF	ok	high	uring_try_setup is confined to the unavailable Linux io_uring backend.
+S1649	OFF	ok	high	uring_unmap_if is confined to the unavailable Linux io_uring backend.
+S1650	OFF	ok	high	uring_open_with_entries is confined to the unavailable Linux io_uring backend.
+S1651	OFF	ok	high	Uring.sync_cancel_once is confined to the unavailable Linux io_uring backend.
+S1652	OFF	ok	high	Uring.flush_cq_events is confined to the unavailable Linux io_uring backend.
+S1653	OFF	ok	high	uring_drain_for_close is confined to the unavailable Linux io_uring backend.
+S1654	OFF	ok	high	Uring.finish_destroy is confined to the unavailable Linux io_uring backend.
+S1655	OFF	ok	high	Uring.try_close is confined to the unavailable Linux io_uring backend.
+S1656	OFF	ok	high	Uring.shutdown_rd is confined to the unavailable Linux io_uring backend.
+S1657	OFF	ok	high	Uring.shutdown_rdwr is confined to the unavailable Linux io_uring backend.
+S1658	OFF	ok	high	Uring.tune_tcp is confined to the unavailable Linux io_uring backend.
+S1659	OFF	ok	high	uring_open_eventfd is confined to the unavailable Linux io_uring backend.
+S1660	OFF	ok	high	uring_drain_wake_cell is confined to the unavailable Linux io_uring backend.
+S1661	OFF	ok	high	Uring.enter_once is confined to the unavailable Linux io_uring backend.
+S1662	OFF	ok	high	Uring.submit_and_wait is confined to the unavailable Linux io_uring backend.
+S1663	NONE	ok	high	winp_resolve_program is Windows process/handle handling and stays skipped.
+S1664	NONE	ok	high	win_batch_run is Windows process/handle handling and stays skipped.
+S1665	NONE	ok	high	win_spawn_stdin_in is Windows process/handle handling and stays skipped.
+S1666	NONE	ok	high	win_pipe_try_wait is Windows process/handle handling and stays skipped.
+S1667	NONE	ok	high	win_pipe_wait_within is Windows process/handle handling and stays skipped.
+S1668	NONE	ok	high	win_pipe_wait is Windows process/handle handling and stays skipped.
+S1669	NONE	ok	high	win_spawn_stdout_raw is Windows process/handle handling and stays skipped.
+S1670	NONE	ok	high	win_read_pipe_until is Windows process/handle handling and stays skipped.
+S1671	NONE	ok	high	win_read_pipe_close is Windows process/handle handling and stays skipped.
+S1672	NONE	ok	high	win_read_pipe_abort is Windows process/handle handling and stays skipped.
+S1673	NONE	ok	high	win_run_raw_inherit is Windows process/handle handling and stays skipped.
+S1674	NONE	ok	high	win_run_child_raw is Windows process/handle handling and stays skipped.
+S1675	NONE	ok	high	win_kill is Windows process/handle handling and stays skipped.
+S1676	NONE	ok	high	WinProcSys service is Windows process/handle handling and stays skipped.
+S1677	NONE	ok	high	winp_get_last_error is Windows process/handle handling and stays skipped.
+S1678	NONE	ok	high	winp_close_handle is Windows process/handle handling and stays skipped.
+S1679	NONE	ok	high	win_exit_process is Windows process/handle handling and stays skipped.
+S1680	NONE	ok	high	winp_is_inheritable is Windows process/handle handling and stays skipped.
+S1681	NONE	ok	high	winp_dup_std_handle is Windows process/handle handling and stays skipped.
+S1682	NONE	ok	high	winp_full_path is Windows process/handle handling and stays skipped.
+S1683	NONE	ok	high	winp_init_attr_list is Windows process/handle handling and stays skipped.
+S1684	NONE	ok	high	winp_update_handle_list is Windows process/handle handling and stays skipped.
+S1685	NONE	ok	high	winp_delete_attr_list is Windows process/handle handling and stays skipped.
+S1686	NONE	ok	high	winp_create_process_w is Windows process/handle handling and stays skipped.
+S1687	NONE	ok	high	winp_resume_thread is Windows process/handle handling and stays skipped.
+S1688	NONE	ok	high	winp_terminate_process is Windows process/handle handling and stays skipped.
+S1689	NONE	ok	high	winp_get_exit_code_process is Windows process/handle handling and stays skipped.
+S1690	NONE	ok	high	winp_open_process is Windows process/handle handling and stays skipped.
+S1691	NONE	ok	high	winp_wait_single is Windows process/handle handling and stays skipped.
+S1692	NONE	ok	high	winp_wait_multiple is Windows process/handle handling and stays skipped.
+S1693	NONE	ok	high	winp_create_job is Windows process/handle handling and stays skipped.
+S1694	NONE	ok	high	winp_set_job_info is Windows process/handle handling and stays skipped.
+S1695	NONE	ok	high	winp_clear_job_kill_on_close is Windows process/handle handling and stays skipped.
+S1696	NONE	ok	high	winp_assign_job is Windows process/handle handling and stays skipped.
+S1697	NONE	ok	high	winp_terminate_job is Windows process/handle handling and stays skipped.
+S1698	NONE	ok	high	winp_create_named_pipe is Windows process/handle handling and stays skipped.
+S1699	NONE	ok	high	winp_create_file is Windows process/handle handling and stays skipped.
+S1700	NONE	ok	high	winp_read_file_ov is Windows process/handle handling and stays skipped.
+S1701	NONE	ok	high	winp_write_file_ov is Windows process/handle handling and stays skipped.
+S1702	NONE	ok	high	winp_cancel_io_ex is Windows process/handle handling and stays skipped.
+S1703	NONE	ok	high	winp_get_overlapped_result is Windows process/handle handling and stays skipped.
+S1704	NONE	ok	high	winp_create_iocp is Windows process/handle handling and stays skipped.
+S1705	NONE	ok	high	winp_get_completions is Windows process/handle handling and stays skipped.
+S1706	POSIX	error	high	FreeBSD localtime_r has the same ABI; amd64 struct tm has gmtoff at 40 and zone at 48 (include/time.h, sys/x86/include/_types.h).
+S1707	POSIX	error	high	FreeBSD usleep takes 32-bit unsigned useconds_t and returns int; current bounded positive values use the same ABI (include/unistd.h, sys/sys/_types.h).
+S1708	NONE	ok	high	FreeBSD skips Windows timezone conversion and already reaches the localtime_r path.
+S1709	NONE	ok	high	Only Wasm skips the blocking bracket; FreeBSD gets native sleep scheduling.
+S1710	NONE	ok	high	FreeBSD skips the Windows sleep implementation and uses the libc path.
+S1711	NONE	ok	high	The Wasm exclusion correctly leaves the runtime blocking-pool lookup active on FreeBSD.
+S1712	POSIX	error	high	FreeBSD provides ABI-compatible fork, pipe, dup2 and alarm (include/unistd.h) plus waitpid (sys/sys/wait.h); extend the service gate.
+S1713	POSIX	wrong	high	Tagged 4, FreeBSD returns a fabricated zero status rather than executing waitpid.
+S1714	POSIX	wrong	high	Tagged 4, FreeBSD skips child stderr draining, fd cleanup and reaping.
+S1715	POSIX	wrong	high	Tagged 4, FreeBSD skips fork and pipe creation and reports an empty result.
+S1716	POSIX	wrong	high	Tagged 4, FreeBSD silently skips the trap assertion.
+S1717	POSIX	wrong	high	Tagged 4, FreeBSD silently skips the trap message assertion.
+S1718	POSIX	wrong	high	Tagged 4, FreeBSD silently skips the trap-kind assertion.
+S1719	POSIX	wrong	high	Tagged 4, FreeBSD silently skips the child exit assertion.
+S1720	POSIX	wrong	high	Tagged 4, FreeBSD silently skips the clean-exit assertion.
+S1721	POSIX	wrong	high	Tagged 4, FreeBSD reports zero without forking the alarm-bounded child.
+S1722	NONE	ok	high	Only Wasm32 needs the 32-bit pointer load. FreeBSD amd64 takes the existing 64-bit load (sys/x86/include/_types.h).
+S1723	DARWIN	ok	high	FreeBSD nfds_t is unsigned int (sys/sys/poll.h), while long, size_t and off_t are 64-bit on amd64; existing non-Linux widths are correct.
+S1724	POSIX	wrong	high	Add FreeBSD amd64 to the existing x86 SIMD selector; otherwise it yields Generic even with enabled CPU flags (sys/x86/include/specialreg.h).
+S1725	POSIX	wrong	high	FreeBSD amd64 is x86-64 and must satisfy the shared ISA predicate; the current explicit list returns false.
+S1726	LINUX	wrong	medium	FreeBSD exposes the same XCR0 AVX-512 state bits (sys/x86/include/specialreg.h); the CPUID/XGETBV check can be shared. Verify on capable FreeBSD hardware.
+S1727	OFF	ok	high	Keep macOS SDK selection Apple-only; a FreeBSD target does not request an Apple SDK.
+S1728	LINUX	error	high	Add FreeBSD to the existing no-Apple-SDK arm of the exhaustive match; native FreeBSD emits ELF (sys/sys/elf_common.h).
+S1729	OFF	ok	high	An OS with no Apple SDK is already excluded from Apple app targets.
+S1730	OFF	ok	high	Leave macOS and Apple simulator positive cases unchanged; the FreeBSD target is not an Apple runtime.
+S1731	LINUX	error	high	Add FreeBSD to the existing false arm of the exhaustive Apple-host predicate.
+S1732	OWN	wrong	high	Reuse ELF/SysV layout facts in a separate FreeBSD profile, with its own OS and __error(void) instead of __errno_location (sys/sys/errno.h, sys/sys/elf_common.h).
+S1733	OFF	ok	high	Retain the Intel macOS profile as Mach-O; put the native FreeBSD ELF profile in a separate table row (sys/sys/elf_common.h).
+S1734	OFF	ok	high	Keep the x86-64 macOS Mach-O profile unchanged; FreeBSD shares the ABI family but needs ELF (sys/sys/elf_common.h).
+S1735	OWN	error	high	Add a separate amd64 ELF/SysV64 profile using __error(void) (sys/sys/errno.h); Clang emits signext/zeroext and zeroext bool for FreeBSD.
+S1736	OWN	error	high	Add a distinct profile index for the FreeBSD ELF target (sys/sys/elf_common.h), preserving the existing Linux index.
+S1737	OWN	error	high	Add a separate FreeBSD name and canonical x86_64-unknown-freebsd spelling (port/DESIGN.md; FreeBSD ELF identities in sys/sys/elf_common.h).
+S1738	OWN	wrong	high	Return FreeBSD tag 4 explicitly or the Apple default returns 1 (port/DESIGN.md; sys/sys/param.h identifies FreeBSD 15.1 independently).
+S1739	OFF	ok	high	Keep the Linux-musl override off; the FreeBSD profile should supply its own canonical triple.
+S1740	OFF	ok	high	Do not put FreeBSD in the Apple OS prefix table; any versioned FreeBSD spelling belongs in the non-Apple recognizer.
+S1741	OWN	error	high	Recognize the freebsd OS component of x86_64-unknown-freebsd (port/DESIGN.md and sys/sys/param.h); currently the lookup returns None.
+S1742	OFF	ok	high	The Apple-OS predicate should remain false for FreeBSD after adding its no-SDK case.
+S1743	OWN	wrong	high	Add a FreeBSD environment/default for the unsuffixed triple; current fallback is Darwin (port/DESIGN.md; FreeBSD libc errno in sys/sys/errno.h).
+S1744	OWN	error	high	Accept the FreeBSD OS/native libc environment pair; no GNU or musl suffix for the canonical triple (port/DESIGN.md; sys/sys/errno.h).
+S1745	NONE	ok	high	Linux+Android rewriting does not match FreeBSD; preserve the distinct FreeBSD OS value.
+S1746	OFF	ok	medium	Canonical FreeBSD uses the unknown vendor and already passes this check. The port does not specify whether to also admit x86_64-pc-freebsd.
+S1747	OFF	ok	high	Linux distribution vendor aliases do not apply to the canonical x86_64-unknown-freebsd target.
+S1748	OWN	error	high	Map amd64/tag 4 to the FreeBSD LLVM target (port/DESIGN.md; native ELF, sys/sys/elf_common.h); wx_host_target must also admit FreeBSD amd64.
+S1749	NONE	ok	high	FreeBSD skips Windows worker-secret storage and uses the shared std.sys.Random path; native entropy is available (include/unistd.h, include/stdlib.h).
+S1750	NONE	ok	high	POSIX paths already use case-sensitive Clang names and skip Windows suffix/case handling.
+S1751	NONE	ok	high	FreeBSD correctly skips clang.exe candidate construction.
+S1752	LINUX	ok	high	FreeBSD already uses the non-Apple PATH lookup and the /usr/bin/clang empty-PATH fallback; /usr/bin is a base search path (include/paths.h).
+S1753	NONE	ok	high	FreeBSD skips Windows LLVM installation directory probing.
+S1754	NONE	ok	high	FreeBSD already uses the POSIX lstat/ownership check and skips the Windows DACL test (sys/sys/stat.h).
+S1755	NONE	ok	high	FreeBSD skips Windows ACL handling and already reaches native open/fchmod; use the ported flag and mode bindings (sys/sys/fcntl.h, sys/sys/stat.h).
+S1756	NONE	ok	high	FreeBSD skips Windows descriptor handling and uses the POSIX atomic-publication path.
+S1757	NONE	ok	high	FreeBSD skips the Windows DACL path and opens the POSIX file with native NOFOLLOW/NONBLOCK flags (sys/sys/fcntl.h).
+S1758	OWN	error	high	Map OS tag 4 to FreeBSD amd64 and x86_64-unknown-freebsd (port/DESIGN.md; sys/sys/param.h); the current default rejects it.
+S1759	NONE	ok	high	wkw_connect is part of the Windows named-pipe worker and stays disabled.
+S1760	NONE	ok	high	wkw_open_private_job is part of the Windows named-pipe worker and stays disabled.
+S1761	NONE	ok	high	wkw_job_owned is part of the Windows named-pipe worker and stays disabled.
+S1762	NONE	ok	high	wkw_open_server is part of the Windows named-pipe worker and stays disabled.
+S1763	NONE	ok	high	wkw_err_path is part of the Windows named-pipe worker and stays disabled.
+S1764	NONE	ok	high	wkw_open_err_read is part of the Windows named-pipe worker and stays disabled.
+S1765	NONE	ok	high	wkw_read_err_fd is part of the Windows named-pipe worker and stays disabled.
+S1766	NONE	ok	high	wkw_create_err_file is part of the Windows named-pipe worker and stays disabled.
+S1767	NONE	ok	high	wkw_reset_err is part of the Windows named-pipe worker and stays disabled.
+S1768	NONE	ok	high	wkw_kill is part of the Windows named-pipe worker and stays disabled.
+S1769	NONE	ok	high	wkw_wait_or_terminate is part of the Windows named-pipe worker and stays disabled.
+S1770	NONE	ok	high	wkw_death is part of the Windows named-pipe worker and stays disabled.
+S1771	NONE	ok	high	wkw_io_step is part of the Windows named-pipe worker and stays disabled.
+S1772	NONE	ok	high	wk_win_rpc is part of the Windows named-pipe worker and stays disabled.
+S1773	NONE	ok	high	wk_win_call is part of the Windows named-pipe worker and stays disabled.
+S1774	NONE	ok	high	wkw_accept is part of the Windows named-pipe worker and stays disabled.
+S1775	NONE	ok	high	wkw_peer_same_user is part of the Windows named-pipe worker and stays disabled.
+S1776	NONE	ok	high	wk_win_serve is part of the Windows named-pipe worker and stays disabled.
+S1777	NONE	ok	high	wk_win_main is part of the Windows named-pipe worker and stays disabled.

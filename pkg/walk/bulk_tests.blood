@@ -339,10 +339,10 @@ test "list_dir_bulk preserves decoded inode numbers matching the cursor path" {
                 cursor_ino = it.ino
             }
         }
-        // `std.os.DirCursor` populates `ino` only on Linux; on macOS/Windows fall back to `stat_ino`
+        // `std.os.DirCursor` populates `ino` on Linux and FreeBSD; elsewhere fall back to `stat_ino`
         // (or a non-zero sentinel if the host has no POSIX inode).
         let st_ino: u64 = std.sys.stat_ino(dir.fstatat_bytes(b"a.bin", std.os.AT_SYMLINK_NOFOLLOW)?)
-        let want_ino: u64 = if std.os.linux() {
+        let want_ino: u64 = if std.os.target() is .Linux | .FreeBsd {
             assert cursor_ino != 0u64 && cursor_ino == st_ino
             cursor_ino
         } else if st_ino != 0u64 {

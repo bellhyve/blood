@@ -963,6 +963,7 @@ test "cached join plan: 2-way, 3-way LEFT, CROSS, self-join, WITHOUT ROWID, USIN
 }
 
 test "cached join plan: DDL invalidation, DML empty/non-empty, rollback, VACUUM, error recovery, interleaving" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         let db = Database.open_writer("/db", "")?
         defer Database.close(move db)
@@ -1402,6 +1403,7 @@ test "cached join plan: selectivity, inner params, virtual abs overflow, resourc
 }
 
 test "cached join plan: type switches, multi-index, LEFT ON param, LIMIT/OFFSET, DML invalidation" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         {
             let w = Database.open_writer("/sel3", "/")?

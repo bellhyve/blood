@@ -240,7 +240,7 @@ priv struct NetIpMreq {
 priv fn net_ip_add_membership_for_os(os: std.os.Os) -> i32 {
     match os {
         .Linux => 35i32,
-        .MacOs | .Windows | .Wasm => 12i32,
+        .MacOs | .FreeBsd | .Windows | .Wasm => 12i32,
     }
 }
 
@@ -266,10 +266,10 @@ priv fn ipv4_from_be_bytes(b: [u8; 4]) -> u32 {
 }
 
 /// Reads `sa_family` from the first two bytes of a `struct sockaddr` for target OS `os`
-/// (Darwin stores `sa_len` at byte 0 and 1-byte `sa_family` at byte 1; Linux and Windows
+/// (Darwin and FreeBSD store `sa_len` at byte 0 and 1-byte `sa_family` at byte 1; Linux and Windows
 /// store a 2-byte little-endian `sa_family` at offset 0).
 priv fn sockaddr_family_for_os(os: std.os.Os, b0: u8, b1: u8) -> i32 {
-    if os is .MacOs {
+    if os is .MacOs | .FreeBsd {
         b1.to_i32()
     } else {
         (b0.to_u32() | (b1.to_u32() << 8u32)).to_i32()
@@ -291,7 +291,7 @@ priv fn sys_net_load_u8(base: u64, off: u64) -> u8 = @intrinsic("rt_load_u8")
 
 /// POSIX `getifaddrs(3)`, `freeifaddrs(3)`, and `setsockopt(2)` for `struct ip_mreq`.
 /// `shareable`: all three are thread-safe on Linux and Darwin.
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv shareable extern service NetHostSys {
     fn getifaddrs(mut ifap: Option<std.ffi.Ptr<u8>>) -> i32 fails { std.os.Errno } = "getifaddrs";
     fn freeifaddrs(ifap: std.ffi.Ptr<u8>) = "freeifaddrs";
@@ -299,7 +299,7 @@ priv shareable extern service NetHostSys {
 }
 
 priv fn posix_local_addrs() -> Vec<u32> fails { std.os.Errno } {
-    if !(std.os.target() is .Linux | .MacOs) {
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
         fail std.os.Errno { code: std.os.ENOSYS }
     }
     let head_opt: Option<std.ffi.Ptr<u8>> = loop {
@@ -340,7 +340,7 @@ priv fn posix_local_addrs() -> Vec<u32> fails { std.os.Errno } {
 }
 
 priv fn posix_join_multicast_v4(raw: i32, mreq: NetIpMreq) fails { std.os.Errno } {
-    if !(std.os.target() is .Linux | .MacOs) {
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
         fail std.os.Errno { code: std.os.ENOSYS }
     }
     let optname: i32 = net_ip_add_membership_for_os(std.os.target())
@@ -385,7 +385,7 @@ priv fn net_fd_block_state(raw: i32) -> (FdBlockState, i32) {
     if raw < 0i32 || std.os.target() is .Wasm {
         return (FdBlockState.NonBlocking, 0i32)
     }
-    if std.os.target() is .Linux | .MacOs {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         provide { std.os.Libc } {
             loop {
                 let got: std.os.Attempt<i32> = try {
@@ -517,13 +517,13 @@ priv fn net_poll_slice_with_dl(
     resolved
 }
 
-/// Initial deadline policy for [[net_wait_slice_if_needed]]: on macOS, XNU `accept` ignores
+/// Initial deadline policy for [[net_wait_slice_if_needed]]: on macOS and FreeBSD, `accept` ignores
 /// `SO_RCVTIMEO` (`msleep(..., "accept", 0)`), so sliced `accept` (`kind == 0`) passes
 /// `SockDeadline.None` instead of turning `SO_RCVTIMEO` into an `EAGAIN`/`WouldBlock` before
 /// `libc accept` runs. Linux `accept` and all non-`accept` calls still resolve the socket timeout.
 @inline
 priv fn net_wait_slice_deadline(kind: u8, os: std.os.Os) -> SockDeadline {
-    if kind == 0u8 && (os is .MacOs) { SockDeadline.None } else { SockDeadline.Unchecked }
+    if kind == 0u8 && (os is .MacOs | .FreeBsd) { SockDeadline.None } else { SockDeadline.Unchecked }
 }
 
 /// Parameterized core of [[net_wait_slice_if_needed]] returning the resolved [[SockDeadline]]
@@ -619,7 +619,7 @@ pub layer std.sys.Net.Live: std.sys.Net {
                     .V4 => std.rt.win_net_socket_of(ty)?,
                     .V6 => std.rt.win_net_socket_of_v6(ty)?,
                 }),
-                .Linux | .MacOs => std.os.from_raw(provide { std.os.Libc } {
+                .Linux | .MacOs | .FreeBsd => std.os.from_raw(provide { std.os.Libc } {
                     match family {
                         .V4 => std.os.socket_of(ty)?,
                         .V6 => std.os.socket_of_v6(ty)?,
@@ -661,7 +661,7 @@ pub layer std.sys.Net.Live: std.sys.Net {
         try {
             provide { std.os.Libc } {
                 if blk is .Some {
-                    if (std.os.target() is .Linux | .MacOs) && (bstate is .Blocking) {
+                    if (std.os.target() is .Linux | .MacOs | .FreeBsd) && (bstate is .Blocking) {
                         net_wait_slice_if_needed(raw, std.os.POLLIN, 0u8, false)?
                     } else if std.os.target() is .Windows {
                         net_win_wait_slice_if_needed(raw, bstate, 0u8, false)?
@@ -681,7 +681,7 @@ pub layer std.sys.Net.Live: std.sys.Net {
         try {
             provide { std.os.Libc } {
                 if blk is .Some {
-                    if (std.os.target() is .Linux | .MacOs) && (bstate is .Blocking) {
+                    if (std.os.target() is .Linux | .MacOs | .FreeBsd) && (bstate is .Blocking) {
                         net_wait_slice_if_needed(raw, std.os.POLLIN, 0u8, false)?
                     } else if std.os.target() is .Windows {
                         net_win_wait_slice_if_needed(raw, bstate, 0u8, false)?
@@ -745,7 +745,7 @@ pub layer std.sys.Net.Live: std.sys.Net {
         }
     }
     fn send(fd: std.os.Fd, bytes: [u8]) fails { std.sys.IoError } {
-        if (std.os.target() is .Linux | .MacOs) && bytes.len > 0u64 && net_pool_may_handoff() {
+        if (std.os.target() is .Linux | .MacOs | .FreeBsd) && bytes.len > 0u64 && net_pool_may_handoff() {
             try {
                 provide { std.os.Libc } {
                     let total = bytes.len;
@@ -831,7 +831,7 @@ pub layer std.sys.Net.Live: std.sys.Net {
             fail std.sys.io(std.sys.IoKind.Invalid, "")
         } else if from == end {
             0
-        } else if (std.os.target() is .Linux | .MacOs) && net_pool_may_handoff() {
+        } else if (std.os.target() is .Linux | .MacOs | .FreeBsd) && net_pool_may_handoff() {
             try {
                 provide { std.os.Libc } {
                     let slice = tx.view_of()[from..end];
@@ -895,7 +895,7 @@ pub layer std.sys.Net.Live: std.sys.Net {
     }
     fn send_vectored2(fd: std.os.Fd, a: [u8], b: [u8]) -> u64 fails { std.sys.IoError } {
         let has_data = a.len > 0u64 || b.len > 0u64;
-        if has_data && (std.os.target() is .Linux | .MacOs) {
+        if has_data && (std.os.target() is .Linux | .MacOs | .FreeBsd) {
             if net_pool_may_handoff() {
                 try {
                     provide { std.os.Libc } {
@@ -967,7 +967,7 @@ pub layer std.sys.Net.Live: std.sys.Net {
         std.Option.Some { value: std.sys.NativeSocketFd.from_host(fd) }
     }
     fn recv_upto(fd: std.os.Fd, mut into: std.bytes.Bytes, max_bytes: u64) -> u64 fails { std.sys.IoError } {
-        if (std.os.target() is .Linux | .MacOs) && max_bytes > 0u64 && net_pool_may_handoff() {
+        if (std.os.target() is .Linux | .MacOs | .FreeBsd) && max_bytes > 0u64 && net_pool_may_handoff() {
             try {
                 provide { std.os.Libc } {
                     let first: Result<u64, std.os.Errno> = try {
@@ -1058,7 +1058,7 @@ pub layer std.sys.Net.Live: std.sys.Net {
         }
     }
     fn send_to(fd: std.os.Fd, addr: std.sys.SocketAddr, bytes: [u8]) -> u64 fails { std.sys.IoError } {
-        if (std.os.target() is .Linux | .MacOs) && bytes.len <= std.os.IO_MAX && net_pool_may_handoff() {
+        if (std.os.target() is .Linux | .MacOs | .FreeBsd) && bytes.len <= std.os.IO_MAX && net_pool_may_handoff() {
             try {
                 provide { std.os.Libc } {
                     let first: Result<u64, std.os.Errno> = try {
@@ -1115,7 +1115,7 @@ pub layer std.sys.Net.Live: std.sys.Net {
         }
     }
     fn recv_from(fd: std.os.Fd, mut into: std.bytes.Bytes, max: u64) -> std.sys.DatagramInfo fails { std.sys.IoError } {
-        if (std.os.target() is .Linux | .MacOs) && fd.borrow().raw_fd() >= 0i32 && net_pool_may_handoff() {
+        if (std.os.target() is .Linux | .MacOs | .FreeBsd) && fd.borrow().raw_fd() >= 0i32 && net_pool_may_handoff() {
             try {
                 provide { std.os.Libc } {
                     let first: Result<std.sys.DatagramInfo, std.os.Errno> = try {
@@ -1177,7 +1177,7 @@ pub layer std.sys.Net.Live: std.sys.Net {
             match std.os.target() {
                 .Wasm => fail std.os.Errno { code: std.os.ENOSYS },
                 .Windows => std.rt.win_net_local_addrs()?,
-                .Linux | .MacOs => posix_local_addrs()?,
+                .Linux | .MacOs | .FreeBsd => posix_local_addrs()?,
             }
         } catch {
             std.os.Errno { code } => fail std.sys.io_of(code, ""),
@@ -1202,7 +1202,7 @@ pub layer std.sys.Net.Live: std.sys.Net {
             match std.os.target() {
                 .Wasm => fail std.os.Errno { code: std.os.ENOSYS },
                 .Windows => std.rt.win_net_join_multicast_v4(raw, mreq.multiaddr, mreq.interface)?,
-                .Linux | .MacOs => posix_join_multicast_v4(raw, mreq)?,
+                .Linux | .MacOs | .FreeBsd => posix_join_multicast_v4(raw, mreq)?,
             }
         } catch {
             std.os.Errno { code } => fail std.sys.io_of(code, ""),
@@ -1212,7 +1212,7 @@ pub layer std.sys.Net.Live: std.sys.Net {
         try {
             match std.os.target() {
                 .Wasm => fail std.os.Errno { code: std.os.ENOSYS },
-                .MacOs | .Windows => fail std.os.Errno { code: std.os.ENOPROTOOPT },
+                .MacOs | .Windows | .FreeBsd => fail std.os.Errno { code: std.os.ENOPROTOOPT },
                 .Linux => {
                     if fd.borrow().raw_fd() < 0 {
                         fail std.os.Errno { code: std.os.EBADF }

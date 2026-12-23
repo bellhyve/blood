@@ -33,36 +33,39 @@ pub enum std.rt.CStrPtr {
 pub shareable extern service std.rt.RtSys {
     priv fn strlen(p: std.rt.CStrPtr) -> u64 = "strlen";
     /// Reads clock `clock` into `ts`, returning 0 on success.
-    @target(os: "linux", os: "macos") fn clock_gettime(clock: i32, mut ts: std.os.Timespec) -> i32 = "clock_gettime";
+    @target(os: "linux", os: "macos", os: "freebsd") fn clock_gettime(clock: i32, mut ts: std.os.Timespec) -> i32 = "clock_gettime";
     /// Reads Darwin clock `clock` directly in nanoseconds (returns `0` on failure), avoiding
     /// `Timespec` conversion and providing native tick resolution on `CLOCK_UPTIME_RAW`.
     @target(os: "macos") priv fn clock_gettime_nsec_np(clock: i32) -> u64 = "clock_gettime_nsec_np";
     /// `bytes` bytes aligned to `align`, at `mem`, returning 0 on success. Buffer blocks carry
     /// 64-byte-aligned items, so the block's own base has to be 64-byte aligned and `malloc`,
     /// which promises 16, is not enough.
-    @target(os: "linux", os: "macos", os: "wasm") fn posix_memalign(mut mem: u64, align: u64, bytes: u64) -> i32 = "posix_memalign";
+    @target(os: "linux", os: "macos", os: "wasm", os: "freebsd") fn posix_memalign(mut mem: u64, align: u64, bytes: u64) -> i32 = "posix_memalign";
     /// The `malloc` block at `p` resized to `bytes`, its bytes kept up to the shorter of the two,
     /// or zero (and `p` untouched) when the host refuses. A large block may move by remapping its
     /// pages instead of copying them; only [[buf_resize]] calls it.
-    @target(os: "linux", os: "macos", os: "wasm") priv fn realloc(p: u64, bytes: u64) -> u64 = "realloc";
+    @target(os: "linux", os: "macos", os: "wasm", os: "freebsd") priv fn realloc(p: u64, bytes: u64) -> u64 = "realloc";
     /// `count` items of `size` bytes the host has zeroed, or zero when it refuses. A large fresh
     /// block comes back from pages the host never wrote, so it costs no fill; only
     /// [[buf_alloc_zeroed_buf]] calls it.
-    @target(os: "linux", os: "macos", os: "wasm") priv fn calloc(count: u64, size: u64) -> u64 = "calloc";
+    @target(os: "linux", os: "macos", os: "wasm", os: "freebsd") priv fn calloc(count: u64, size: u64) -> u64 = "calloc";
     /// `bytes` bytes at `hint` (0: the host chooses) with `prot` protection and `flags`
     /// mapping, or every address bit set when the host refuses. `fd` backs the mapping,
     /// or -1 for an anonymous one. The page wrappers in `rt_sys.blood` and the read-only
     /// file mapping below are the only callers.
-    @target(os: "linux", os: "macos") priv fn mmap(hint: u64, bytes: u64, prot: i32, flags: i32, fd: i32, off: u64) -> u64 = "mmap";
+    @target(os: "linux", os: "macos", os: "freebsd") priv fn mmap(hint: u64, bytes: u64, prot: i32, flags: i32, fd: i32, off: u64) -> u64 = "mmap";
     /// `prot` protection over the `bytes` at `addr`, returning 0 on success.
-    @target(os: "linux", os: "macos") priv fn mprotect(addr: u64, bytes: u64, prot: i32) -> i32 = "mprotect";
+    @target(os: "linux", os: "macos", os: "freebsd") priv fn mprotect(addr: u64, bytes: u64, prot: i32) -> i32 = "mprotect";
     /// Hands the `bytes` at `addr` back to the host, returning 0 on success.
-    @target(os: "linux", os: "macos") priv fn munmap(addr: u64, bytes: u64) -> i32 = "munmap";
+    @target(os: "linux", os: "macos", os: "freebsd") priv fn munmap(addr: u64, bytes: u64) -> i32 = "munmap";
+    /// How a `fork` child inherits the `bytes` at `addr`, returning 0 on success;
+    /// `std/os/range_lock.blood` asks for a zeroed copy.
+    @target(os: "freebsd") priv fn minherit(addr: u64, bytes: u64, inherit: i32) -> i32 = "minherit";
     /// Tells the host how the `bytes` at `addr` will be used, returning 0 on success; std.rt's
     /// slabs pass `SLAB_MADV_RELEASE` for a whole slab whose pages may go.
-    @target(os: "linux", os: "macos") priv fn madvise(addr: u64, bytes: u64, advice: i32) -> i32 = "madvise";
+    @target(os: "linux", os: "macos", os: "freebsd") priv fn madvise(addr: u64, bytes: u64, advice: i32) -> i32 = "madvise";
     /// Looks up optional libc symbol `name` in `handle`, returning its address or `0`.
-    @target(os: "linux", os: "macos") priv fn dlsym(handle: u64, name: str) -> u64 = "dlsym";
+    @target(os: "linux", os: "macos", os: "freebsd") priv fn dlsym(handle: u64, name: str) -> u64 = "dlsym";
     /// Calls glibc `int malloc_trim(size_t pad)` resolved via [[dlsym]], so macOS and musl links
     /// carry zero undefined `malloc_trim` symbol.
     @target(os: "linux") @indirect priv fn call_malloc_trim(fp: u64, pad: u64) -> i32;
@@ -71,8 +74,8 @@ pub shareable extern service std.rt.RtSys {
     @target(os: "macos") @indirect priv fn call_malloc_zone_pressure_relief(fp: u64, zone: u64, goal: u64) -> u64;
     /// Thread-local POSIX `errno` pointer on Linux (`__errno_location`).
     @target(os: "linux") priv fn errno_location() -> Option<std.ffi.Ptr<i32>> = "__errno_location";
-    /// Thread-local POSIX `errno` pointer on macOS (`__error`).
-    @target(os: "macos") priv fn darwin_error() -> Option<std.ffi.Ptr<i32>> = "__error";
+    /// Thread-local POSIX `errno` pointer on macOS and FreeBSD (`__error`).
+    @target(os: "macos", os: "freebsd") priv fn darwin_error() -> Option<std.ffi.Ptr<i32>> = "__error";
 }
 
 /// A read-only private view of a file, `Fd`'s linear shape: one linear root over plain bits
@@ -91,7 +94,7 @@ pub linear struct std.rt.ReadMap {
 priv fn rt_posix_errno(fallback: i32) -> i32 {
     let ptr_opt: Option<std.ffi.Ptr<i32>> = if std.os.target_os() == 0u8 {
         provide { std.rt.RtSys } { std.rt.RtSys.errno_location() }
-    } else if std.os.target_os() == 1u8 {
+    } else if std.os.target() is .MacOs | .FreeBsd {
         provide { std.rt.RtSys } { std.rt.RtSys.darwin_error() }
     } else {
         Option<std.ffi.Ptr<i32>>.None
@@ -129,6 +132,9 @@ pub fn std.rt.read_map_raw_at(fd: i32, offset: u64, bytes: u64) -> (u64, u64) fa
     } else if bytes == 0u64 {
         (0u64, 0u64)
     } else if bytes > 0x7fff_ffff_ffff_ffffu64 - offset {
+        fail std.os.Errno { code: std.os.EINVAL }
+    } else if std.os.freebsd() && (offset & 4095u64) != 0u64 {
+        // FreeBSD maps an unaligned offset at an unaligned address, which `munmap` then refuses.
         fail std.os.Errno { code: std.os.EINVAL }
     } else if std.os.target_os() == 2u8 {
         if offset != 0u64 { fail std.os.Errno { code: std.os.ENOSYS } };
@@ -757,7 +763,7 @@ priv const LINUX_RTLD_DEFAULT: u64 = 0u64;
 priv fn malloc_trim_resolve() -> u64 {
     if std.os.target_os() == 2u8 {
         0u64
-    } else if std.os.target_os() == 3u8 {
+    } else if std.os.target() is .Wasm | .FreeBsd {
         0u64
     } else {
         provide { std.rt.RtSys } {
@@ -808,7 +814,7 @@ pub fn std.rt.trim_heap() -> bool {
             let heap: u64 = std.rt.WinRtSys.get_process_heap();
             heap != 0u64 && std.rt.WinRtSys.heap_compact(heap, 0u32) != 0u64
         }
-    } else if std.os.target_os() == 3u8 {
+    } else if std.os.target() is .Wasm | .FreeBsd {
         false
     } else {
         let fp: u64 = malloc_trim_fp();

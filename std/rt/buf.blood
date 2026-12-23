@@ -737,17 +737,17 @@ priv fn cache_give(k: u64, addr: u64, scrub: bool) {
 }
 
 /// The dynamic loader's secure-execution decision survives a later privilege drop.
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv shareable extern service RtSecureEnv {
     @target(os: "linux") priv fn getauxval(kind: u64) -> u64 = "getauxval";
-    @target(os: "macos") priv fn issetugid() -> i32 = "issetugid";
+    @target(os: "macos", os: "freebsd") priv fn issetugid() -> i32 = "issetugid";
 }
 
 priv fn rt_env_secure() -> bool {
     if std.os.target_os() == 0u8 {
         // AT_SECURE
         provide { RtSecureEnv } { RtSecureEnv.getauxval(23u64) != 0u64 }
-    } else if std.os.target_os() == 1u8 {
+    } else if std.os.target() is .MacOs | .FreeBsd {
         provide { RtSecureEnv } { RtSecureEnv.issetugid() != 0i32 }
     } else { false }
 }
@@ -759,13 +759,13 @@ priv fn rt_knob_env(env: u64, secure: bool) -> u64 { if secure { 0u64 } else { e
 /// symbols) and direct `libSystem` `pthread_is_threaded_np(void)` on Darwin (gated by
 /// `@target(os = "macos")` so non-macOS links never emit the declaration). `shareable`: the one
 /// `mallopt` call runs once, behind a compare-and-swap, and only while the process has one thread.
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv shareable extern service RtMallocOpt {
     @target(os: "linux") @indirect priv fn call_mallopt(fp: u64, param: i32, value: i32) -> i32;
     @target(os: "macos") priv fn pthread_is_threaded() -> i32 = "pthread_is_threaded_np";
 }
 
-/// Darwin `RTLD_DEFAULT` (`(void *)-2`); Linux glibc/musl use `(void *)0`.
+/// Darwin and FreeBSD `RTLD_DEFAULT` (`(void *)-2`); Linux glibc/musl use `(void *)0`.
 priv const DARWIN_RTLD_DEFAULT: u64 = 0xffff_ffff_ffff_fffeu64;
 
 priv const GLIBC_M_TRIM_THRESHOLD: i32 = -1i32;
@@ -1082,7 +1082,7 @@ priv struct DarwinMib3 { a: i32, b: i32, c: i32 }
 
 /// Linux `/proc/self/environ` and Darwin `KERN_PROCARGS2` readers: each member is target-gated so
 /// every platform links only the symbols it has.
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv shareable extern service RtPoolEnvSys {
     @target(os: "linux") priv fn open_ro(path: str, flags: i32, ...mode: u32) -> i32 = "open";
     @target(os: "linux") priv fn read_chunk(fd: i32, mut buf: PoolEnvChunk, len: u64) -> i64 = "read";
@@ -1366,6 +1366,10 @@ priv fn host_multi_threaded() -> bool {
     if std.os.target_os() == 2u8 { return pool_state() != POOL_IDLE }
     if std.os.linux() {
         linux_sym_multi_threaded(provide { std.rt.RtSys } { std.rt.RtSys.dlsym(0u64, "__libc_single_threaded") })
+    } else if std.os.target() is .FreeBsd {
+        // libthr sets libc's `int __isthreaded` at the first `pthread_create`.
+        let flag: u64 = provide { std.rt.RtSys } { std.rt.RtSys.dlsym(DARWIN_RTLD_DEFAULT, "__isthreaded") };
+        flag == 0u64 || rt_load_u8(flag, 0u64) != 0u8
     } else {
         provide { RtMallocOpt } { RtMallocOpt.pthread_is_threaded() != 0i32 }
     }
@@ -1473,7 +1477,7 @@ priv fn rt_sanitize_init() -> u64 {
     // Also catch pending registrations when an earlier claimant trapped after committing
     // `ROOT_PROF_CTL` / `ROOT_LOCKDEP_STATE` (or after publishing `ROOT_SAN_ONCE`); both helpers
     // are idempotent (`PROF_CTL_EXIT_REG` / `LD_HOOK_ATFORK_REG`).
-    if std.os.target_os() < 2u8 && (cur & (POOL_WORKER_BIT | BLK_WORKER_BIT)) == 0u64 {
+    if (std.os.target() is .Linux | .MacOs | .FreeBsd) && (cur & (POOL_WORKER_BIT | BLK_WORKER_BIT)) == 0u64 {
         let pctl0: u64 = std.rt.atomic_load_at<u64>(root_at(ROOT_PROF_CTL), std.sync.Ordering.Acquire);
         if (pctl0 & PROF_CTL_FD_MASK) != 0u64 && (pctl0 & PROF_CTL_EXIT_REG) == 0u64 {
             reg_prof_exit = true;
@@ -1485,7 +1489,7 @@ priv fn rt_sanitize_init() -> u64 {
     }
     if reg_prof_exit { rt_prof_register_exit() };
     if reg_lockdep_atfork { lockdep_register_atfork() };
-    let prof_ctl: u64 = if std.os.target_os() < 2u8 {
+    let prof_ctl: u64 = if std.os.target() is .Linux | .MacOs | .FreeBsd {
         std.rt.atomic_load_at<u64>(root_at(ROOT_PROF_CTL), std.sync.Ordering.Acquire)
     } else { 0u64 };
     let prof_on: bool = (prof_ctl & PROF_CTL_ACTIVE_MASK) != 0u64;
@@ -1622,7 +1626,7 @@ priv fn buf_alloc_class_slow(k: u64, cap: u64, elem_size: u64, elem_align: u64, 
         if raw == 0u64 { rt_trap(TRAP_ARENA_OUT_OF_MEMORY, site) }
         let bsz: u64 = alloc_size(k);
         buf_heap_bytes_add(bsz);
-        if std.os.target_os() < 2u8 { rt_prof_record_alloc(raw, site, elem_size, bsz, flags) }
+        if std.os.target() is .Linux | .MacOs | .FreeBsd { rt_prof_record_alloc(raw, site, elem_size, bsz, flags) }
         rt_store_u64(raw, std.u64.wrapping_mul(cap, elem_size), 0u64);
         raw
     }
@@ -1742,13 +1746,13 @@ priv fn buf_free_sanitized(addr: u64, bytes: u64, k: u64) {
     // A guarded block is never cached or scrubbed, whatever this thread's flags say: the vault
     // checks it is live before any byte is touched, then `PROT_NONE`s it.
     if rt_guard_holds(addr) {
-        if std.os.target_os() < 2u8 && (rt_sanitize_flags() & CACHE_PROF_LIVE_ON) != 0u64 { rt_prof_live_free(addr) }
+        if (std.os.target() is .Linux | .MacOs | .FreeBsd) && (rt_sanitize_flags() & CACHE_PROF_LIVE_ON) != 0u64 { rt_prof_live_free(addr) }
         rt_guard_free(addr);
         return ()
     }
     let flags: u64 = rt_sanitize_flags();
     // Remove before returning `addr` to cache/host so another thread cannot reuse it first.
-    if std.os.target_os() < 2u8 && (flags & CACHE_PROF_LIVE_ON) != 0u64 { rt_prof_live_free(addr) }
+    if (std.os.target() is .Linux | .MacOs | .FreeBsd) && (flags & CACHE_PROF_LIVE_ON) != 0u64 { rt_prof_live_free(addr) }
     let scrub: bool = (flags & CACHE_SCRUB_ON) != 0u64;
     if k < BUF_CACHE_CLASSES && (flags & CACHE_NOCACHE_ON) == 0u64 {
         cache_give(k, addr, scrub)
@@ -1812,7 +1816,7 @@ priv fn buf_cache_ext_unused(table: u64) -> bool {
 @overflow(trap)
 pub fn buf_flush() {
     if std.os.target_os() == 3u8 { return () }
-    if std.os.target_os() < 2u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         if rt_prof_active() { rt_prof_flush_thread(true) } else { let _ = rt_prof_try_late_init(true) }
     }
     let table: u64 = tls_get(TLS_BUF_EXT);
@@ -1951,7 +1955,7 @@ priv fn buf_alloc_checked_finish(items_bytes: u64, total: u64, elem_size: u64, e
     let raw: u64 = buf_block_flags(total, elem_align, flags);
     if raw == 0u64 { rt_trap(TRAP_ARENA_OUT_OF_MEMORY, site) }
     buf_heap_bytes_add(total);
-    if std.os.target_os() < 2u8 && (flags & CACHE_PROF_SITES_ON) != 0u64 {
+    if (std.os.target() is .Linux | .MacOs | .FreeBsd) && (flags & CACHE_PROF_SITES_ON) != 0u64 {
         rt_prof_record_alloc(raw, site, elem_size, total, flags);
     }
     rt_store_u64(raw, items_bytes, 0u64);
@@ -2229,7 +2233,7 @@ priv fn buf_reallocs_flags(data: u64, cap: u64, new_cap: u64, elem_size: u64, el
 /// allocation alignment, so Windows grows through fresh-block-and-copy.
 @overflow(wrap)
 priv fn buf_reallocs_aligned(data: u64, cap: u64, new_cap: u64, elem_size: u64, elem_align: u64) -> bool {
-    if std.os.target_os() >= 2u8 {
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
         buf_reallocs_flags(data, cap, new_cap, elem_size, elem_align, 0u64)
     } else {
         buf_reallocs_flags(data, cap, new_cap, elem_size, elem_align, tls_get(TLS_FLAGS))
@@ -2344,14 +2348,14 @@ priv fn buf_resize_realloc(data: u64, new_cap: u64, k: u64, elem_size: u64, site
     let span: u64 = if std.os.target_os() != 3u8 && k < BUF_CACHE_CLASSES { alloc_size(k) } else { total };
     maybe_tune_glibc_mmap(span, flags);
     // Remove old `data` before `realloc` so a concurrent thread reusing the freed block cannot race.
-    if std.os.target_os() < 2u8 && (flags & CACHE_PROF_LIVE_ON) != 0u64 { rt_prof_live_free(data) }
+    if (std.os.target() is .Linux | .MacOs | .FreeBsd) && (flags & CACHE_PROF_LIVE_ON) != 0u64 { rt_prof_live_free(data) }
     let fresh: u64 = provide { std.rt.RtSys } { std.rt.RtSys.realloc(data, span) };
     if fresh == 0u64 {
-        if std.os.target_os() < 2u8 && (flags & CACHE_PROF_LIVE_ON) != 0u64 { prof_mark_incomplete() }
+        if (std.os.target() is .Linux | .MacOs | .FreeBsd) && (flags & CACHE_PROF_LIVE_ON) != 0u64 { prof_mark_incomplete() }
         rt_trap(TRAP_ARENA_OUT_OF_MEMORY, site)
     }
     buf_heap_bytes_add(span);
-    if std.os.target_os() < 2u8 && (flags & CACHE_PROF_SITES_ON) != 0u64 {
+    if (std.os.target() is .Linux | .MacOs | .FreeBsd) && (flags & CACHE_PROF_SITES_ON) != 0u64 {
         rt_prof_record_alloc(fresh, site, elem_size, span, flags);
     }
     rt_store_u64(fresh, items_bytes, 0u64);
@@ -2605,18 +2609,18 @@ priv const PROF_FIELD_MAX: u64 = 256u64;
 priv const PROF_LOCK_SPINS: u64 = 65536u64;
 priv const PROF_EINTR_MAX: u64 = 64u64;
 
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv shareable extern service RtProfExitSym {
     @c_symbol("blood_rt_profile_exit")
     fn entry() -> std.ffi.CFn<u64>;
 }
 
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv shareable extern service RtProfAtExit {
     fn atexit(cb: std.ffi.CFn<u64>) -> i32 = "atexit";
 }
 
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv shareable extern service RtProfPosix {
     fn getpid() -> i32 = "getpid";
     fn getppid() -> i32 = "getppid";
@@ -2647,9 +2651,9 @@ priv struct ProfBtWarm {
 }
 
 priv shareable extern service RtProfBacktrace {
-    @target(os: "linux", os: "macos") @indirect fn call_backtrace(fp: u64, mut out: ProfBtBuf, size: i32) -> i32;
-    @target(os: "linux", os: "macos") @indirect fn call_backtrace_warm(fp: u64, mut out: ProfBtWarm, size: i32) -> i32;
-    @target(os: "linux", os: "macos") @indirect fn call_dladdr(fp: u64, addr: std.ffi.CFn<u64>, mut out: ProfDlInfo) -> i32;
+    @target(os: "linux", os: "macos", os: "freebsd") @indirect fn call_backtrace(fp: u64, mut out: ProfBtBuf, size: i32) -> i32;
+    @target(os: "linux", os: "macos", os: "freebsd") @indirect fn call_backtrace_warm(fp: u64, mut out: ProfBtWarm, size: i32) -> i32;
+    @target(os: "linux", os: "macos", os: "freebsd") @indirect fn call_dladdr(fp: u64, addr: std.ffi.CFn<u64>, mut out: ProfDlInfo) -> i32;
 }
 
 @overflow(trap)
@@ -2732,7 +2736,7 @@ pub fn prof_env_fd(env: u64) -> u64 {
 /// `EINTR`. Returns `false` if `fd` is invalid or `fcntl` fails, disabling profiling safely.
 @overflow(trap)
 priv fn rt_prof_set_cloexec(fd: i32) -> bool {
-    if std.os.target_os() < 2u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         let tries: u64 = 0u64;
         while tries < PROF_EINTR_MAX {
             let code: i32 = try {
@@ -2761,7 +2765,7 @@ priv fn rt_prof_init_env(env: u64) -> bool { rt_prof_init_env_with(env, true) }
 
 @overflow(trap)
 priv fn rt_prof_init_env_with(env: u64, alloc_retain: bool) -> bool {
-    if std.os.target_os() >= 2u8 { return false }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return false }
     // Return before calling `fcntl(FD_CLOEXEC)` if profiling was already latched (e.g. late `setenv`).
     if std.rt.atomic_load_at<u64>(root_at(ROOT_PROF_CTL), std.sync.Ordering.Acquire) != 0u64 {
         return false
@@ -2771,7 +2775,7 @@ priv fn rt_prof_init_env_with(env: u64, alloc_retain: bool) -> bool {
     let (ppid_st, want_ppid): (u8, u64) = prof_env_u64(env, "BLOOD_PROFILE_STATS_PPID=", PROF_PID_MAX);
     if ppid_st == 2u8 { return false }
     if ppid_st == 1u8 {
-        let cur_ppid: i32 = if std.os.target_os() < 2u8 {
+        let cur_ppid: i32 = if std.os.target() is .Linux | .MacOs | .FreeBsd {
             provide { RtProfPosix } { RtProfPosix.getppid() }
         } else { 0i32 };
         if cur_ppid <= 0i32 || cur_ppid.to_u64() != want_ppid { return false }
@@ -2786,7 +2790,7 @@ priv fn rt_prof_init_env_with(env: u64, alloc_retain: bool) -> bool {
     } else { 0u64 };
     // Publish owner PID before releasing `ROOT_PROF_CTL` so a `fork()` child without `exec()`
     // sees the parent's PID and skips emitting a duplicate record on exit.
-    let cur_pid: i32 = if std.os.target_os() < 2u8 {
+    let cur_pid: i32 = if std.os.target() is .Linux | .MacOs | .FreeBsd {
         provide { RtProfPosix } { RtProfPosix.getpid() }
     } else { 0i32 };
     if cur_pid <= 0i32 { return false }
@@ -2803,7 +2807,7 @@ priv fn rt_prof_init_env_with(env: u64, alloc_retain: bool) -> bool {
 
 @overflow(trap)
 priv fn rt_prof_register_exit() {
-    if std.os.target_os() < 2u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         let slot: u64 = root_at(ROOT_PROF_CTL);
         let won: bool = loop {
             let cur: u64 = std.rt.atomic_load_at<u64>(slot, std.sync.Ordering.Acquire);
@@ -2838,7 +2842,7 @@ priv fn rt_prof_register_exit() {
 /// `PROF_CTL_NONE` when disabled so repeated [[buf_flush]] calls skip re-scanning `environ`.
 @overflow(trap)
 priv fn rt_prof_try_late_init(register_exit: bool) -> u64 {
-    if std.os.target_os() >= 2u8 { return 0u64 }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return 0u64 }
     let cur: u64 = std.rt.atomic_load_at<u64>(root_at(ROOT_PROF_CTL), std.sync.Ordering.Acquire);
     if cur != 0u64 { return cur }
     if std.rt.atomic_load_at<u32>(root_at(ROOT_SAN_ONCE), std.sync.Ordering.Acquire) != 0u32 { return 0u64 }
@@ -2862,7 +2866,7 @@ priv fn rt_prof_try_late_init(register_exit: bool) -> u64 {
 @inline
 @overflow(wrap)
 pub fn rt_prof_active() -> bool {
-    if std.os.target_os() >= 2u8 { false }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { false }
     else { (std.rt.atomic_load_at<u64>(root_at(ROOT_PROF_CTL), std.sync.Ordering.Relaxed) & PROF_CTL_ACTIVE_MASK) != 0u64 }
 }
 
@@ -2873,7 +2877,7 @@ pub fn rt_prof_active() -> bool {
 @cold
 @overflow(trap)
 pub fn rt_prof_enable_counters() -> bool {
-    if std.os.target_os() >= 2u8 { return false }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return false }
     if rt_prof_active() { return true }
     if (tls_get(TLS_FLAGS) & (POOL_WORKER_BIT | BLK_WORKER_BIT)) != 0u64
         || pool_state() != POOL_IDLE
@@ -2901,7 +2905,7 @@ pub fn rt_prof_enable_counters() -> bool {
 @inline
 @overflow(wrap)
 pub fn rt_prof_job_enter() -> bool {
-    if std.os.target_os() >= 2u8 || !rt_prof_active() { return false }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || !rt_prof_active() { return false }
     let _ = std.rt.atomic_fetch_add_at<u64>(root_at(ROOT_PROF_INFLIGHT), 1u64, std.sync.Ordering.SeqCst);
     tls_set(TLS_PROF_STATE, tls_get(TLS_PROF_STATE) + PROF_TLS_DEPTH_STEP);
     true
@@ -2911,7 +2915,7 @@ pub fn rt_prof_job_enter() -> bool {
 @inline
 @overflow(wrap)
 pub fn rt_prof_job_leave() {
-    if std.os.target_os() >= 2u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     let st: u64 = tls_get(TLS_PROF_STATE);
     if st < PROF_TLS_DEPTH_STEP { return () }
     tls_set(TLS_PROF_STATE, st - PROF_TLS_DEPTH_STEP);
@@ -2967,8 +2971,8 @@ priv fn rt_prof_init_retain_with(want_sites: bool, want_live: bool) {
         return ()
     }
     zero_bytes(ptr, PROF_RETAIN_BYTES);
-    if std.os.target_os() < 2u8 {
-        let rtld: u64 = if std.os.target() is .MacOs { 0xffff_ffff_ffff_fffeu64 } else { 0u64 };
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
+        let rtld: u64 = if std.os.target() is .MacOs | .FreeBsd { 0xffff_ffff_ffff_fffeu64 } else { 0u64 };
         if std.os.target() is .MacOs {
             let fp: u64 = provide { std.rt.RtSys } { std.rt.RtSys.dlsym(rtld, "proc_pid_rusage") };
             rt_store_u64(ptr, PROF_RET_DARWIN_RUSAGE_FP, fp);
@@ -2993,7 +2997,7 @@ priv fn rt_prof_init_retain_with(want_sites: bool, want_live: bool) {
             }
         }
     }
-    if want_live && std.os.target_os() < 2u8 {
+    if want_live && (std.os.target() is .Linux | .MacOs | .FreeBsd) {
         let agg: u64 = rt_alloc_host(PROF_SITE_TBL_BYTES);
         if agg != 0u64 {
             zero_bytes(agg, PROF_SITE_TBL_BYTES);
@@ -3018,7 +3022,7 @@ priv fn rt_prof_init_retain_with(want_sites: bool, want_live: bool) {
 @inline
 @overflow(wrap)
 priv fn rt_prof_retain_ptr() -> u64 {
-    if std.os.target_os() >= 2u8 { return 0u64 }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return 0u64 }
     if (std.rt.atomic_load_at<u64>(root_at(ROOT_PROF_CTL), std.sync.Ordering.Acquire) & PROF_CTL_RETAIN) == 0u64 {
         return 0u64
     }
@@ -3043,7 +3047,7 @@ pub fn rt_prof_retain_slab_kept(delta: i64) {
 @inline
 @overflow(wrap)
 pub fn rt_prof_ensure_init_cold() {
-    if std.os.target_os() >= 2u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     if std.rt.atomic_load_at<u64>(root_at(ROOT_PROF_CTL), std.sync.Ordering.Relaxed) == 0u64 {
         let _ = rt_prof_try_late_init(true);
     }
@@ -3170,7 +3174,7 @@ priv fn prof_table_insert_callers(
 @cold
 @overflow(wrap)
 priv fn prof_capture_callers() -> (u64, u64, u64, u64, u64, u64) {
-    if std.os.target_os() >= 2u8 { return (0u64, 0u64, 0u64, 0u64, 0u64, 0u64) }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return (0u64, 0u64, 0u64, 0u64, 0u64, 0u64) }
     let rptr: u64 = rt_prof_retain_ptr();
     if rptr == 0u64 { return (0u64, 0u64, 0u64, 0u64, 0u64, 0u64) }
     let bt_fp: u64 = rt_load_u64(rptr, PROF_RET_BACKTRACE_FP);
@@ -3429,7 +3433,7 @@ priv fn rt_prof_live_free(addr: u64) {
 @cold
 @overflow(wrap)
 priv fn rt_prof_record_alloc(addr: u64, site: u64, elem_size: u64, bytes: u64, flags: u64) {
-    if std.os.target_os() >= 2u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     if (std.rt.atomic_load_at<u64>(root_at(ROOT_PROF_CTL), std.sync.Ordering.Acquire) & PROF_CTL_SITES) != 0u64 {
         rt_prof_record_site(site, elem_size, bytes);
     }
@@ -3443,7 +3447,7 @@ priv fn rt_prof_record_alloc(addr: u64, site: u64, elem_size: u64, bytes: u64, f
 @cold
 @overflow(wrap)
 pub fn rt_prof_record_site(site: u64, elem_size: u64, bytes: u64) {
-    if std.os.target_os() >= 2u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     if (std.rt.atomic_load_at<u64>(root_at(ROOT_PROF_CTL), std.sync.Ordering.Acquire) & PROF_CTL_SITES) == 0u64 { return () }
     let tbl: u64 = tls_get(TLS_PROF_SITES);
     if tbl == 0u64 {
@@ -3479,7 +3483,7 @@ priv fn rt_prof_global_table() -> u64 {
 /// `PROF_LOCK_TIMEOUT` (0) instead of deadlocking if another thread abandoned the lock.
 @overflow(trap)
 priv fn rt_prof_try_lock(max_spins: u64) -> u8 {
-    if std.os.target_os() >= 2u8 { return PROF_LOCK_TIMEOUT }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return PROF_LOCK_TIMEOUT }
     let lock: u64 = root_at(ROOT_PROF_LOCK);
     let i: u64 = 0u64;
     while i < max_spins {
@@ -3488,7 +3492,7 @@ priv fn rt_prof_try_lock(max_spins: u64) -> u8 {
         );
         if won { return PROF_LOCK_ACQUIRED }
         if prev == 2u32 { return PROF_LOCK_FROZEN }
-        if std.os.target_os() < 2u8 && (i & 63u64) == 63u64 {
+        if (std.os.target() is .Linux | .MacOs | .FreeBsd) && (i & 63u64) == 63u64 {
             let _ = provide { ThreadSys } { ThreadSys.yield_now() };
         }
         i = i + 1u64;
@@ -3594,7 +3598,7 @@ pub fn rt_prof_snapshot_allocs() -> std.Option<(u64, u64)> {
 /// outside the lock. On `PROF_LOCK_FROZEN` returns immediately without touching the allocator.
 @overflow(wrap)
 pub fn rt_prof_flush_thread(free_table: bool) {
-    if std.os.target_os() >= 2u8 || !rt_prof_active() { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || !rt_prof_active() { return () }
     let tbl: u64 = tls_get(TLS_PROF_SITES);
     let has_scalars: bool = rt_state_get(STATE_HEAP_ALLOCS) != tls_get(TLS_PROF_FLUSHED_ALLOCS)
         || rt_state_get(STATE_HEAP_BYTES) != tls_get(TLS_PROF_FLUSHED_BYTES)
@@ -4123,11 +4127,11 @@ priv fn prof_emit_exit_to_fd(fd: i32, ctl: u64, max_spins: u64) {
 /// `ROOT_PROF_CTL`. Safe to call repeatedly; no-op when inactive or on non-POSIX targets.
 @overflow(wrap)
 pub fn profile_process_exit() {
-    if std.os.target_os() >= 2u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     let ctl: u64 = rt_prof_try_late_init(false);
     let fd_word: u64 = ctl & PROF_CTL_FD_MASK;
     if fd_word <= 3u64 || fd_word > PROF_FD_MAX + 1u64 { return () }
-    if std.os.target_os() < 2u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         let owner_pid: u64 = std.rt.atomic_load_at<u64>(root_at(ROOT_PROF_EMITTED), std.sync.Ordering.Acquire) >> PROF_EMIT_PID_SHIFT;
         let cur_pid: i32 = provide { RtProfPosix } { RtProfPosix.getpid() };
         if owner_pid != 0u64 && (cur_pid <= 0i32 || cur_pid.to_u64() != owner_pid) { return () }

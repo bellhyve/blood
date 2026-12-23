@@ -517,6 +517,13 @@ pub fn libllvm_locate() -> Option<LibllvmLocated> needs { std.os.Libc } {
     if env_b2 != "" && libllvm_probe_file(env_b2) is Option.Some(loc) { return Option.Some(loc) }
     let env_dll = libllvm_resolve_override(blood.drive_core.env_text("BLOOD_LLVM_DLL"))
     if env_dll != "" && libllvm_probe_file(env_dll) is Option.Some(loc) { return Option.Some(loc) }
+    if std.os.target() is .FreeBsd {
+        for bin in blood.drive_core.host_tool_default_llvm_dirs(4u8, "", "") {
+            let root = std.path.parent(bin) ?? continue
+            if libllvm_probe_file("$root/lib/libLLVM.so") is .Some(loc) { return .Some(loc) }
+        }
+        return .None
+    }
     for p in if std.os.linux() { LIBLLVM_LINUX_PATHS } else { LIBLLVM_MAC_PATHS } {
         if libllvm_probe_file(p) is Option.Some(loc) { return Option.Some(loc) }
     }

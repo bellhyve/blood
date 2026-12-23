@@ -144,11 +144,12 @@ priv struct StdArchiveStatStamp {
     priv size: u64
 }
 
-/// Targets supported for sealed `std` static archives (Linux x86_64/aarch64 and macOS arm64).
+/// Targets supported for sealed `std` static archives.
 pub fn std_archive_supported_target(target: compiler.LlvmTarget) -> bool {
     target is compiler.LlvmTarget.X86_64Linux
         | compiler.LlvmTarget.Aarch64Linux
         | compiler.LlvmTarget.Aarch64MacOs
+        | compiler.LlvmTarget.X86_64FreeBsd
 }
 
 /// Canonical digest-bound archive filename (`libblood_std-<64-hex>.a`).
@@ -752,7 +753,7 @@ priv fn std_archive_write_memo_at(sa_fd: std.os.DirFd, memo_name: str, memo: Std
 /// on Windows/Wasm, empty/relative/`/`/`//`/dot/dotdot/leaf-invalid paths, when `current_euid()`
 /// reports no uid, or whenever any ancestor is not safe or the leaf is not exactly `0700`.
 priv fn std_archive_open_private_cache_dir(cache_dir: str, create: bool) -> Option<(std.os.DirFd, u32, str)> needs { std.os.Libc } {
-    if !(std.os.target() is .Linux | .MacOs) { return Option.None }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return Option.None }
     let trimmed = std.path.trim_dir_in(std.path.host_flavor(), cache_dir)
     let clean_cache = std_archive_normalize_cache_path(trimmed)
     if clean_cache == "" || clean_cache == "/" || !clean_cache.starts_with("/") || clean_cache.contains("//") {
@@ -1038,7 +1039,7 @@ priv fn std_archive_try_cache_at(
     cache_dir: str,
     now_sec: i64,
 ) -> StdArchiveCacheOutcome needs { std.os.Libc } {
-    if !(std.os.target() is .Linux | .MacOs) || verify_knob_on() || cache_dir == "" {
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || verify_knob_on() || cache_dir == "" {
         return StdArchiveCacheOutcome.MissFallback
     }
     let arch_st_opt = (try arch_fd.borrow().fstat()).ok()
@@ -1259,7 +1260,7 @@ priv fn std_archive_stage_verified_at_in(
     let stage_fd: std.os.DirFd = (try std.os.DirFd.open_dir_nofollow(clean_stage)).ok() ?? return Option.None
     defer std.os.DirFd.close_quiet(move stage_fd)
     if !std_archive_is_dir_fd(stage_fd) { return Option.None }
-    if (std.os.target() is .Linux | .MacOs) && !verify_knob_on() && cache_dir != "" {
+    if (std.os.target() is .Linux | .MacOs | .FreeBsd) && !verify_knob_on() && cache_dir != "" {
         let cache_outcome = std_archive_try_cache_at(arch_fd, archive_name, archive_digest, frozen, cache_dir, now_sec)
         match cache_outcome {
             StdArchiveCacheOutcome.Hit(path) => return Option.Some(move path)

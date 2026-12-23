@@ -2,7 +2,7 @@
 /// raw byte accessors.
 namespace std.rt;
 
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv extern service RtArgsChildSys {
     fn fork() -> i32 = "fork";
     fn waitpid(pid: i32, mut status: std.sys.SpawnStatus, options: i32) -> i32 fails { std.os.Errno } = "waitpid";
@@ -11,7 +11,7 @@ priv extern service RtArgsChildSys {
 }
 
 priv fn wait_rt_child(pid: i32) -> i32 needs { RtArgsChildSys } fails { std.os.Errno } {
-    if std.os.target_os() >= 2u8 { return 0i32 }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return 0i32 }
     let st: std.sys.SpawnStatus = std.sys.SpawnStatus { value: 0 }
     loop {
         let got: std.os.Attempt<i32> = try {
@@ -41,7 +41,7 @@ priv fn bytes_eq(got: std.bytes.Bytes, want: [u8]) -> bool {
 }
 
 priv fn run_in_child(body: || -> bool) needs { RtArgsChildSys, std.test.Asserts } fails { std.os.Errno } {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let pid: i32 = RtArgsChildSys.fork()
     assert pid >= 0i32
     if pid == 0i32 {
@@ -222,7 +222,7 @@ test "forked child reads non-UTF-8 argv via arg_at, args, arg_bytes, args_bytes,
 test "forked child reads non-UTF-8 env_at and spawns child via inherited_env without trapping" {
     provide { RtArgsChildSys } {
         run_in_child(|| -> bool {
-            if std.os.target_os() >= 2u8 { return false }
+            if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return false }
             let v_bad: u64 = alloc_cbytes([0xFFu8])
             let v_home: u64 = alloc_cbytes([47u8, 116u8, 109u8, 112u8, 47u8, 0xFFu8])
             let v_after: u64 = alloc_cbytes([111u8, 107u8])

@@ -98,6 +98,8 @@ priv fn libllvm_arch(triple: str) -> LlvmArch {
             }
         }
         libllvm_arch_for(triple, std.os.Os.Windows, win_arch, std.os.CpuArch.X86_64)
+    } else if std.os.target() is .FreeBsd {
+        libllvm_arch_for(triple, .FreeBsd, "", .X86_64)
     } else {
         libllvm_arch_for(triple, std.os.target(), "", std.os.host_cpu())
     }

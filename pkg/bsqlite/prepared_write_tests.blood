@@ -350,6 +350,7 @@ test "prepared point commits transfer admission through checkpoint, no-op and re
 }
 
 test "prepared writes cannot escalate a reader, and a WAL writer edits its pinned files under a replaced name" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         let _ = write_test_script(edit_seed(3))?
         {

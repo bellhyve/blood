@@ -660,6 +660,7 @@ test "mutation UNIQUE certification stays exact across 5000 inserts, upserts, au
 }
 
 test "mutation UNIQUE certification rekeys across WAL autocommit and invalidates on rollback, external write or corruption" {
+    if !shared_wal_supported() { return }
     provide { std.sys.SystemEnv, std.sys.SystemFs } {
         let tmp = std.r#test.TempDir.with_prefix("w3-mcert-wal")?
         defer std.r#test.TempDir.close_quiet(move tmp)

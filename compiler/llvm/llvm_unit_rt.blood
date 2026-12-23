@@ -323,8 +323,14 @@ priv fn write_unit_runtime(rt: RtInput, image: CrashImage) -> str fails { BodyGa
             push_c_decls_for(mut decls, ["_NSGetEnviron", "mmap"], pw)
             decls.push(external_global_row("@__dso_handle", "@__dso_handle = external hidden constant i8"))
         } else {
-            push_c_decls_for(mut decls, ["open", "fstat", "mmap", "munmap", "close", "getauxval"], pw)
-            decls.push(external_global_row("@environ", "@environ = external global ptr"))
+            if target_is_freebsd(target) {
+                push_c_decls_for(mut decls, ["open", "fstat", "mmap", "munmap", "close"], pw)
+                // crt1.o defines it in the program, not libc, so a shared library links it weakly.
+                decls.push(external_global_row("@environ", "@environ = extern_weak global ptr"))
+            } else {
+                push_c_decls_for(mut decls, ["open", "fstat", "mmap", "munmap", "close", "getauxval"], pw)
+                decls.push(external_global_row("@environ", "@environ = external global ptr"))
+            }
         }
     }
     decls.push(c_decl("llvm.uadd.with.overflow.i64", DECL_UADD_OVF_I64))

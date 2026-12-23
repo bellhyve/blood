@@ -272,7 +272,7 @@ priv fn probe_live(cap: std.sys.Cap) -> std.sys.CapState {
         std.sys.Cap.IoUringNoSqarray => probe_uring_flags(CAPS_URING_NO_SQARRAY),
         std.sys.Cap.MembarrierPrivateExpedited => probe_membarrier_private_expedited(),
         std.sys.Cap.Epoll => if std.os.target() is .Linux { std.sys.CapState.Yes } else { std.sys.CapState.No },
-        std.sys.Cap.Kqueue => if std.os.target() is .MacOs { std.sys.CapState.Yes } else { std.sys.CapState.No },
+        std.sys.Cap.Kqueue => if std.os.target() is .MacOs | .FreeBsd { std.sys.CapState.Yes } else { std.sys.CapState.No },
         std.sys.Cap.Iocp => if std.os.target() is .Windows { std.sys.CapState.Yes } else { std.sys.CapState.No },
         std.sys.Cap.OsSyncWait => probe_darwin_os_sync_wait(),
         std.sys.Cap.WaitOnAddress => if std.os.target() is .Windows { std.sys.CapState.Yes } else { std.sys.CapState.No },

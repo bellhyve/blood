@@ -792,7 +792,7 @@ test "prop_slot_open write close round-trips active and done records at offset z
     let empty_path: [u8; 1] = [0u8]
     assert std.rt.prop_slot_open(prop_rt_test_u8_ptr(empty_path)) == 0u64
     assert std.rt.prop_slot_write(0u64, std.tape.PROP_SLOT_KIND_ACTIVE, 0u8, 0u64, 0u64, 0u64, 0u64, 0u64) == 1u8
-    if std.os.target_os() >= 3u8 { return }
+    if std.os.target() is .Wasm { return }
 
     let dir: str = provide { std.os.Libc } {
         try {
@@ -904,7 +904,7 @@ test "prop_slot_open write close round-trips active and done records at offset z
 }
 
 test "prop_slot_open rejects a final-component symlink without truncating its target" {
-    if (std.os.target() is .Windows) || std.os.target_os() >= 3u8 { return }
+    if (std.os.target() is .Windows) || std.os.target() is .Wasm { return }
     let dir: str = provide { std.os.Libc } {
         try {
             std.os.temp_dir("/tmp", "prop_slot_symlink")?

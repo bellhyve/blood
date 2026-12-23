@@ -70,7 +70,10 @@ priv fn io_test_read_line(
 }
 
 priv fn io_test_query_sigpipe() -> u64 needs { std.sys.ProcSys } {
-    if std.os.target() is .MacOs {
+    if std.os.target() is .FreeBsd {
+        let old: std.sys.FreeBsdSigaction = std.sys.FreeBsdSigaction { handler: 0, mask: [0u32; 4], flags: 0 }
+        if (try std.sys.ProcSys.freebsd_sigaction(std.sys.SIGPIPE, .None, mut old)).is_ok() { old.handler } else { 0u64 }
+    } else if std.os.target() is .MacOs {
         let old: std.os.DarwinSigaction = std.os.DarwinSigaction { handler: 0u64, mask: 0u32, flags: 0i32 }
         let ok: bool = try {
             let _ = std.sys.ProcSys.darwin_sigaction(std.sys.SIGPIPE, .None, mut old)?
@@ -903,7 +906,7 @@ test "IoChild wait_within caps wait slice by remaining command budget and fails 
     }
 }
 
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv extern service IoTestSessionSys {
     fn getsid(pid: i32) -> i32 fails { std.os.Errno } = "getsid";
     fn getpgid(pid: i32) -> i32 fails { std.os.Errno } = "getpgid";
@@ -942,7 +945,8 @@ priv fn io_test_detach_ok(move c: std.sys.IoChild) -> u32 needs { std.sys.Proces
 }
 
 test "IoChild spawn_io detached starts a new session, detaches without blocking, appends log, and leaks no FDs" {
-    if std.os.target() is .Windows | .Wasm { return }
+    // FreeBSD has no `POSIX_SPAWN_SETSID`, so a detached spawn fails `ENOSYS` there.
+    if std.os.target() is .Windows | .Wasm | .FreeBsd { return }
     let lowest_before: i32 = provide { std.os.Libc } { io_test_lowest_fd()? }
     let fds_before: u64 = io_test_fd_count()?
     let sigpipe_before: u64 = provide { std.sys.ProcSys } { io_test_query_sigpipe() }

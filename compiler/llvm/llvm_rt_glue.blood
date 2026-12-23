@@ -438,6 +438,19 @@ pub fn push_runtime_op(mut out: str, mut fe: FnEmitter, c: FnCtx, m: BirModule, 
                         emit_ir2(mut out, fe, "  %pkp_~n = inttoptr i64 ~0 to ptr\n  %pkr_~n = call i32 @__ulock_wake(i32 ~1, ptr %pkp_~n, i64 0)\n", n, a, flags)
                     }
                 }
+            } else if target_is_freebsd(c.target) {
+                // `_umtx_op`: UMTX_OP_WAIT_UINT_PRIVATE is 15 and UMTX_OP_WAKE_PRIVATE is 16.
+                push_c_decls(mut fe.traps.sites, ["_umtx_op"])
+                match park_op {
+                    ParkOp.Wait => {
+                        let er = expected ?? fail BodyGap { reason: "park wait missing expected" }
+                        emit_ir2(mut out, fe, "  %pkp_~n = inttoptr i64 ~0 to ptr\n  %pke_~n = zext i32 ~1 to i64\n  %pkr_~n = call i32 @_umtx_op(ptr %pkp_~n, i32 15, i64 %pke_~n, ptr null, ptr null)\n", n, a, reg_ssa(fe, er))
+                    }
+                    ParkOp.WakeOne | ParkOp.WakeAll => {
+                        let count = if park_op is ParkOp.WakeAll { "2147483647" } else { "1" }
+                        emit_ir2(mut out, fe, "  %pkp_~n = inttoptr i64 ~0 to ptr\n  %pkr_~n = call i32 @_umtx_op(ptr %pkp_~n, i32 16, i64 ~1, ptr null, ptr null)\n", n, a, count)
+                    }
+                }
             } else if target_is_windows(c.target) {
                 match park_op {
                     ParkOp.Wait => {

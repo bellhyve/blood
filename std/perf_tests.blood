@@ -22,8 +22,8 @@ priv fn perf_abi_probe_c() -> str {
     abi_row(mut s, "offsetof(struct rusage, ru_utime.tv_usec)", (CRUSAGE_UTIME_USEC_WORD * 8u64).to_i64());
     abi_row(mut s, "offsetof(struct rusage, ru_stime.tv_sec)", (CRUSAGE_STIME_SEC_WORD * 8u64).to_i64());
     abi_row(mut s, "offsetof(struct rusage, ru_stime.tv_usec)", (CRUSAGE_STIME_USEC_WORD * 8u64).to_i64());
-    abi_row(mut s, "sizeof(((struct rusage *)0)->ru_utime.tv_usec)", if std.os.linux() { 8i64 } else { 4i64 });
-    abi_row(mut s, "sizeof(((struct rusage *)0)->ru_stime.tv_usec)", if std.os.linux() { 8i64 } else { 4i64 });
+    abi_row(mut s, "sizeof(((struct rusage *)0)->ru_utime.tv_usec)", if std.os.target() is .Linux | .FreeBsd { 8i64 } else { 4i64 });
+    abi_row(mut s, "sizeof(((struct rusage *)0)->ru_stime.tv_usec)", if std.os.target() is .Linux | .FreeBsd { 8i64 } else { 4i64 });
     abi_row(mut s, "sizeof(double[3])", std.mem.size_of<CLoadAvg>().to_i64());
     abi_row(mut s, "offsetof(struct rusage, ru_maxrss)", (CRUSAGE_MAXRSS_WORD * 8u64).to_i64());
     abi_row(mut s, "offsetof(struct rusage, ru_minflt)", (CRUSAGE_MINFLT_WORD * 8u64).to_i64());
@@ -57,6 +57,14 @@ priv fn perf_abi_probe_c() -> str {
         };
         abi_row(mut s, "SYS_perf_event_open", sys_nr);
         abi_row(mut s, "sizeof(struct { unsigned long long nr; unsigned long long v[4]; })", std.mem.size_of<PerfGroup>().to_i64());
+    } else if std.os.target() is .FreeBsd {
+        s.push("#include <sys/param.h>\n#include <sys/sysctl.h>\n#include <sys/user.h>\n");
+        abi_row(mut s, "CTL_KERN", 1i64);
+        abi_row(mut s, "KERN_PROC", 14i64);
+        abi_row(mut s, "KERN_PROC_PID", 1i64);
+        abi_row(mut s, "sizeof(struct kinfo_proc)", std.mem.size_of<FreeBsdProcInfo>().to_i64());
+        abi_row(mut s, "offsetof(struct kinfo_proc, ki_structsize)", 0i64);
+        abi_row(mut s, "offsetof(struct kinfo_proc, ki_rssize)", 264i64);
     } else {
         s.push("#include <dlfcn.h>\n#include <stdint.h>\n#include <libproc.h>\n");
         s.push("_Static_assert((uint64_t)(uintptr_t)RTLD_DEFAULT == (uint64_t)0xfffffffffffffffeULL, \"drift: RTLD_DEFAULT\");\n");
@@ -667,7 +675,7 @@ test "ru_timeval_ns masks macOS 32-bit suseconds_t, clamps negatives, and satura
 }
 
 test "host_loadavg_1m returns a non-negative finite load average on POSIX" {
-    if std.os.target_os() == 0u8 || std.os.target_os() == 1u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         let got: Option<f64> = provide { std.os.Libc } { std.perf.host_loadavg_1m() };
         match got {
             Option.Some(value) => assert value >= 0.0 && value < 1.0 / 0.0,

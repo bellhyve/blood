@@ -2,7 +2,7 @@
 namespace blood.drive_core;
 
 priv extern service HtTestLink {
-    @target(os: "linux", os: "macos") fn symlink(target: str, linkpath: str) -> i32 fails { std.os.Errno } = "symlink";
+    @target(os: "linux", os: "macos", os: "freebsd") fn symlink(target: str, linkpath: str) -> i32 fails { std.os.Errno } = "symlink";
 }
 
 fn ht_write_exec(path: str, executable: bool) needs { std.os.Libc } fails { std.os.Errno } {
@@ -38,6 +38,10 @@ test "host_tool: version parsing, separators, default dirs, and install hints" {
     let win_dirs = host_tool_default_llvm_dirs(2u8, "AMD64", "C:\\Users\\Ada")
     assert win_dirs.len() >= 2u64 && win_dirs[0u64] == "C:\\Users\\Ada\\scoop\\apps\\llvm\\current\\bin"
     assert win_dirs[1u64] == "C:\\Program Files\\LLVM\\bin"
+    assert host_tool_default_llvm_dirs(4u8, "", "")[2u64] == "/usr/local/llvm21/bin"
+    if std.os.target() is .FreeBsd {
+        assert clang_major("clang21") == .Some(21u64) && link_cc_is_clang("/usr/local/bin/clang21")
+    }
 
     assert host_tool_install_hint_for(1u8, "llvm-mca").contains("brew install llvm")
     assert host_tool_install_hint_for(1u8, "llvm-profdata").contains("xcode-select")
@@ -192,7 +196,8 @@ test "host_tool: precedence for BLOOD_LLVM_BIN, cc sibling, PATH versions, non-e
                 extra_llvm_dirs: Option.Some([keg_d.clone()]),
                 xcrun_mode: XcrunProbe.Fixed { path: xc.clone() },
             }) == Option.Some(keg_pd.clone())
-            assert find_host_tool_with("llvm-profdata", ToolKind.Llvm, HostToolProbe {
+            // FreeBSD's base system has a real llvm-profdata beside /usr/bin/clang.
+            assert std.os.target() is .FreeBsd || find_host_tool_with("llvm-profdata", ToolKind.Llvm, HostToolProbe {
                 os: 1u8,
                 cc_path: "/usr/bin/clang",
                 extra_llvm_dirs: Option.Some([keg_d.clone()]),
@@ -312,7 +317,7 @@ test "host_tool: symlinks (valid and dangling) and file-valued BLOOD_LLVM_BIN" {
             linux_usr_bin: "",
         }) is Option.None
 
-        if std.os.target_os() == 0u8 || std.os.target_os() == 1u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             let link_dir = path_join_sep(dir.clone(), "links")
             std.os.mkdir_all(link_dir.clone())?
             let good_link = path_join_sep(link_dir.clone(), "llvm-mca")

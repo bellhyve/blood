@@ -40,7 +40,7 @@ pub struct RtCstr { sym: str, text: str }
 /// kept strictly sorted in byte order by `sym` for O(log N) binary search.
 /// A symbol `std.os.Libc` binds in two forms (a `str` and a `std.ffi.CStr` path) needs its row here:
 /// the forms lower to different `extern_declaration`s, and one shard cannot declare a symbol twice.
-pub const C_RT_SIGS: [RtCSig; 106] = [
+pub const C_RT_SIGS: [RtCSig; 107] = [
     RtCSig { sym: "GetCurrentProcess", ret: "ptr", params: "", attrs: " nounwind" },
     RtCSig { sym: "GetStdHandle", ret: "ptr", params: "i32", attrs: " nounwind" },
     RtCSig { sym: "IsProcessorFeaturePresent", ret: "i32", params: "i32", attrs: " nounwind" },
@@ -71,6 +71,7 @@ pub const C_RT_SIGS: [RtCSig; 106] = [
     RtCSig { sym: "_setjmp", ret: "i32", params: "ptr", attrs: " returns_twice nounwind" },
     RtCSig { sym: "_setjmpex", ret: "i32", params: "ptr, ptr", attrs: " returns_twice nounwind" },
     RtCSig { sym: "_setmode", ret: "i32", params: "i32, i32", attrs: " nounwind" },
+    RtCSig { sym: "_umtx_op", ret: "i32", params: "ptr, i32, i64, ptr, ptr", attrs: " nounwind" },
     RtCSig { sym: "atexit", ret: "i32", params: "ptr", attrs: " nounwind" },
     RtCSig { sym: "blood_restore_abnormal_exit", ret: "void", params: "", attrs: " nounwind" },
     RtCSig { sym: "calloc", ret: "i64", params: "i64, i64", attrs: " nounwind" },

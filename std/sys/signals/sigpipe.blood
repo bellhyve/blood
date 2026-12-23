@@ -17,16 +17,22 @@ priv fn sigpipe_owned_set(tbl: u64, owned: bool) {
     std.rt.atomic_store_at<u32>(tbl + SIG_TBL_SIGPIPE_OWNED, if owned { 1u32 } else { 0u32 }, std.sync.Ordering.Relaxed)
 }
 
-priv fn sigpipe_saved_darwin_set(tbl: u64, act: std.os.DarwinSigaction) {
+priv fn sigpipe_saved_bsd_set(tbl: u64, act: std.sys.FreeBsdSigaction) {
     std.rt.atomic_store_at<u64>(tbl + SIG_TBL_SIGPIPE_HANDLER, act.handler, std.sync.Ordering.Relaxed);
     std.rt.atomic_store_at<i32>(tbl + SIG_TBL_SIGPIPE_FLAGS, act.flags, std.sync.Ordering.Relaxed);
-    std.rt.atomic_store_at<u32>(tbl + SIG_TBL_SIGPIPE_DARWIN_MASK, act.mask, std.sync.Ordering.Relaxed);
+    for i in 0u64..4u64 {
+        std.rt.atomic_store_at<u32>(tbl + SIG_TBL_SIGPIPE_LINUX_MASK + i * 4u64, act.mask[i], std.sync.Ordering.Relaxed)
+    }
 }
 
-priv fn sigpipe_saved_darwin_get(tbl: u64) -> std.os.DarwinSigaction {
-    std.os.DarwinSigaction {
+priv fn sigpipe_saved_bsd_get(tbl: u64) -> std.sys.FreeBsdSigaction {
+    let mask: [u32; 4] = [0u32; 4];
+    for i in 0u64..4u64 {
+        mask[i] = std.rt.atomic_load_at<u32>(tbl + SIG_TBL_SIGPIPE_LINUX_MASK + i * 4u64, std.sync.Ordering.Relaxed)
+    };
+    std.sys.FreeBsdSigaction {
         handler: std.rt.atomic_load_at<u64>(tbl + SIG_TBL_SIGPIPE_HANDLER, std.sync.Ordering.Relaxed),
-        mask: std.rt.atomic_load_at<u32>(tbl + SIG_TBL_SIGPIPE_DARWIN_MASK, std.sync.Ordering.Relaxed),
+        mask,
         flags: std.rt.atomic_load_at<i32>(tbl + SIG_TBL_SIGPIPE_FLAGS, std.sync.Ordering.Relaxed),
     }
 }
@@ -98,9 +104,9 @@ pub fn std.sys.ignore_sigpipe_scoped() -> std.sys.SigpipeGuard needs { std.sys.P
         let owned: bool = sigpipe_owned_get(tbl);
         return std.sys.SigpipeGuard { active: true, is_owned: owned }
     };
-    if std.os.target() is .MacOs {
-        let cur: std.os.DarwinSigaction = std.os.DarwinSigaction { handler: 0u64, mask: 0u32, flags: 0i32 };
-        let qrc: i32 = provide { std.sys.ProcSys } { darwin_sigaction_retry(std.sys.SIGPIPE, std.Option.None, mut cur) };
+    if std.os.target() is .MacOs | .FreeBsd {
+        let cur: std.sys.FreeBsdSigaction = std.sys.FreeBsdSigaction { handler: 0, mask: [0u32; 4], flags: 0 };
+        let qrc: i32 = provide { std.sys.ProcSys } { bsd_sigaction_retry(std.sys.SIGPIPE, std.Option.None, mut cur) };
         if qrc != 0 {
             fail std.os.Errno { code: qrc }
         };
@@ -109,15 +115,14 @@ pub fn std.sys.ignore_sigpipe_scoped() -> std.sys.SigpipeGuard needs { std.sys.P
             sigpipe_count_set(tbl, 1u32);
             return std.sys.SigpipeGuard { active: true, is_owned: false }
         };
-        let ign: std.os.DarwinSigaction = std.os.DarwinSigaction { handler: std.os.SIG_IGN, mask: 0u32, flags: 0i32 };
-        let prev: std.os.DarwinSigaction = std.os.DarwinSigaction { handler: 0u64, mask: 0u32, flags: 0i32 };
-        let rc: i32 = provide { std.sys.ProcSys } { darwin_sigaction_retry(std.sys.SIGPIPE, std.Option.Some { value: ign }, mut prev) };
+        let ign: std.sys.FreeBsdSigaction = std.sys.FreeBsdSigaction { handler: std.os.SIG_IGN, mask: [0u32; 4], flags: 0 };
+        let rc: i32 = provide { std.sys.ProcSys } { bsd_sigaction_retry(std.sys.SIGPIPE, .Some(ign), mut cur) };
         if rc != 0 {
             fail std.os.Errno { code: rc }
         };
-        let owned: bool = prev.handler != std.os.SIG_IGN;
+        let owned: bool = cur.handler != std.os.SIG_IGN;
         if owned {
-            sigpipe_saved_darwin_set(tbl, prev)
+            sigpipe_saved_bsd_set(tbl, cur)
         };
         sigpipe_owned_set(tbl, owned);
         sigpipe_count_set(tbl, 1u32);
@@ -176,17 +181,16 @@ pub fn std.sys.SigpipeGuard.restore(move g: std.sys.SigpipeGuard) needs { std.sy
         let owned: bool = sigpipe_owned_get(tbl);
         sigpipe_owned_set(tbl, false);
         if owned {
-            if std.os.target() is .MacOs {
-                let cur: std.os.DarwinSigaction = std.os.DarwinSigaction { handler: 0u64, mask: 0u32, flags: 0i32 };
+            if std.os.target() is .MacOs | .FreeBsd {
+                let cur: std.sys.FreeBsdSigaction = std.sys.FreeBsdSigaction { handler: 0, mask: [0u32; 4], flags: 0 };
                 provide { std.sys.ProcSys } {
-                    if darwin_sigaction_retry(std.sys.SIGPIPE, std.Option.None, mut cur) == 0
+                    if bsd_sigaction_retry(std.sys.SIGPIPE, std.Option.None, mut cur) == 0
                         && cur.handler == std.os.SIG_IGN
-                        && cur.mask == 0u32
+                        && cur.mask == [0u32; 4]
                         && cur.flags == 0i32
                     {
-                        let prev: std.os.DarwinSigaction = sigpipe_saved_darwin_get(tbl);
-                        let dummy: std.os.DarwinSigaction = std.os.DarwinSigaction { handler: 0u64, mask: 0u32, flags: 0i32 };
-                        let _ = darwin_sigaction_retry(std.sys.SIGPIPE, std.Option.Some { value: prev }, mut dummy)
+                        let prev: std.sys.FreeBsdSigaction = sigpipe_saved_bsd_get(tbl);
+                        let _ = bsd_sigaction_retry(std.sys.SIGPIPE, .Some(prev), mut cur)
                     }
                 }
             } else if std.os.linux() {

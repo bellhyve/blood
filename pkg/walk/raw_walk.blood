@@ -400,7 +400,7 @@ pub fn list_dir_raw(
     names.clear(); items.clear()
     let dm: DirMeta = DirMeta { local_git: Option.None, has_gitignore: false, has_ignore: false, has_rgignore: false, has_fdignore: false }
     let took_bulk: bool = false
-    if cfg.want_meta && !cfg.follow && std.os.target_os() == 1u8 {
+    if cfg.want_meta && !cfg.follow && (std.os.target() is .MacOs) {
         // The first read happens before any entry is consumed, so an unsupported volume can still
         // be listed by the cursor path.
         match bulk_try_first_chunk(dir, BulkWant.Metadata, mut dent_buf, RAW_BULK_CHUNK)? {

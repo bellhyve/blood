@@ -9,7 +9,7 @@ namespace std.r#test;
 priv fn check_reap_on_nonblock_eagain() -> i32
     needs { std.os.Libc, std.r#test.TrapChild }
     fails { std.os.Errno } {
-    if std.os.target_os() >= 2u8 { return 0i32 }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return 0i32 }
     let hold: std.sys.PipePair = std.sys.PipePair { read: -1, write: -1 }
     let _ = std.r#test.TrapChild.pipe(mut hold)?
     let errp: std.sys.PipePair = std.sys.PipePair { read: -1, write: -1 }
@@ -63,7 +63,7 @@ priv fn check_reap_on_nonblock_eagain() -> i32
 priv fn check_reap_on_ebadf() -> i32
     needs { std.os.Libc, std.r#test.TrapChild }
     fails { std.os.Errno } {
-    if std.os.target_os() >= 2u8 { return 0i32 }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return 0i32 }
     let hold: std.sys.PipePair = std.sys.PipePair { read: -1, write: -1 }
     let _ = std.r#test.TrapChild.pipe(mut hold)?
     let pid: i32 = std.r#test.TrapChild.fork()?
@@ -98,7 +98,7 @@ priv fn check_reap_on_ebadf() -> i32
 }
 
 test "child_report captures stderr and reports exit status on normal child exits" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.r#test.TrapChild } {
         let (status, msg): (i32, str) = std.r#test.child_report(|| {
             provide { std.os.Libc } { std.os.write_stderr("trap-ok") }
@@ -113,7 +113,7 @@ test "child_report captures stderr and reports exit status on normal child exits
 }
 
 test "collect_child_report closes read fd and reaps child on EAGAIN and EBADF" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.r#test.TrapChild } {
         let st_eagain: i32 = std.r#test.run_child(|| {
             let code: i32 = provide { std.os.Libc, std.r#test.TrapChild } {
@@ -273,7 +273,7 @@ test "expect_trap_kind matches real native runtime traps" {
             provide { std.os.Libc } { std.os.write_stderr("blood trap: deadlock") }
             provide { std.sys.ProcSys } { std.sys.ProcSys._exit(101) }
         })
-        if std.os.target_os() < 2 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             let (status, msg): (i32, str) = std.r#test.child_report(|| {
                 let xs: [u64; 2] = [10, 20]
                 let _ = xs[std.u64.black_box(5)]
@@ -316,7 +316,7 @@ test "trap_report_has_kind inspects only the final trap entry" {
 }
 
 test "expect_trap_kind rejects wrong kind, spoofed prefix, and non-101 exit" {
-    if std.os.target_os() >= 2 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.r#test.TrapChild } {
         assert_child_rejects("division_by_zero", || {
             provide { std.test.TrapChild, std.test.RecordAsserts } {
@@ -366,7 +366,7 @@ test "expect_* helpers work without std.os.Libc or ? and report non-trap failure
         std.test.expect_clean(|| {})
     }
 
-    if std.os.target_os() >= 2 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.test.TrapChild } {
         assert_child_fails_with("expect_trap:", || {
             provide { std.test.TrapChild, std.test.RecordAsserts } {

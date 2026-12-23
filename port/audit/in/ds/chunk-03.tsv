@@ -1,0 +1,290 @@
+S0604	std/rt/lockdep/hooks.blood	9	std.perf.steps() == 0u64 && !(std.os.target() is .Wasm) && tls_get(TLS_LOCKDEP) != LOCKDEP_TLS_OFF
+S0605	std/rt/lockdep/hooks.blood	17	std.perf.steps() == 0u64 && !(std.os.target() is .Wasm) && tls_get(TLS_LOCKDEP) > LOCKDEP_TLS_OFF
+S0606	std/rt/lockdep/hooks.blood	28	&& !(std.os.target() is .Wasm)
+S0607	std/rt/lockdep/hooks.blood	37	if std.perf.steps() != 0u64 || std.os.target() is .Wasm { return 0u64 }
+S0608	std/rt/lockdep/hooks.blood	345	if std.perf.steps() != 0u64 || std.os.target() is .Wasm { return 0u64 }
+S0609	std/rt/lockdep/hooks.blood	412	if std.perf.steps() != 0u64 || std.os.target() is .Wasm { return () }
+S0610	std/rt/lockdep/hooks.blood	505	me = if std.os.target_os() < 2u8 {
+S0611	std/rt/lockdep/hooks.blood	507	} else if std.os.target_os() == 2u8 {
+S0612	std/rt/lockdep/hooks.blood	542	me = if std.os.target_os() < 2u8 {
+S0613	std/rt/lockdep/hooks.blood	544	} else if std.os.target_os() == 2u8 {
+S0614	std/rt/lockdep/hooks.blood	588	if std.perf.steps() != 0u64 || std.os.target() is .Wasm { return 0u64 }
+S0615	std/rt/lockdep/hooks.blood	697	if std.perf.steps() != 0u64 || std.os.target() is .Wasm { return false }
+S0616	std/rt/lockdep/init.blood	20	if std.os.target() is .Wasm { return LockdepEnvProbe.Unavailable }
+S0617	std/rt/lockdep/init.blood	35	if std.os.target() is .Wasm { return false }
+S0618	std/rt/lockdep/init.blood	36	let env_case: EnvCase = if std.os.target_os() == 2u8 { EnvCase.WinKey } else { EnvCase.Exact };
+S0619	std/rt/lockdep/init.blood	47	won && !(mode is LockdepMode.Off) && std.os.target_os() < 2u8
+S0620	std/rt/lockdep/init.blood	236	if std.os.target_os() >= 3u8 || val <= LOCKDEP_TLS_OFF { return () }
+S0621	std/rt/lockdep/init.blood	270	if std.os.target_os() >= 2u8 { return () }
+S0622	std/rt/lockdep/init.blood	299	let me: u64 = if std.os.target_os() < 2u8 { provide { ThreadSys } { ThreadSys.self_id() } } else { 0u64 };
+S0623	std/rt/lockdep/init.blood	328	if std.os.target_os() >= 2u8 { return true }
+S0624	std/rt/lockdep/init.blood	356	if std.os.target_os() < 2u8 {
+S0625	std/rt/lockdep/init.blood	389	if std.os.target_os() >= 3u8 { return () }
+S0626	std/rt/lockdep/init.blood	391	if std.os.linux() {
+S0627	std/rt/lockdep/init.blood	398	} else if std.os.target_os() == 1u8 {
+S0628	std/rt/lockdep/init.blood	405	} else if std.os.target_os() == 2u8 {
+S0629	std/rt/lockdep/init.blood	422	if std.os.linux() {
+S0630	std/rt/lockdep/init.blood	424	} else if std.os.target_os() == 1u8 {
+S0631	std/rt/lockdep/init.blood	426	} else if std.os.target_os() == 2u8 {
+S0632	std/rt/lockdep/init.blood	440	if std.os.linux() {
+S0633	std/rt/lockdep/init.blood	442	} else if std.os.target_os() == 1u8 {
+S0634	std/rt/lockdep/init.blood	444	} else if std.os.target_os() == 2u8 {
+S0635	std/rt/lockdep/init.blood	471	if std.os.target() is .Wasm { return 0u64 }
+S0636	std/rt/lockdep/init.blood	487	let env_case: EnvCase = if std.os.target_os() == 2u8 { EnvCase.WinKey } else { EnvCase.Exact };
+S0637	std/rt/lockdep.blood	312	@target(os: "linux")
+S0638	std/rt/lockdep.blood	318	@target(os: "macos")
+S0639	std/rt/lockdep.blood	324	@target(os: "linux", os: "macos")
+S0640	std/rt/lockdep.blood	329	@target(os: "linux", os: "macos")
+S0641	std/rt/lockdep.blood	335	@target(os: "windows")
+S0642	std/rt/lockdep.blood	340	@target(os: "windows")
+S0643	std/rt/lockdep.blood	350	if std.os.target_os() < 2u8 {
+S0644	std/rt/lockdep.blood	352	} else if std.os.target_os() == 2u8 {
+S0645	std/rt/lockdep.blood	366	if std.os.target_os() < 2u8 {
+S0646	std/rt/lockdep.blood	563	if std.os.target_os() < 2u8 {
+S0647	std/rt/lockdep.blood	565	} else if std.os.target_os() == 2u8 {
+S0648	std/rt/mem.blood	717	@target(os = "linux", os = "macos", os = "windows")
+S0649	std/rt/mem.blood	735	if std.os.target_os() == 3u8 || std.perf.steps() != 0u64 { return 0u64 }
+S0650	std/rt/mem.blood	778	let addr: u64 = if std.os.target_os() < 2u8 {
+S0651	std/rt/mem.blood	785	} else if std.os.target_os() == 2u8 {
+S0652	std/rt/mem.blood	883	if std.os.target_os() < 2u8 {
+S0653	std/rt/mem.blood	885	} else if std.os.target_os() == 2u8 {
+S0654	std/rt/slab.blood	58	pub const SLAB_MADV_RELEASE: i32 = if std.os.linux() { 4 } else { 7 };
+S0655	std/rt/slab.blood	197	let got: u64 = if std.os.target() is .Windows {
+S0656	std/rt/slab.blood	201	} else if std.os.target() is .Wasm {
+S0657	std/rt/slab.blood	212	if std.os.target() is .Windows {
+S0658	std/rt/slab.blood	214	} else if !(std.os.target() is .Wasm) {
+S0659	std/rt/slab.blood	353	if std.os.target() is .Wasm { return 0u64 }
+S0660	std/rt/slab.blood	359	if std.os.target() is .Windows {
+S0661	std/rt/slab.blood	430	if std.os.target() is .Windows {
+S0662	std/rt/slab.blood	433	} else if !(std.os.target() is .Wasm) {
+S0663	std/rt/slab.blood	518	if !rt_scrub_enabled() && !(std.os.target() is .Wasm) {
+S0664	std/rt/slab.blood	522	if std.os.target() is .Windows {
+S0665	std/rt/slab.blood	528	} else if !(std.os.target() is .Wasm) {
+S0666	std/rt/str.blood	20	if std.os.target_os() == 3u8 { false }
+S0667	std/rt/str.blood	29	if std.os.target_os() == 3u8 { false }
+S0668	std/rt/str.blood	102	if std.os.target_os() == 3u8 { return str_wasm_alloc(n, site) }
+S0669	std/rt/str.blood	199	if std.os.target_os() == 3u8 { rt_free(data); return }
+S0670	std/rt/str.blood	226	if std.os.target_os() == 3u8 { rt_free(data); return }
+S0671	std/rt/str.blood	505	if std.os.target_os() == 3u8 { rt_free(p) } else { buf_free_bytes(p, std.u64.wrapping_add(cap, BUF_GUARD_BYTES)) }
+S0672	std/rt/str.blood	554	if std.os.target_os() == 3u8 { return str_with_capacity_slow(cap, site) }
+S0673	std/rt/sync.blood	21	@target(os = "linux", os = "macos") fn create(mut tid: u64, attr: std.Option<ThreadPtr>, start: ThreadPtr, arg: ThreadPtr) -> i32 = "pthread_create";
+S0674	std/rt/sync.blood	22	@target(os = "linux", os = "macos") fn detach(tid: ThreadPtr) -> i32 = "pthread_detach";
+S0675	std/rt/sync.blood	25	@target(os = "linux", os = "macos") fn join(tid: ThreadPtr, ret: std.Option<ThreadPtr>) -> i32 = "pthread_join";
+S0676	std/rt/sync.blood	27	@target(os = "linux", os = "macos") fn self_id() -> u64 = "pthread_self";
+S0677	std/rt/sync.blood	28	@target(os = "linux", os = "macos") fn yield_now() -> i32 = "sched_yield";
+S0678	std/rt/sync.blood	29	@target(os = "linux", os = "macos") fn config(name: i32) -> i64 = "sysconf";
+S0679	std/rt/sync.blood	33	@target(os = "linux") fn affinity(pid: i32, bytes: u64, mask: u64) -> i32 = "sched_getaffinity";
+S0680	std/rt/sync.blood	39	@target(os = "linux", os = "macos", os = "windows") fn exit_fatal(code: i32) = "_exit";
+S0681	std/rt/sync.blood	43	@target(os = "linux", os = "macos")
+S0682	std/rt/sync.blood	48	@target(os = "macos") fn set_qos_class(attr: ThreadPtr, qos_class: u32, rel_prio: i32) -> i32 = "pthread_attr_set_qos_class_np";
+S0683	std/rt/sync.blood	55	@target(os = "linux", os = "macos")
+S0684	std/rt/sync.blood	58	@target(os = "windows")
+S0685	std/rt/sync.blood	61	@target(os = "linux", os = "macos", os = "windows")
+S0686	std/rt/sync.blood	64	@target(os = "linux", os = "macos", os = "windows")
+S0687	std/rt/sync.blood	75	if std.os.target_os() == 3u8 { 0u64 } else {
+S0688	std/rt/sync.blood	805	if !std.os.linux() { return 0u64 }
+S0689	std/rt/sync.blood	834	let got: u64 = if std.os.target_os() == 2u8 {
+S0690	std/rt/sync.blood	838	} else if std.os.target_os() == 3u8 {
+S0691	std/rt/sync.blood	854	if std.os.target_os() == 2u8 {
+S0692	std/rt/sync.blood	856	} else if std.os.target_os() != 3u8 {
+S0693	std/rt/sync.blood	926	let raw: u64 = if std.os.target_os() == 2u8 {
+S0694	std/rt/sync.blood	933	} else if std.os.target_os() == 3u8 {
+S0695	std/rt/sync.blood	1044	if std.os.target_os() == 2u8 {
+S0696	std/rt/sync.blood	1046	} else if std.os.target_os() != 3u8 {
+S0697	std/rt/sync.blood	1193	let page0: u64 = if std.os.target() is .Wasm { 0u64 } else { std.rt.atomic_load_at<u64>(root_at(ROOT_POOL_PAGE), std.sync.Ordering.Acquire) };
+S0698	std/rt/sync.blood	1216	if std.os.target_os() != 3u8 && rt_guard_holds(addr) {
+S0699	std/rt/sync.blood	1346	if std.os.target_os() >= 3 || !pool_page_is_real(page) || !pool_narrowed_to_one_on(page) { return () }
+S0700	std/rt/sync.blood	1384	if std.os.target_os() == 2u8 {
+S0701	std/rt/sync.blood	1391	} else if std.os.target_os() == 3u8 {
+S0702	std/rt/sync.blood	1395	let key: i32 = if std.os.linux() { 84i32 } else { 58i32 };
+S0703	std/rt/sync.blood	1690	if !std.os.linux() { return 0 }
+S0704	std/rt/sync.blood	1798	if !std.os.linux() { return 0 }
+S0705	std/rt/sync.blood	2416	let os: u8 = std.os.target_os();
+S0706	std/rt/sync.blood	2515	let os: u8 = std.os.target_os();
+S0707	std/rt/sync.blood	2582	if std.os.target_os() != 2 {
+S0708	std/rt/sync.blood	2673	let rescue_ok: bool = std.os.target_os() < 3u8 && pool_rescue_budget_has_room(eff_budget, cap);
+S0709	std/rt/sync.blood	2804	if std.os.target_os() >= 3 || !pool_page_is_real(page) { return () }
+S0710	std/rt/sync.blood	2824	if std.os.target_os() >= 3 || !pool_page_is_real(page) { return () }
+S0711	std/rt/sync.blood	3119	if std.os.target_os() != 3 {
+S0712	std/rt/sync.blood	4005	if std.os.target_os() != 2u8 { return false }
+S0713	std/rt/sync.blood	4040	if std.os.target_os() >= 2u8 { return false }
+S0714	std/rt/sync.blood	4066	if std.os.target_os() == 2u8 {
+S0715	std/rt/sync.blood	4073	} else if std.os.target_os() == 3u8 {
+S0716	std/rt/sync.blood	4085	if sized && std.os.target_os() == 1u8 {
+S0717	std/rt/sync.blood	4661	if std.os.target_os() == 2u8 {
+S0718	std/rt/sync.blood	5978	let p: u64 = if page != 0u64 || std.os.target_os() == 3u8 {
+S0719	std/rt/sync.blood	6557	if meta == 0u64 || live == 0u64 || std.os.target() is .Wasm { return true }
+S0720	std/rt/sync.blood	6595	if std.os.target() is .Wasm || live == 0u64 { return 0u64 }
+S0721	std/rt/sync.blood	6697	if std.os.target() is .Wasm || page == 0u64 { return 0u64 }
+S0722	std/rt/sync.blood	6926	if live == 0u64 || cell == 0u64 || std.os.target() is .Wasm {
+S0723	std/rt/sync.blood	6941	if live == 0u64 || cell == 0u64 || std.os.target() is .Wasm { return () }
+S0724	std/rt/sync.blood	6963	if live == 0u64 || cell == 0u64 || std.os.target() is .Wasm { return () }
+S0725	std/rt/sync.blood	7050	if std.os.target_os() != 2u8 { pool_yield() } else { pool_spin_pause(8u64) }
+S0726	std/rt/sync.blood	7082	if live == 0u64 || std.os.target() is .Wasm { return () }
+S0727	std/rt/sync.blood	7097	let page: u64 = if std.os.target_os() == 3u8 { 0u64 } else { std.rt.atomic_load_at<u64>(root_at(ROOT_POOL_PAGE), std.sync.Ordering.SeqCst) };
+S0728	std/rt/sync.blood	8066	let page: u64 = if std.os.target() is .Wasm { 0u64 } else { std.rt.atomic_load_at<u64>(root_at(ROOT_POOL_PAGE), std.sync.Ordering.Acquire) };
+S0729	std/rt/sync.blood	8102	let done_page: u64 = if page != 0u64 || std.os.target() is .Wasm { page } else { std.rt.atomic_load_at<u64>(root_at(ROOT_POOL_PAGE), std.sync.Ordering.Acquire) };
+S0730	std/rt/sync.blood	8312	if std.os.target_os() == 3u8 || std.perf.steps() != 0u64 { return block_token_none() }
+S0731	std/rt/sync.blood	8416	if std.os.target_os() == 3u8 || std.perf.steps() != 0u64 { return () }
+S0732	std/rt/sync.blood	8762	if std.os.target_os() != 3u8 {
+S0733	std/rt/sync.blood	8840	if std.os.target() is .Wasm { return () }
+S0734	std/rt/sync.blood	8883	&& !(std.os.target() is .Wasm)
+S0735	std/rt/sync.blood	9358	if std.os.target_os() != 2u8 { pool_yield() } else { pool_spin_pause(8u64) }
+S0736	std/rt/sync.blood	9580	} else if !(std.os.target() is .Wasm) && page != 0u64 {
+S0737	std/rt/sync.blood	9602	if !(std.os.target() is .Wasm) { unwind_runs_at(node, page) }
+S0738	std/rt/sync.blood	9603	if !(std.os.target() is .Wasm) && page != 0u64 {
+S0739	std/rt/sync.blood	9623	if std.os.target_os() != 3u8 && page != 0u64 && (tls_get(TLS_FLAGS) & BLK_WORKER_BIT) == 0u64 {
+S0740	std/rt/sync.blood	9654	let page: u64 = if std.os.target() is .Wasm { 0u64 } else { std.rt.atomic_load_at<u64>(root_at(ROOT_POOL_PAGE), std.sync.Ordering.Acquire) };
+S0741	std/rt/sys.blood	19	if std.os.target_os() == 2u8 {
+S0742	std/rt/sys.blood	38	if std.os.target_os() == 2u8 {
+S0743	std/rt/sys.blood	52	} else if std.os.target_os() == 1u8 {
+S0744	std/rt/sys.blood	74	pub const std.rt.MAP_ANON: i32 = if std.os.linux() { 0x20 } else { 0x1000 };
+S0745	std/rt/sys.blood	83	pub const std.rt.MAP_NORESERVE: i32 = if std.os.linux() { 0x4000 } else { 0x0040 };
+S0746	std/rt/sys.blood	92	if std.os.target_os() == 2u8 { return 0i64 }
+S0747	std/rt/sys.blood	93	if std.os.target_os() == 3u8 { return 0i64 }
+S0748	std/rt/term_exit/abi.blood	59	priv const TE_SA_SIGINFO: i32 = if std.os.linux() { 0x4i32 } else { 0x40i32 };
+S0749	std/rt/term_exit/abi.blood	61	priv const TE_F_DUPFD_CLOEXEC: i32 = if std.os.linux() { 1030i32 } else { 67i32 };
+S0750	std/rt/term_exit/abi.blood	113	@target(os: "linux", os: "macos")
+S0751	std/rt/term_exit/abi.blood	115	@target(os: "linux") fn linux_errno() -> Option<ThErrnoPtr> = "__errno_location";
+S0752	std/rt/term_exit/abi.blood	116	@target(os: "macos") fn darwin_errno() -> Option<ThErrnoPtr> = "__error";
+S0753	std/rt/term_exit/abi.blood	128	@target(os: "linux") fn linux_cfgetispeed(mode: std.sys.TtyMode) -> u32 = "cfgetispeed";
+S0754	std/rt/term_exit/abi.blood	129	@target(os: "linux") fn linux_cfgetospeed(mode: std.sys.TtyMode) -> u32 = "cfgetospeed";
+S0755	std/rt/term_exit/abi.blood	130	@target(os: "macos") fn darwin_cfgetispeed(mode: std.sys.TtyMode) -> u64 = "cfgetispeed";
+S0756	std/rt/term_exit/abi.blood	131	@target(os: "macos") fn darwin_cfgetospeed(mode: std.sys.TtyMode) -> u64 = "cfgetospeed";
+S0757	std/rt/term_exit/abi.blood	132	@target(os: "linux") fn linux_sigaction(sig: i32, act: Option<std.os.LinuxSigaction>, mut old: std.os.LinuxSigaction) -> i32 = "sigaction";
+S0758	std/rt/term_exit/abi.blood	133	@target(os: "macos") fn darwin_sigaction(sig: i32, act: Option<std.os.DarwinSigaction>, mut old: std.os.DarwinSigaction) -> i32 = "sigaction";
+S0759	std/rt/term_exit/abi.blood	153	@target(os: "linux", os: "macos")
+S0760	std/rt/term_exit/abi.blood	157	@target(os: "linux") fn ioctl_sock(fd: i32, request: u64, ...mut value: std.os.SockValue) -> i32 = "ioctl";
+S0761	std/rt/term_exit/abi.blood	158	@target(os: "linux") fn sigtimedwait(set: std.sys.SigSet, info: u64, timeout: std.os.Timespec) -> i32 = "sigtimedwait";
+S0762	std/rt/term_exit/abi.blood	159	@target(os: "macos") fn sigwait(set: std.sys.SigSet, mut sig: i32) -> i32 = "sigwait";
+S0763	std/rt/term_exit/abi.blood	164	@target(os: "linux", os: "macos")
+S0764	std/rt/term_exit/abi.blood	175	if std.os.target_os() == 0u8 {
+S0765	std/rt/term_exit/abi.blood	180	} else if std.os.target_os() == 1u8 {
+S0766	std/rt/term_exit/abi.blood	226	if std.os.target_os() == 0u8 {
+S0767	std/rt/term_exit/abi.blood	265	if std.os.target_os() == 0u8 {
+S0768	std/rt/term_exit/abi.blood	297	if std.os.target_os() == 1u8 { set.words[0] & 0xFFFF_FFFFu64 } else { set.words[0] }
+S0769	std/rt/term_exit/abi.blood	321	if std.os.target_os() == 0u8 {
+S0770	std/rt/term_exit/abi.blood	331	} else if std.os.target_os() == 1u8 {
+S0771	std/rt/term_exit/abi.blood	348	if std.os.target_os() == 0u8 {
+S0772	std/rt/term_exit/abi.blood	355	} else if std.os.target_os() == 1u8 {
+S0773	std/rt/term_exit/abi.blood	371	if std.os.target_os() == 0u8 {
+S0774	std/rt/term_exit/abi.blood	384	} else if std.os.target_os() == 1u8 {
+S0775	std/rt/term_exit/abi.blood	402	if std.os.target_os() == 0u8 {
+S0776	std/rt/term_exit/abi.blood	416	} else if std.os.target_os() == 1u8 {
+S0777	std/rt/term_exit/abi.blood	486	if std.os.target_os() == 0u8 {
+S0778	std/rt/term_exit/abi.blood	500	} else if std.os.target_os() == 1u8 {
+S0779	std/rt/term_exit/abi.blood	523	if had || std.os.target_os() >= 2u8 { return }
+S0780	std/rt/term_exit/abi.blood	524	if std.os.target_os() == 0u8 {
+S0781	std/rt/term_exit/abi.blood	532	} else if std.os.target_os() == 1u8 {
+S0782	std/rt/term_exit/api.blood	13	if std.os.target_os() >= 2u8 { return }
+S0783	std/rt/term_exit/api.blood	28	if std.os.target_os() >= 2u8 { return std.os.ENOSYS }
+S0784	std/rt/term_exit/api.blood	90	if std.os.target_os() >= 2u8 { return std.os.ENOSYS }
+S0785	std/rt/term_exit/api.blood	186	if std.os.target_os() >= 2u8 { return (std.os.ENOSYS, 0u64) }
+S0786	std/rt/term_exit/api.blood	628	if std.os.target_os() >= 2u8 { return std.os.ENOSYS }
+S0787	std/rt/term_exit/api.blood	643	if std.os.target_os() >= 2u8 { return std.os.ENOSYS }
+S0788	std/rt/term_exit/api.blood	654	if std.os.target_os() >= 2u8 { return 0i32 }
+S0789	std/rt/term_exit/api.blood	660	if std.os.target_os() >= 2u8 { return 0i32 }
+S0790	std/rt/term_exit/api.blood	667	if std.os.target_os() >= 2u8 { return std.os.ENOSYS }
+S0791	std/rt/term_exit/api.blood	678	if std.os.target_os() >= 2u8 { return 0i32 }
+S0792	std/rt/term_exit/api.blood	685	if std.os.target_os() >= 2u8 { return std.os.ENOSYS }
+S0793	std/rt/term_exit/api.blood	725	if std.os.target_os() >= 2u8 { return (0i64, 0i32) }
+S0794	std/rt/term_exit/api.blood	779	if std.os.target_os() >= 2u8 { return (0i64, 0i32) }
+S0795	std/rt/term_exit/api.blood	850	if std.os.target_os() >= 2u8 { return std.os.ENOSYS }
+S0796	std/rt/term_exit/api.blood	862	if std.os.target_os() >= 2u8 { return std.os.ENOSYS }
+S0797	std/rt/term_exit/api.blood	875	if std.os.target_os() >= 2u8 || fd < 0i32 { return 0i32 }
+S0798	std/rt/term_exit/api.blood	894	if std.os.target_os() >= 2u8 { return std.os.ENOSYS }
+S0799	std/rt/term_exit/api.blood	1010	if std.os.target_os() >= 2u8 { return 0i32 }
+S0800	std/rt/term_exit/api.blood	1019	if std.os.target_os() >= 2u8 { return 0i32 }
+S0801	std/rt/term_exit/api.blood	1028	if std.os.target_os() >= 2u8 || fd < 0i32 { return 0i32 }
+S0802	std/rt/term_exit/api.blood	1038	if std.os.target_os() >= 2u8 { return 0i32 }
+S0803	std/rt/term_exit/api.blood	1071	if std.os.target_os() >= 2u8 || fd < 0i32 { return 0i32 }
+S0804	std/rt/term_exit/api.blood	1090	if std.os.target_os() >= 2u8 || (fd < 0i32 && extra_fd < 0i32) { return 0i32 }
+S0805	std/rt/term_exit/host.blood	43	pub const TH_EOPNOTSUPP: i32 = if std.os.linux() { 95i32 } else { 102i32 };
+S0806	std/rt/term_exit/host.blood	45	pub const TH_TCIFLUSH: i32 = if std.os.linux() { 0i32 } else { 1i32 };
+S0807	std/rt/term_exit/host.blood	47	pub const TH_SA_RESTART: i32 = if std.os.linux() { 0x1000_0000i32 } else { 0x0002i32 };
+S0808	std/rt/term_exit/host.blood	135	@target(os = "linux", os = "macos")
+S0809	std/rt/term_exit/host.blood	137	@target(os = "linux") fn linux_errno() -> Option<ThErrnoPtr> = "__errno_location";
+S0810	std/rt/term_exit/host.blood	138	@target(os = "macos") fn darwin_errno() -> Option<ThErrnoPtr> = "__error";
+S0811	std/rt/term_exit/host.blood	143	@target(os = "linux", os = "macos")
+S0812	std/rt/term_exit/host.blood	151	@target(os = "linux", os = "macos")
+S0813	std/rt/term_exit/host.blood	163	@target(os = "linux")
+S0814	std/rt/term_exit/host.blood	175	@target(os = "macos")
+S0815	std/rt/term_exit/host.blood	217	if std.os.target_os() < 2u8 {
+S0816	std/rt/term_exit/host.blood	292	if std.os.target_os() >= 2u8 { return 0u64 }
+S0817	std/rt/term_exit/host.blood	321	let ptr_opt: Option<ThErrnoPtr> = if std.os.target_os() == 0u8 {
+S0818	std/rt/term_exit/host.blood	323	} else if std.os.target_os() == 1u8 {
+S0819	std/rt/term_exit/host.blood	452	if std.os.target_os() < 2u8 && kq >= 0i32 {
+S0820	std/rt/term_exit/host.blood	506	if std.os.target_os() != 0u8 {
+S0821	std/rt/term_exit/host.blood	507	if std.os.target_os() != 1u8 { return }
+S0822	std/rt/term_exit/host.blood	514	let errno_ptr: Option<ThErrnoPtr> = if std.os.target_os() == 0u8 {
+S0823	std/rt/term_exit/host.blood	516	} else if std.os.target_os() == 1u8 {
+S0824	std/rt/term_exit/host.blood	544	if std.os.target_os() >= 2u8 { return std.os.ENOSYS }
+S0825	std/rt/term_exit/host.blood	574	if std.os.target_os() >= 2u8 { return }
+S0826	std/rt/term_exit/host.blood	587	if std.os.target_os() >= 2u8 { return std.os.ENOSYS }
+S0827	std/rt/term_exit/host.blood	609	let sig_err: i32 = if std.os.target_os() == 0u8 {
+S0828	std/rt/term_exit/host.blood	632	} else if std.os.target_os() == 1u8 {
+S0829	std/rt/term_exit/host.blood	676	if std.os.target_os() >= 2u8 { return }
+S0830	std/rt/term_exit/host.blood	690	if std.os.target_os() == 0u8 {
+S0831	std/rt/term_exit/host.blood	704	} else if std.os.target_os() == 1u8 {
+S0832	std/rt/term_exit/host.blood	731	if std.os.target_os() >= 2u8 { return -std.os.ENOSYS }
+S0833	std/rt/term_exit/host.blood	735	let ready: i32 = if std.os.target_os() == 0u8 {
+S0834	std/rt/term_exit/host.blood	748	} else if std.os.target_os() == 1u8 {
+S0835	std/rt/term_exit/host.blood	769	if std.os.target_os() >= 2u8 || fd < 0i32 { return false }
+S0836	std/rt/term_exit/host.blood	779	if std.os.target_os() != 1u8 { return 0i32 }
+S0837	std/rt/term_exit/host.blood	795	if std.os.target_os() != 1u8 {
+S0838	std/rt/term_exit/host.blood	932	if std.os.target_os() >= 2u8 { return 0i32 }
+S0839	std/rt/term_exit/host.blood	951	if std.os.target_os() >= 2u8 { return -std.os.ENOSYS }
+S0840	std/rt/term_exit/host.blood	952	if std.os.target_os() == 1u8 && base != 0u64 {
+S0841	std/rt/term_exit/host.blood	999	if std.os.target_os() >= 2u8 { return -std.os.ENOSYS }
+S0842	std/rt/term_exit/host.blood	1001	if std.os.target_os() == 1u8 && base == 0u64 {
+S0843	std/rt/term_exit/host.blood	1049	if had || std.os.target_os() >= 2u8 { return }
+S0844	std/rt/term_exit/host.blood	1050	if std.os.target_os() == 0u8 {
+S0845	std/rt/term_exit/host.blood	1060	} else if std.os.target_os() == 1u8 {
+S0846	std/rt/term_exit/host.blood	1085	if std.os.target_os() >= 2u8 { return (0u64, -std.os.ENOSYS, TH_WAKE_CLOSED) }
+S0847	std/rt/term_exit/host.blood	1193	if std.os.target_os() >= 2u8 { return TH_WAKE_CLOSED }
+S0848	std/rt/term_exit/host.blood	1217	if std.os.target_os() == 1u8 {
+S0849	std/rt/term_exit/host.blood	1266	if std.os.target_os() >= 2u8 { return () }
+S0850	std/rt/term_exit/host.blood	1302	if std.os.target_os() >= 2u8 { return (std.os.TermWakeHandle.inert(), -std.os.ENOSYS) }
+S0851	std/rt/term_exit/host.blood	1339	if std.os.target_os() >= 2u8 { return 0i32 }
+S0852	std/rt/term_exit/host.blood	1362	if std.os.target_os() != 0u8 {
+S0853	std/rt/term_exit/host.blood	1363	if std.os.target_os() != 1u8 { return 0i32 }
+S0854	std/rt/term_exit/host.blood	1371	let errno_ptr: Option<ThErrnoPtr> = if std.os.target_os() == 0u8 {
+S0855	std/rt/term_exit/host.blood	1373	} else if std.os.target_os() == 1u8 {
+S0856	std/rt/term_exit/host.blood	1420	if std.os.target_os() >= 2u8 { return 0i32 }
+S0857	std/rt/term_exit/host.blood	1425	if std.os.target_os() == 1u8 {
+S0858	std/rt/term_exit/host.blood	1446	if std.os.target_os() >= 2u8 { return 0i32 }
+S0859	std/rt/term_exit/host.blood	1457	if std.os.target_os() >= 2u8 { return -std.os.ENOSYS }
+S0860	std/rt/term_exit/host.blood	1479	if std.os.target_os() >= 2u8 { return -std.os.ENOSYS }
+S0861	std/rt/term_exit/host.blood	1491	if std.os.target_os() >= 2u8 { return -std.os.ENOSYS }
+S0862	std/rt/term_exit/host.blood	1537	if std.os.target_os() >= 2u8 { return -std.os.ENOSYS }
+S0863	std/rt/term_exit/host.blood	1544	if std.os.target_os() >= 2u8 { return -std.os.ENOSYS }
+S0864	std/rt/term_exit/host.blood	1552	if std.os.target_os() >= 2u8 { return -std.os.ENOSYS }
+S0865	std/rt/term_exit/host.blood	1562	if std.os.target_os() >= 2u8 { return -std.os.ENOSYS }
+S0866	std/rt/term_exit/host.blood	1573	if std.os.target_os() >= 2u8 { fail std.os.Errno { code: std.os.ENOSYS } }
+S0867	std/rt/term_exit/host.blood	1589	if std.os.target_os() >= 2u8 { return -std.os.ENOSYS.to_i64() }
+S0868	std/rt/term_exit/host.blood	1614	if std.os.target_os() >= 2u8 { return -std.os.ENOSYS.to_i64() }
+S0869	std/rt/term_exit/io.blood	12	if std.os.target_os() >= 2u8 { return }
+S0870	std/rt/term_exit/io.blood	19	if std.os.target_os() >= 2u8 { return -1i64 }
+S0871	std/rt/term_exit/io.blood	38	if std.os.target_os() >= 2u8 { return }
+S0872	std/rt/term_exit/io.blood	292	if std.os.target_os() >= 2u8 { return (0i32, false) }
+S0873	std/rt/term_exit/io.blood	318	if std.os.target_os() >= 2u8 { return -1i32 }
+S0874	std/rt/term_exit/io.blood	330	if std.os.target_os() >= 2u8 { return 0i32 }
+S0875	std/rt/term_exit/io.blood	396	if std.os.target_os() >= 2u8 { return (false, true, std.os.ENOSYS) }
+S0876	std/rt/term_exit/io.blood	546	if std.os.target_os() >= 2u8 { return (std.os.ENOSYS, 0u64) }
+S0877	std/rt/term_exit/io.blood	621	if std.os.target_os() >= 2u8 { return }
+S0878	std/rt/term_exit/io.blood	659	if std.os.target_os() >= 2u8 { return }
+S0879	std/rt/term_exit/io.blood	674	if std.os.target_os() >= 2u8 { return std.os.ENOSYS }
+S0880	std/rt/term_exit/io.blood	713	if std.os.target_os() >= 2u8 { return (std.os.ENOSYS, false, false) }
+S0881	std/rt/term_exit/signal.blood	13	if std.os.target_os() >= 2u8 { return }
+S0882	std/rt/term_exit/signal.blood	116	if std.os.target_os() >= 2u8 { return 0i32 }
+S0883	std/rt/term_exit/signal.blood	139	if std.os.target_os() >= 2u8 { return false }
+S0884	std/rt/term_exit/signal.blood	168	if std.os.target_os() >= 2u8 { return }
+S0885	std/rt/term_exit/signal.blood	183	if std.os.target_os() >= 2u8 { return }
+S0886	std/rt/term_exit/signal.blood	549	@target(os: "linux", os: "macos")
+S0887	std/rt/term_exit/signal.blood	553	if std.os.target_os() >= 2u8 { return }
+S0888	std/rt/term_exit/signal.blood	571	@target(os: "linux", os: "macos")
+S0889	std/rt/term_exit/signal.blood	575	if std.os.target_os() >= 2u8 { return }
+S0890	std/rt/term_exit/signal.blood	585	if std.os.target_os() >= 2u8 { return false }
+S0891	std/rt/term_exit/signal.blood	748	if std.os.target_os() >= 2u8 { return }
+S0892	std/rt/term_exit/signal.blood	817	if std.os.target_os() >= 2u8 { return }
+S0893	std/rt/term_exit/signal.blood	853	if std.os.target_os() >= 2u8 { return }

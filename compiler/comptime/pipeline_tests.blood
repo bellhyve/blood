@@ -176,7 +176,7 @@ test "comptime_fold_const folds pure arith, strings, target-os, signed switch, b
     assert comptime_fold_const(m, 18u32, .Some(2u8), mut h) is .None
     assert comptime_fold_const(m, 19u32, .Some(2u8), mut h) is .Some(.Bits { bits: 77u64 })
     // Out-of-range target_os, already-baked entry, and non-canonical signed switch case all decline.
-    assert comptime_fold_const(m, 12u32, .Some(4u8), mut h) is .None
+    assert comptime_fold_const(m, 12u32, .Some(5u8), mut h) is .None
     assert comptime_fold_const(m, 14u32, .Some(2u8), mut h) is .None
     let sw_bad = pt_fn(20u32, [pt_inst(.Const { dst: 0u32, value: .Scalar { scalar: .I8, bits: 255u64 } })], [2u32, 0u32, 0u32], 1u32, 0u32)
     sw_bad.blocks[0].term = .Switch { discr: 0u32, discr_ty: .I8, cases: [compiler.BirSwitchCase { case: 255u64, block: 1u32 }], default_bb: 2u32 }
@@ -801,7 +801,7 @@ test "comptime_prepare_derive_in answers ColdMiss for an uncached library unless
 
 /// The read-only probe names `wk_dir()` exactly, so a cache the worker filled is the one it reads.
 test "wk_dir_path names the directory wk_dir creates" {
-    if std.os.target_os() > 2u8 { return }
+    if std.os.target() is .Wasm { return }
     let d: str = provide { std.os.Libc } { wk_dir()? }
     assert wk_dir_path() == Option.Some(d)
 }
@@ -1010,7 +1010,7 @@ test "LoadLibFault classifies every variant, round-trips, and matches producers"
 
         assert wk_open_pinned_lib("not-a-cache-path") == .Err(.PathOutsideCache)
 
-        if std.os.target_os() <= 1 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             let .Some(libs) = wk_libs_dir() else { assert false; return }
             let ext = wk_lib_ext()
             let tag = "llf-${std.os.current_pid()}-${std.rt.monotonic_ns()}"
@@ -2229,7 +2229,7 @@ test "fallible derive entry compiles and executes natively with VM parity (c133)
         assert comptime_prepare_derive_in(Mode.Diff, m0, syms0, tgt, false, true) is PreparedDeriveState.Failed
         return
     }
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, TestWkSys, std.sys.ProcSys, std.sys.SystemEnv, std.sys.SystemProcess } {
         let dir = wk_dir()?
         let sock = "$dir/c133-${std.os.current_pid()}-${std.rt.monotonic_ns()}.sock"
@@ -2380,20 +2380,20 @@ test "ct_unbake_node_in enforces CT_FOLD_MAX_UNBAKE_DEPTH across DAG reuse and L
 }
 
 priv extern service CtTestUnsetenv {
-    @target(os: "linux", os: "macos")
+    @target(os: "linux", os: "macos", os: "freebsd")
     fn unsetenv(name: str) -> i32 = "unsetenv"
 }
 
 priv fn ct_test_unsetenv(name: str) needs { std.os.Libc } {
     if std.os.target_os() == 2u8 {
         blood.drive_core.host_setenv(name, "")
-    } else if std.os.target_os() < 2u8 {
+    } else if std.os.target() is .Linux | .MacOs | .FreeBsd {
         provide { CtTestUnsetenv } { let _ = CtTestUnsetenv.unsetenv(name) }
     }
 }
 
 test "el_clang_cmd strips NATIVE_SCRUBBED_ENV via blood.emit.native_cc_env" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let dir = std.os.temp_dir("/tmp", "blood-ct-scrub")?
         defer { std.os.remove_all(dir) ?? () }

@@ -3179,7 +3179,7 @@ test "K2 frozen test host object cache reuses db k2-objects or ambient cache rea
         // Neither $db/k2-objects nor ambient cache exists yet.
         assert k2_test_host_obj_cache(base_h, false) is .None
         assert k2_test_host_obj_cache(no_db_h, false) is .None
-        if std.os.target_os() < 2u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             let real_target = "$dir/real-target"
             std.os.mkdir_all(real_target.clone())?
             kf_make_symlink(real_target.clone(), "$probe_db/k2-objects")?
@@ -3195,7 +3195,7 @@ test "K2 frozen test host object cache reuses db k2-objects or ambient cache rea
         assert k2_test_host_obj_cache(base_h, false) == .Some(ambient.clone())
         assert k2_test_host_obj_cache(no_db_h, false) == .Some(ambient.clone())
         assert k2_test_host_obj_cache(base_h, true) is .None
-        if std.os.target_os() < 2u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             let real_target2 = "$dir/real-target-2"
             std.os.mkdir_all(real_target2.clone())?
             kf_make_symlink(real_target2, "$probe_db/k2-objects")?

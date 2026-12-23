@@ -13,7 +13,7 @@ pub const std.os.AF_UNIX: i32 = 1;
 
 /// Longest pathname a Unix-domain `sockaddr_un` carries with its trailing NUL: `107` on Linux
 /// (`sun_path[108]`) and `103` on macOS (`sun_path[104]`); `0` on unsupported targets.
-pub const std.os.UNIX_PATH_MAX: u64 = match std.os.target() { .Linux => 107, .MacOs => 103, .Windows | .Wasm => 0 };
+pub const std.os.UNIX_PATH_MAX: u64 = match std.os.target() { .Linux => 107, .MacOs | .FreeBsd => 103, .Windows | .Wasm => 0 };
 
 /// Linux `SO_PEERCRED` (`<sys/socket.h>`): the kernel's `struct ucred` peer credentials.
 priv const UNIX_SO_PEERCRED: i32 = 17;
@@ -24,7 +24,7 @@ priv const UNIX_UCRED_LEN: u32 = 12;
 priv const UNIX_SO_ACCEPTCONN: i32 = 30;
 
 /// Peer identity of a connected Unix-domain socket: the PID (Linux `SO_PEERCRED`; `None` on
-/// Darwin, whose `getpeereid` does not report it) and effective uid and gid the kernel reports.
+/// Darwin and FreeBSD, whose `getpeereid` does not report it) and effective uid and gid the kernel reports.
 @derive(std.Eq, std.Show, Copy)
 pub struct std.os.UnixPeer {
     priv pid: Option<i32>,
@@ -32,7 +32,7 @@ pub struct std.os.UnixPeer {
     priv gid: u32,
 }
 
-/// The peer's process ID on Linux (`SO_PEERCRED`), or `None` on Darwin (`getpeereid` does not
+/// The peer's process ID on Linux (`SO_PEERCRED`), or `None` on BSD (`getpeereid` does not
 /// report it).
 @inline
 pub fn std.os.UnixPeer.pid(peer: std.os.UnixPeer) -> Option<i32> {
@@ -52,7 +52,7 @@ pub fn std.os.UnixPeer.gid(peer: std.os.UnixPeer) -> u32 {
 }
 
 /// One Unix-domain address as the kernel reads it: `sockaddr_un` bytes in a Linux-sized
-/// 110-byte buffer. Darwin fills its 106-byte `sun_len` + `sun_family` + `sun_path[104]` prefix
+/// 110-byte buffer. Darwin and FreeBSD fill its 106-byte `sun_len` + `sun_family` + `sun_path[104]` prefix
 /// and passes that shorter length; Linux fills `sun_family` at 0 and `sun_path` at 2. Passed by
 /// pointer to `bind`/`connect` with the exact address length.
 @derive(Copy)
@@ -74,14 +74,14 @@ priv struct UnixFdPair {
 /// [[UnixFdPair]], `geteuid`/`getegid` report effective process identity, and Darwin's
 /// `getpeereid` reports the peer uid/gid. POSIX-only: every caller returns before touching the
 /// service on Windows and Wasm.
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv shareable extern service UnixSys {
     fn bind_unix(fd: i32, addr: UnixAddress, len: u32) -> i32 fails { std.os.Errno } = "bind";
     fn connect_unix(fd: i32, addr: UnixAddress, len: u32) -> i32 fails { std.os.Errno } = "connect";
     fn socketpair_unix(domain: i32, kind: i32, protocol: i32, mut fds: UnixFdPair) -> i32 fails { std.os.Errno } = "socketpair";
     fn geteuid() -> u32 = "geteuid";
     fn getegid() -> u32 = "getegid";
-    @target(os: "macos")
+    @target(os: "macos", os: "freebsd")
     fn getpeereid(fd: i32, mut uid: u32, mut gid: u32) -> i32 fails { std.os.Errno } = "getpeereid";
 }
 
@@ -108,7 +108,7 @@ priv fn unix_path_ok(path: str) fails { std.os.Errno } {
 /// The kernel address for `path`, already validated by [[unix_path_ok]].
 priv fn unix_address_of(path: str) -> UnixAddress {
     let addr: UnixAddress = UnixAddress { bytes: [0; 110] }
-    if std.os.target() is .MacOs {
+    if std.os.target() is .MacOs | .FreeBsd {
         addr.bytes[0] = (3 + path.len).to_u8()
         addr.bytes[1] = std.os.AF_UNIX.to_u8()
     } else {
@@ -130,7 +130,7 @@ priv fn unix_addr_len(path_len: u64) -> u32 {
 /// An `AF_UNIX` `SOCK_STREAM` descriptor, non-inheritable (`SOCK_CLOEXEC` atomically on Linux,
 /// `FD_CLOEXEC` on Darwin) and `SO_NOSIGPIPE` on Darwin. The caller owns it.
 priv fn unix_socket() -> std.os.Fd needs { std.os.Libc } fails { std.os.Errno } {
-    if !(std.os.target() is .Linux | .MacOs) { fail std.os.Errno { code: std.os.ENOSYS } }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { fail std.os.Errno { code: std.os.ENOSYS } }
     let ty: i32 = std.os.SOCK_STREAM | std.os.SOCK_CLOEXEC
     let raw: i32 = loop {
         let got: std.os.Attempt<i32> = try {
@@ -159,7 +159,7 @@ priv fn unix_socket() -> std.os.Fd needs { std.os.Libc } fails { std.os.Errno } 
 
 /// `bind(2)` on a Unix-domain socket, retrying `EINTR`.
 priv fn unix_bind_raw(raw: i32, addr: UnixAddress, len: u32) needs { std.os.Libc } fails { std.os.Errno } {
-    if !(std.os.target() is .Linux | .MacOs) { fail std.os.Errno { code: std.os.ENOSYS } }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { fail std.os.Errno { code: std.os.ENOSYS } }
     loop {
         let got: std.os.Attempt<()> = try {
             let _ = provide { UnixSys } { UnixSys.bind_unix(raw, addr, len)? }
@@ -173,7 +173,7 @@ priv fn unix_bind_raw(raw: i32, addr: UnixAddress, len: u32) needs { std.os.Libc
 
 /// `listen(2)` on a Unix-domain socket, retrying `EINTR`.
 priv fn unix_listen_raw(raw: i32, backlog: i32) needs { std.os.Libc } fails { std.os.Errno } {
-    if !(std.os.target() is .Linux | .MacOs) { fail std.os.Errno { code: std.os.ENOSYS } }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { fail std.os.Errno { code: std.os.ENOSYS } }
     loop {
         let got: std.os.Attempt<()> = try {
             let _ = std.os.Libc.listen(raw, backlog)?
@@ -188,7 +188,7 @@ priv fn unix_listen_raw(raw: i32, backlog: i32) needs { std.os.Libc } fails { st
 /// `connect(2)` on a Unix-domain socket, retrying `EINTR`; `EISCONN` means an interrupted
 /// attempt already connected the socket.
 priv fn unix_connect_raw(fd: std.os.Fd, addr: UnixAddress, len: u32) needs { std.os.Libc } fails { std.os.Errno } {
-    if !(std.os.target() is .Linux | .MacOs) { fail std.os.Errno { code: std.os.ENOSYS } }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { fail std.os.Errno { code: std.os.ENOSYS } }
     let raw: i32 = fd.borrow().raw_fd()
     loop {
         let got: std.os.Attempt<()> = try {
@@ -211,7 +211,7 @@ priv fn unix_connect_raw(fd: std.os.Fd, addr: UnixAddress, len: u32) needs { std
 /// and `path` is never unlinked (existing entries fail `EADDRINUSE`). The caller unlinks `path`
 /// when done.
 pub fn std.os.unix_listen(path: str, backlog: i32) -> std.os.Fd needs { std.os.Libc } fails { std.os.Errno } {
-    if !(std.os.target() is .Linux | .MacOs) { fail std.os.Errno { code: std.os.ENOSYS } }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { fail std.os.Errno { code: std.os.ENOSYS } }
     unix_path_ok(path)?
     let addr: UnixAddress = unix_address_of(path)
     let addr_len: u32 = unix_addr_len(path.len)
@@ -232,7 +232,7 @@ pub fn std.os.unix_listen(path: str, backlog: i32) -> std.os.Fd needs { std.os.L
 }
 
 priv fn unix_connect_with(path: str, nonblocking: bool) -> std.os.Fd needs { std.os.Libc } fails { std.os.Errno } {
-    if !(std.os.target() is .Linux | .MacOs) { fail std.os.Errno { code: std.os.ENOSYS } }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { fail std.os.Errno { code: std.os.ENOSYS } }
     unix_path_ok(path)?
     let addr: UnixAddress = unix_address_of(path)
     let addr_len: u32 = unix_addr_len(path.len)
@@ -270,7 +270,7 @@ pub fn std.os.unix_connect_nonblocking(path: str) -> std.os.Fd needs { std.os.Li
 }
 
 priv fn unix_pair_with(nonblocking: bool) -> (std.os.Fd, std.os.Fd) needs { std.os.Libc } fails { std.os.Errno } {
-    if !(std.os.target() is .Linux | .MacOs) { fail std.os.Errno { code: std.os.ENOSYS } }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { fail std.os.Errno { code: std.os.ENOSYS } }
     let nb_flag: i32 = if nonblocking { std.os.SOCK_NONBLOCK } else { 0 }
     let ty: i32 = std.os.SOCK_STREAM | std.os.SOCK_CLOEXEC | nb_flag
     let raw: UnixFdPair = loop {
@@ -331,7 +331,7 @@ pub fn std.os.unix_pair_nonblocking() -> (std.os.Fd, std.os.Fd) needs { std.os.L
 /// and `SO_NOSIGPIPE` on Darwin; the accepted descriptor closes if setup fails. Fails `ENOSYS`
 /// on Windows/Wasm.
 pub fn std.os.unix_accept(listener: std.os.Fd) -> std.os.Fd needs { std.os.Libc } fails { std.os.Errno } {
-    if !(std.os.target() is .Linux | .MacOs) { fail std.os.Errno { code: std.os.ENOSYS } }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { fail std.os.Errno { code: std.os.ENOSYS } }
     let fd: std.os.Fd = accept_posix_fd(listener.borrow().raw_fd(), 128, false)?
     if std.os.target() is .MacOs {
         let setup_err: Option<i32> = try {
@@ -349,10 +349,10 @@ pub fn std.os.unix_accept(listener: std.os.Fd) -> std.os.Fd needs { std.os.Libc 
 }
 
 /// The peer's PID, effective uid and gid on connected Unix-domain socket `fd`: an exact 12-byte
-/// `getsockopt(SO_PEERCRED)` `ucred` on Linux and `getpeereid(2)` on Darwin (where `pid` is
+/// `getsockopt(SO_PEERCRED)` `ucred` on Linux and `getpeereid(2)` on Darwin and FreeBSD (where `pid` is
 /// `None`). Fails `ENOTCONN` for an unconnected or listening socket and `ENOSYS` on Windows/Wasm.
 pub fn std.os.unix_peer(fd: std.os.Fd) -> std.os.UnixPeer needs { std.os.Libc } fails { std.os.Errno } {
-    if !(std.os.target() is .Linux | .MacOs) { fail std.os.Errno { code: std.os.ENOSYS } }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { fail std.os.Errno { code: std.os.ENOSYS } }
     let raw: i32 = fd.borrow().raw_fd()
     if std.os.target() is .Linux {
         if std.os.get_option(fd, std.os.SOL_SOCKET, UNIX_SO_ACCEPTCONN)? != 0 {
@@ -397,22 +397,22 @@ pub fn std.os.unix_peer(fd: std.os.Fd) -> std.os.UnixPeer needs { std.os.Libc } 
     }
 }
 
-/// Returns the calling process's effective user ID on Linux and macOS (`geteuid(2)`, which POSIX
+/// Returns the calling process's effective user ID on Linux, macOS, and FreeBSD (`geteuid(2)`, which POSIX
 /// specifies never fails), or `None` on Windows and Wasm. Returns `Option<u32>` instead of `0` on
 /// unsupported targets so callers cannot mistake Windows or Wasm for `root` (`uid 0`).
 pub fn std.os.current_euid() -> Option<u32> {
-    if std.os.target() is .Linux | .MacOs {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         .Some(provide { UnixSys } { UnixSys.geteuid() })
     } else {
         .None
     }
 }
 
-/// Returns the calling process's effective group ID on Linux and macOS (`getegid(2)`, which POSIX
+/// Returns the calling process's effective group ID on Linux, macOS, and FreeBSD (`getegid(2)`, which POSIX
 /// specifies never fails), or `None` on Windows and Wasm. Returns `Option<u32>` instead of `0` on
 /// unsupported targets so callers cannot mistake Windows or Wasm for `root` (`gid 0`).
 pub fn std.os.current_egid() -> Option<u32> {
-    if std.os.target() is .Linux | .MacOs {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         .Some(provide { UnixSys } { UnixSys.getegid() })
     } else {
         .None

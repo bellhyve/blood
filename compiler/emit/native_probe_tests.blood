@@ -789,7 +789,7 @@ test "a header new in an existing empty subdirectory shadows a system header, an
 
 test "forwarded two-arg Clang flags never hide an @file, swallow the flag after them, or read as a search root" {
     provide { std.os.Libc } {
-        if std.os.target_os() >= 2u8 { return }
+        if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
         assert np_flag_takes_next_arg("-Xarch_x86_64") && np_flag_takes_next_arg("-Xarch_device") && np_flag_takes_next_arg("-Xarch_")
         assert np_flag_takes_next_arg("-Xlinker") && np_flag_takes_next_arg("-Xclang") && np_flag_takes_next_arg("-working-directory") && !np_flag_takes_next_arg("-O2")
         // Clang expands `@file` before parsing flags, and a trailing forwarded flag would swallow
@@ -817,17 +817,17 @@ test "forwarded two-arg Clang flags never hide an @file, swallow the flag after 
 }
 
 priv extern service NptPosixFifoSys {
-    @target(os: "linux", os: "macos") fn mkfifo(path: str, mode: u32) -> i32 fails { std.os.Errno } = "mkfifo";
-    @target(os: "linux", os: "macos") fn symlink(target: str, linkpath: str) -> i32 fails { std.os.Errno } = "symlink";
+    @target(os: "linux", os: "macos", os: "freebsd") fn mkfifo(path: str, mode: u32) -> i32 fails { std.os.Errno } = "mkfifo";
+    @target(os: "linux", os: "macos", os: "freebsd") fn symlink(target: str, linkpath: str) -> i32 fails { std.os.Errno } = "symlink";
 }
 
 priv fn npt_make_fifo(path: str) needs { std.os.Libc } fails { std.os.Errno } {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { NptPosixFifoSys } { let _ = NptPosixFifoSys.mkfifo(path, 384u32)? }
 }
 
 priv fn npt_make_symlink(target: str, linkpath: str) needs { std.os.Libc } fails { std.os.Errno } {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { NptPosixFifoSys } { let _ = NptPosixFifoSys.symlink(target, linkpath)? }
 }
 
@@ -861,7 +861,7 @@ priv fn npt_expect_preflight_einval(plan: NativePlan, log_path: str, mut disk: b
 
 test "extended separate-operand Clang flags fail closed when trailing and keep two-arg stride on -z and -isystem-after" {
     provide { std.os.Libc } {
-        if std.os.target_os() >= 2u8 { return }
+        if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
         let trailing: Vec<str> = [
             "-isystem-after", "-iframeworkwithsysroot", "-iprefix", "-iwithprefix",
             "-iwithprefixbefore", "-iwithsysroot", "-cxx-isystem", "-stdlib++-isystem",
@@ -891,7 +891,7 @@ test "extended separate-operand Clang flags fail closed when trailing and keep t
 
 test "native preflight rejects @file response flags, trailing extended two-arg flags, and CDylib/unit/CPU-forwarded dangling flags before any spawn" {
     provide { std.os.Libc } {
-        if std.os.target_os() >= 2u8 { return }
+        if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
         let disk = blood.drive_core.system_disk()
         let dir = npt_scratch()?
         defer { std.os.remove_all(dir) ?? () }
@@ -984,7 +984,7 @@ test "native preflight rejects @file response flags, trailing extended two-arg f
 
 test "writerless FIFOs fail closed without hanging: as sources or native_objs at once, as headers within the probe timeout" {
     provide { std.os.Libc } {
-        if std.os.target_os() >= 2u8 { return }
+        if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
         let disk = blood.drive_core.system_disk()
         let dir = npt_scratch()?
         defer { std.os.remove_all(dir) ?? () }
@@ -1136,7 +1136,7 @@ test "external allow_ffi c_sources confinement blocks host, dotdot, symlink, pre
     assert !np_is_system_header_path_for(win_roots, "c:/users/alice/.ssh/id_ed25519", true)
 
     provide { std.os.Libc } {
-        if std.os.target_os() >= 2u8 { return }
+        if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
         let dir = npt_scratch()?
         defer { let _ = (try std.os.remove_all(dir)).ok() }
         let pkg = "$dir/pkg"
@@ -1652,7 +1652,7 @@ test "external allow_ffi MSVC lexer and COFF autolink hardening" {
     }
 
     provide { std.os.Libc } {
-        if std.os.target_os() >= 2u8 { return }
+        if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
         let dir = npt_scratch()?
         defer { let _ = (try std.os.remove_all(dir)).ok() }
         let pkg = "$dir/pkg"
@@ -1835,7 +1835,7 @@ test "relative dotdot includes watch their resolved parent dir and check compute
         assert hop_res is .None
 
         // A `..` climb whose pre-`..` prefix lies outside `roots` stays non-local.
-        if std.os.target_os() < 2u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             let sys_memo = NativeProbeMemo.new()
             let sys_b = std.bytes.of_str("#if __has_include(SYS_MACRO)\n#endif\n")
             let _ = np_memo_put(mut sys_memo, "/usr/include/machine/types.h", sys_b.view_of())
@@ -1857,7 +1857,7 @@ test "relative dotdot includes watch their resolved parent dir and check compute
 
 test "climbing __has_include through a symlinked directory refuses caching when kernel and lexical dirs diverge" {
     provide { std.os.Libc } {
-        if std.os.target_os() >= 2u8 { return }
+        if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
         let dir = npt_scratch()?
         defer { std.os.remove_all(dir) ?? () }
         std.os.mkdir_all("$dir/pkg/src/opt")?
@@ -1926,7 +1926,7 @@ test "local system_header pragmas, local -isystem clock macros, and non-adjacent
         let b = std.bytes.of_str(sh_no)
         assert !npt_scan(b.view_of()).sys_hdr
     }
-    if std.os.target_os() < 2u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         let isys = np_isystem_roots(["-o", "-isystem", "-Xlinker", "-isystem/ignored", "-isystem-after", "/w/after", "-isystem", "/w/a", "-isystem/w/b"])
         assert isys == ["/w/a", "/w/b"]
     }
@@ -1958,7 +1958,7 @@ test "local system_header pragmas, local -isystem clock macros, and non-adjacent
     }
 
     provide { std.os.Libc, std.sys.SystemProcess } {
-        if std.os.target_os() >= 2u8 { return }
+        if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
         let old_epoch = provide { std.sys.SystemEnv } { std.sys.Env.var("SOURCE_DATE_EPOCH") }
         defer {
             if old_epoch is .Some(ev) {
@@ -2214,7 +2214,7 @@ test "climbing and absolute __has_include_next operands fail closed even when a 
         let _ = np_memo_put(mut wm, h_path.clone(), hb.view_of())
         assert np_watched_dirs(["$dir/src", "$dir/inc1", "$dir/inc2"], [h_path.clone()], [h_path], [], mut wm) is .None
 
-        if std.os.target_os() < 2u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             let sm = NativeProbeMemo.new()
             let sb = std.bytes.of_str("#if __has_include_next(\"../x.h\")\n#endif\n")
             let _ = np_memo_put(mut sm, "/usr/include/sys_next.h", sb.view_of())
@@ -2575,7 +2575,7 @@ test "native_probe: np_literal_operands_scan ignores commented and quoted __has_
     assert ov_entry.scan_overflow && ov_entry.computed_op
     let main_src = std.bytes.of_str("#include <huge.h>\nint x;\n")
     let _ = np_memo_put(mut ov_memo, "/w/src/main.c", main_src.view_of())
-    if std.os.target_os() < 2u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         provide { std.os.Libc } {
             assert np_watched_dirs(
                 ["/w/src"],
@@ -2589,7 +2589,7 @@ test "native_probe: np_literal_operands_scan ignores commented and quoted __has_
 }
 
 test "native_probe: non-literal local include fails closed with external dotdot depfile entry" {
-    if std.os.target_os() < 2u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         provide { std.os.Libc } {
             let ext_raw = "/usr/lib/clang/23/include/../include/stddef.h"
             let ext_real = "/usr/lib/clang/23/include/stddef.h"
@@ -2618,7 +2618,7 @@ test "native_probe: non-literal local include fails closed with external dotdot 
 
 test "external allow_ffi confinement checks forwarded search-dir flags" {
     provide { std.os.Libc } {
-        if std.os.target_os() >= 2u8 { return }
+        if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
         let dir = npt_scratch()?
         defer { let _ = (try std.os.remove_all(dir)).ok() }
         let pkg = "$dir/pkg"
@@ -3051,7 +3051,7 @@ test "native_probe: np_dotdot_includes_scan fails closed on trigraph splices and
     let (_, nl_utf) = np_dotdot_includes_scan(utf_unclosed.view_of())
     assert nl_utf
 
-    if std.os.target_os() < 2u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         provide { std.os.Libc } {
             let ext_raw = "/usr/lib/clang/23/include/../include/stddef.h"
             let ext_real = "/usr/lib/clang/23/include/stddef.h"

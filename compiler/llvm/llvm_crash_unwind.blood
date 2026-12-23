@@ -69,6 +69,13 @@ priv fn posix_crash_target_layout(target: LlvmTarget) -> Option<CrashTargetLayou
             fp_off: 416, sp_off: 432, pc_off: 440, lr_off: .Some(424), ret_sub: 4, map_anon: 32,
             ss_disable: 2,
         })
+        // FreeBSD amd64: `sa_mask` follows `sa_flags`, and `mcontext_t` sits inline after `uc_sigmask`.
+        LlvmTarget.X86_64FreeBsd => .Some(CrashTargetLayout {
+            sigbus: 10, sig_unblock: 2, sa_size: 32, sa_handler_off: 0, sa_flags_off: 8, sa_flags: DARWIN_SA_FLAGS,
+            st_size_off: 8, st_flags_off: 16, si_addr_off: 24, mc_ptr_off: .None,
+            fp_off: 88, sp_off: 200, pc_off: 176, lr_off: .None, ret_sub: 1, map_anon: 4096,
+            ss_disable: 4,
+        })
         LlvmTarget.X86_64Windows
         | LlvmTarget.Aarch64Windows
         | LlvmTarget.Wasm32Unknown
@@ -162,9 +169,12 @@ priv fn push_crash_globals(mut out: str, target: LlvmTarget, globals: CrashGloba
     if !is_darwin {
         out.push(CRASH_DECL_READ_LINE)
     }
+    if target_is_freebsd(target) { ensure_rt_decl(mut out, "@dladdr", "declare i32 @dladdr(ptr, ptr) nounwind") }
     if !(globals is .Library) {
         if is_darwin {
             out.push(CRASH_DECL_MUNMAP_LINE)
+            ensure_rt_decl(mut out, "@issetugid", "declare i32 @issetugid() nounwind")
+        } else if target_is_freebsd(target) {
             ensure_rt_decl(mut out, "@issetugid", "declare i32 @issetugid() nounwind")
         } else {
             ensure_rt_decl(mut out, "@getauxval", CRASH_DECL_GETAUXVAL)
@@ -251,7 +261,7 @@ priv fn push_crash_init(mut out: str, link: str, target: LlvmTarget, layout: Cra
     // Keep static allocas in `entry:` so Apple Clang AArch64 preserves 16-byte SP alignment under inline-asm probing.
     out.push("  %sa = alloca [${layout.sa_size} x i8], align 8\n")
     // Share the explicit opt-out path: software traps must omit addresses too.
-    if target_is_darwin(target) {
+    if target_is_darwin(target) || target_is_freebsd(target) {
         out.push("  %privileged = call i32 @issetugid()\n  %secure = icmp ne i32 %privileged, 0\n")
     } else {
         out.push("  %privileged = call i64 @getauxval(i64 23)\n  %secure = icmp ne i64 %privileged, 0\n")

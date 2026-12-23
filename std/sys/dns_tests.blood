@@ -105,6 +105,7 @@ test "addrinfo_layout captures Linux, Darwin, and Win64 ADDRINFOA ai_addr and ai
     assert std.mem.align_of<std.sys.CAddrInfo>() == 8
     let linux = std.sys.addrinfo_layout_for_os(.Linux)
     let darwin = std.sys.addrinfo_layout_for_os(.MacOs)
+    let freebsd = std.sys.addrinfo_layout_for_os(.FreeBsd)
     let windows = std.sys.addrinfo_layout_for_os(.Windows)
     let wasm = std.sys.addrinfo_layout_for_os(.Wasm)
     assert linux.size == 48 && darwin.size == 48 && windows.size == 48
@@ -117,6 +118,7 @@ test "addrinfo_layout captures Linux, Darwin, and Win64 ADDRINFOA ai_addr and ai
     assert darwin.canonname_off == 24 && darwin.addr_off == 32
     assert windows.canonname_off == 24 && windows.addr_off == 32
     assert wasm == darwin
+    assert freebsd == darwin
     assert linux.next_off == 40 && darwin.next_off == 40 && windows.next_off == 40
     assert std.sys.addrinfo_layout() == std.sys.addrinfo_layout_for_os(std.os.target())
 }
@@ -282,11 +284,12 @@ test "o_nofollow and o_directory match Darwin, Linux x86-64, and Linux arm64 con
     assert std.os.o_directory_for(false, std.os.CpuArch.X86_64) == 1048576
     assert std.os.o_directory_for(true, std.os.CpuArch.X86_64) == 65536
     assert std.os.o_directory_for(true, std.os.CpuArch.Aarch64) == 16384
-    assert std.os.o_directory() == std.os.o_directory_for(std.os.linux(), std.os.host_cpu())
+    let want_directory = if std.os.freebsd() { 131072 } else { std.os.o_directory_for(std.os.linux(), std.os.host_cpu()) }
+    assert std.os.o_directory() == want_directory
 }
 
 test "std.os.o_nofollow opens a regular file and rejects a symlink with ELOOP" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let dir: str = std.os.temp_dir("/tmp", "b2_dns_nofollow")?
         defer { let _ = remove_dir_best_effort(dir) }

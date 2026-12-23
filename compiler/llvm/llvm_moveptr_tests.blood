@@ -628,7 +628,7 @@ test "a call that stashes a borrow of its argument into another keeps the place 
 /// returned byte is `0x5A` while the caller's original 32-byte buffer is zeroed to `0x00`.
 test "read BufSlice on move parameter does not disable H1 forwarding on a later wipe(move a)" {
     provide { Arena, std.os.Libc } {
-        let host: str = if std.os.linux() { "x86_64-unknown-linux-gnu" } else { "aarch64-apple-darwin" }
+        let host: str = if std.os.linux() { "x86_64-unknown-linux-gnu" } else if std.os.freebsd() { "x86_64-unknown-freebsd" } else { "aarch64-apple-darwin" }
         let a = BirPlace { root: 0, projections: [] }
         // def 0: fn fwd(move a: [u8; 32]) -> u8 { t = read_first(a[0..1]); wipe(move a); t }
         let fwd_insts: Vec<BirInst> = [

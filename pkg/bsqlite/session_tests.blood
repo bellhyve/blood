@@ -772,6 +772,7 @@ test "Database.open*_with_key and session_of_with_key seed session, exec, and pa
 }
 
 test "keyed database exercises partial WAL checkpoint and overflow freelist paths" {
+    if !shared_wal_supported() { return }
     let k1: std.crypto.SipKey = std.crypto.SipKey.from_bytes([
         0x11u8, 0x22u8, 0x33u8, 0x44u8, 0x55u8, 0x66u8, 0x77u8, 0x88u8,
         0x99u8, 0xaau8, 0xbbu8, 0xccu8, 0xddu8, 0xeeu8, 0xffu8, 0x01u8,

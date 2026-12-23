@@ -1373,7 +1373,7 @@ test "drive test_runner: Android NDK Windows PATH resolution skips drive-relativ
         assert android_ndk_resolve_cc_in_path_with("clang", good_bin, ".EXE", [extra_bin.clone()], PathStyle.Windows) == Option.Some(good_exe)
         assert android_ndk_resolve_cc_in_path_with(absent_drive_exe, "", ".EXE", [extra_bin], PathStyle.Windows) is Option.None
 
-        if std.os.target_os() < 2u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             // Even an existing relative directory ahead of `good_bin` is skipped under Windows style.
             let decoy_bin = path_join_sep(dir, "decoy-bin")
             std.os.mkdir_all(decoy_bin.clone())?
@@ -1409,7 +1409,7 @@ test "POSIX Android NDK helpers enforce effective X_OK and treat backslashes as 
     assert android_ndk_parent_dir("/ndk/bin\\/clang", .Posix) == "/ndk/bin\\"
     assert android_ndk_valid_prebuilt_parent("/ndk\\bin", .Posix) is Option.None
     assert android_ndk_valid_prebuilt_parent("///bin", .Posix) is Option.None
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let os = std.os.target()
         let Option.Some(tag) = android_ndk_host_tag(os) else { return }

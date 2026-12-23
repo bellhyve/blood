@@ -60,6 +60,11 @@ test "Caps.Live reports consistent OS-level capabilities on the current host" {
         assert snap.get(std.sys.Cap.OsSyncWait) == std.sys.CapState.Yes
         assert snap.get(std.sys.Cap.Epoll) == std.sys.CapState.No
         assert snap.get(std.sys.Cap.IoUring) == std.sys.CapState.No
+    } else if std.os.target() is .FreeBsd {
+        assert snap.get(std.sys.Cap.Kqueue) == std.sys.CapState.Yes
+        assert snap.get(std.sys.Cap.OsSyncWait) == std.sys.CapState.No
+        assert snap.get(std.sys.Cap.Epoll) == std.sys.CapState.No
+        assert snap.get(std.sys.Cap.IoUring) == std.sys.CapState.No
     } else if std.os.target_os() == 2u8 {
         assert snap.get(std.sys.Cap.Iocp) == std.sys.CapState.Yes
         assert snap.get(std.sys.Cap.WaitOnAddress) == std.sys.CapState.Yes

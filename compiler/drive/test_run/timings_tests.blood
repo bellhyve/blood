@@ -131,7 +131,7 @@ test "test_timings POSIX round-trip, interleaved failure preservation, invalid-f
         let dir = blood.drive_core.scratch_work_dir("timings-test") ?? return assert false
         defer { std.os.remove_all(dir) ?? () }
         let ring = "$dir/test-runs"
-        if std.os.target_os() >= 2u8 {
+        if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
             let np = test_timings_load(ring.clone(), .ReadWrite)
             assert (np.mode is .ReadOnly) && np.ms_for("a") == 0u64
             let up = Map.new<str, Vec<TestTimingSample>>()

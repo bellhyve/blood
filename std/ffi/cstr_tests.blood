@@ -10,7 +10,7 @@ priv extern service CStrLibc {
 }
 
 priv fn expect_prot_none_fault(run: || -> ()) needs { std.os.Libc, std.test.TrapChild, std.test.Asserts } fails { std.os.Errno } {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let status: i32 = std.test.run_child(run)?
     let sig: i32 = status & 127i32
     // SIGSEGV (11) on Linux & macOS, or SIGBUS (10 on Darwin / 7 on Linux).

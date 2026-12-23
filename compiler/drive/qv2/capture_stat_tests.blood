@@ -2,7 +2,7 @@ namespace blood.drive;
 
 test "capture_dir_probe matches probe_stat across siblings, root files, and symlinked parents" {
     provide { std.os.Libc, std.sys.SystemFs, StatV3TestFs } {
-        if !(std.os.target() is .Linux | .MacOs) { return }
+        if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
         let dir = std.os.temp_dir(sse_tmp(), "b2-cap-dirfd")?
         defer { std.os.remove_all(dir) ?? () }
         std.sys.Fs.make_dir_all("$dir/a/b")?

@@ -17,9 +17,9 @@ pub struct std.os.RawDirent {
     pub ino: u64 = 0u64,
 }
 
-/// Streaming zero-allocation cursor over raw `getdents64` / `__getdirentries64` chunks read into a
-/// caller-owned `std.bytes.Bytes` scratch buffer. Skips `.` and `..`, validates record framing and
-/// trailing NUL bytes, and supports arbitrary non-UTF-8 entry names.
+/// Streaming zero-allocation cursor over raw Linux `getdents64`, Darwin `__getdirentries64`, or
+/// FreeBSD `getdirentries` chunks read into a caller-owned `std.bytes.Bytes` scratch buffer. Skips
+/// `.` and `..`, validates record framing and trailing NUL bytes, and supports non-UTF-8 names.
 @derive(Copy)
 pub struct std.os.DirCursor {
     priv seek: i64,
@@ -61,6 +61,8 @@ priv fn read_dents_raw_fd(raw_fd: i32, mut buf: [u8], mut seek: std.sys.DirSeek)
                     std.os.getdents64(raw_fd, mut buf)?
                 } else if std.os.target() is .MacOs {
                     std.os.FdAtSys.getdirentries(raw_fd, mut buf, mut seek)?
+                } else if std.os.target() is .FreeBsd {
+                    std.os.FdAtSys.getdirentries_freebsd(raw_fd, mut buf, mut seek)?
                 } else {
                     fail std.os.Errno { code: std.os.ENOSYS }
                 }
@@ -128,6 +130,10 @@ priv fn decode_dirent_at(
     if reclen < layout.name_at || reclen > filled - at {
         fail std.os.Errno { code: std.os.EINVAL }
     }
+    // FreeBSD getdirentries can return reserved/deleted slots, which readdir skips.
+    if (std.os.target() is .FreeBsd) && std.bytes.load_u64_le(buf.view_of(), at) == 0u64 {
+        return (reclen, 0u64, 0u64, 0u8, false)
+    }
     let name_at: u64 = at + layout.name_at
     let rec_end: u64 = at + reclen
     let namlen: u64 = match layout.namlen_at {
@@ -153,6 +159,10 @@ pub fn std.os.DirCursor.chunk_has_name(cur: std.os.DirCursor, buf: std.bytes.Byt
         if cur.filled - at < cur.layout.name_at { return false }
         let reclen: u64 = dirent_len(buf.byte(at + cur.layout.rec_at), buf.byte(at + cur.layout.rec_at + 1u64))
         if reclen < cur.layout.name_at || reclen > cur.filled - at { return false }
+        if (std.os.target() is .FreeBsd) && std.bytes.load_u64_le(buf.view_of(), at) == 0u64 {
+            at += reclen
+            continue
+        }
         let name_at: u64 = at + cur.layout.name_at
         let rec_end: u64 = at + reclen
         if cur.layout.name_at + want_len < reclen
@@ -184,8 +194,8 @@ pub fn std.os.DirCursor.next_in_chunk(
         let at: u64 = cur.at
         let (reclen, name_at, namlen, dtype, hidden) = decode_dirent_at(buf, cur.filled, at, cur.layout)?
         cur.at = at + reclen
-        if !is_dot_or_dotdot_bytes(buf, name_at, at + reclen) {
-            let ino: u64 = if std.os.target() is .Linux { std.bytes.load_u64_le(buf.view_of(), at) } else { 0u64 }
+        if namlen != 0u64 && !is_dot_or_dotdot_bytes(buf, name_at, at + reclen) {
+            let ino: u64 = if std.os.target() is .Linux | .FreeBsd { std.bytes.load_u64_le(buf.view_of(), at) } else { 0u64 }
             return .Some(std.os.RawDirent { name_off: name_at, name_len: namlen, dtype, hidden, ino })
         }
     }
@@ -622,6 +632,7 @@ priv fn push_packed_at(raw: i32, buf: [u8], n: u64, mut out: std.Vec<std.sys.Dir
         if n > buf.len || n - at < layout.name_at { break std.os.EINVAL }
         let reclen: u64 = dirent_len(buf[at + layout.rec_at], buf[at + layout.rec_at + 1])
         if reclen < layout.name_at || reclen > n - at { break std.os.EINVAL }
+        if (std.os.target() is .FreeBsd) && std.bytes.load_u64_le(buf, at) == 0u64 { continue(at + reclen) }
         let namlen: u64 = match layout.namlen_at {
             std.Option.None {} => packed_namlen(buf, at, layout, reclen),
             std.Option.Some { value: len_at } => dirent_len(buf[at + len_at], buf[at + len_at + 1]),
@@ -655,6 +666,8 @@ priv fn list_dir_fd_raw(raw: i32, mut out: std.Vec<std.sys.DirEntry>) -> i32 {
                                 std.os.getdents64(raw, mut buf)?
                             } else if std.os.target() is .MacOs {
                                 std.os.FdAtSys.getdirentries(raw, mut buf, mut base)?
+                            } else if std.os.target() is .FreeBsd {
+                                std.os.FdAtSys.getdirentries_freebsd(raw, mut buf, mut base)?
                             } else {
                                 fail std.os.Errno { code: std.os.ENOSYS }
                             },

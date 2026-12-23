@@ -309,7 +309,7 @@ test "SystemFs advise_file and set_file_nocache reject a closed BorrowedFd on PO
 
         let want_badf: Option<std.sys.IoKind> = Option.Some(std.sys.io_of(std.os.EBADF, "").kind)
         let want_notsup: Option<std.sys.IoKind> = Option.Some(std.sys.io_of(std.os.ENOTSUP, "").kind)
-        if std.os.linux() {
+        if std.os.target() is .Linux | .FreeBsd {
             assert advise_kind(closed.borrow(), 0u64, 0u64, std.sys.FileAdvice.Normal) == want_badf
             assert nocache_kind(closed.borrow(), true) == want_notsup
         } else if std.os.target() is .MacOs {

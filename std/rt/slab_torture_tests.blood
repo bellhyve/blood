@@ -45,7 +45,7 @@ priv const ST_A_P2: u64 = 72u64
 priv const ST_F_NOCACHE: u64 = 1u64
 priv const ST_F_GUARD: u64 = 2u64
 
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv shareable extern service StSlabTortureSym {
     @c_symbol("blood_rt_slab_torture_pthread_entry") fn entry() -> std.ffi.CFn<u64>;
 }
@@ -560,27 +560,27 @@ priv fn st_run_spike_waves(threads: u64, slabs: u64, want_limit: u64, waves: u64
 // Latch sanitizer flags before fork: under --tsan, a post-fork child reports host_multi_threaded()
 // true and skips reading environ unless the parent already initialized ROOT_SAN_ONCE.
 test "slab torture: ring cross-thread churn across 1 to 64 threads" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     let _ = rt_sanitize_flags()
     provide { std.os.Libc, std.r#test.TrapChild } { let (s, m) = std.r#test.child_report(|| { st_body_ring() })?; st_assert_child("ring", s, m) }
 }
 test "slab torture: MPSC and SPMC cross-thread churn across 8, 16, and 64 threads" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     let _ = rt_sanitize_flags()
     provide { std.os.Libc, std.r#test.TrapChild } { let (s, m) = std.r#test.child_report(|| { st_body_mpsc_spmc() })?; st_assert_child("mpsc_spmc", s, m) }
 }
 test "slab torture: owner abandons before and during remote frees" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     let _ = rt_sanitize_flags()
     provide { std.os.Libc, std.r#test.TrapChild } { let (s, m) = std.r#test.child_report(|| { st_body_abandon() })?; st_assert_child("abandon", s, m) }
 }
 test "slab torture: single-thread spike waves exceed slab_keep_limit and reclaim on flush" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     let _ = rt_sanitize_flags()
     provide { std.os.Libc, std.r#test.TrapChild } { let (s, m) = std.r#test.child_report(|| { st_run_spike_waves(1u64, ST_SPIKE_SLABS, ST_SPIKE_LIMIT, 4u64, 17u64) })?; st_assert_child("spike_single", s, m) }
 }
 test "slab torture: concurrent 4-thread spike waves hold 256-slab floor and reclaim" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     let _ = rt_sanitize_flags()
     provide { std.os.Libc, std.r#test.TrapChild } { let (s, m) = std.r#test.child_report(|| { st_run_spike_waves(4u64, ST_CONC_SLABS, SLAB_KEEP, 3u64, 20u64) })?; st_assert_child("spike_concurrent", s, m) }
 }

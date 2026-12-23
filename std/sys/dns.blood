@@ -65,7 +65,7 @@ priv fn dns_eai_for_os(os: std.os.Os) -> DnsEaiConsts {
             system: -11,
             overflow: -12,
         },
-        .MacOs | .Wasm => DnsEaiConsts {
+        .MacOs | .FreeBsd | .Wasm => DnsEaiConsts {
             badflags: 3,
             noname: 8,
             again: 2,
@@ -117,7 +117,7 @@ pub enum std.sys.DnsError {
 ///
 /// The two 8-byte pointers at offsets 24 and 32 are swapped between Linux and Darwin/Windows:
 /// - Linux (glibc x86-64 & aarch64): `ptr_24` is `ai_addr`, `ptr_32` is `ai_canonname`.
-/// - Darwin (macOS arm64 & x86-64):  `ptr_24` is `ai_canonname`, `ptr_32` is `ai_addr`.
+/// - Darwin and FreeBSD: `ptr_24` is `ai_canonname`, `ptr_32` is `ai_addr`.
 /// - Windows (`_WIN64` `ADDRINFOA`): `addrlen`+`pad` is 8-byte `size_t ai_addrlen` at 16,
 ///   `ptr_24` is `ai_canonname`, `ptr_32` is `ai_addr`.
 /// `hints` leaves both zero; result nodes are decoded through `std.sys.addrinfo_layout()`.
@@ -315,7 +315,7 @@ pub shareable service std.sys.Dns default std.sys.Dns.Live {
 /// Windows calls Winsock2 `getaddrinfo` / `freeaddrinfo` via `std/sys/pal_win_net.blood` after
 /// `std.sys.wsa_ensure()`.
 /// `shareable`: `getaddrinfo` and `freeaddrinfo` are POSIX MT-Safe.
-@target(os = "linux", os = "macos", os = "wasm")
+@target(os = "linux", os = "macos", os = "wasm", os = "freebsd")
 priv shareable extern service std.sys.DnsSys {
     fn getaddrinfo(
         node: std.ffi.CStr,

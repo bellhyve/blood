@@ -368,6 +368,8 @@ test "el_obj_key and el_lib_key bind compile flags, link spec, and exe key witho
 
     let mods: Vec<str> = ["mod0"]
     let link_none = el_link_spec_with(.X86_64Linux, clang, "", "", Option.None)
+    let link_freebsd = el_link_spec_with(.X86_64FreeBsd, clang, "", "", Option.None)
+    assert link_freebsd.post.len() == 2u64 && link_freebsd.post[0u64] == "-lm" && link_freebsd.post[1u64] == "-lpthread"
     let link_lld = el_link_spec_with(.X86_64Linux, clang, "", "", Option.Some("/usr/lib/llvm-23/bin/ld.lld"))
     let link_mac = el_link_spec_with(.Aarch64MacOs, clang, "", "", Option.None)
     let hdr = ElLibHeader {
@@ -493,7 +495,7 @@ test "ct_lib_plan returns None without populating exe key cache when clang is un
 }
 
 test "ct_lib_plan checks el_resolved_clang before a failing wk_own_exe_key" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.ProcSys, PosixWkClientSys, TestWkSys } {
         let self_exe = std.os.self_path()?
         let dir = std.os.temp_dir(provide { std.sys.SystemEnv } { std.sys.Env.var("TMPDIR") } ?? "/tmp", "blood-ct-plan-order")?
@@ -541,7 +543,7 @@ priv fn ct_acquire_err(mut locks: CtLibLocks, tier: CtLockTier, path: str) -> Op
 }
 
 test "CtLibLocks enforces meta -> rt -> base -> lib order and releases on exit" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs } {
         let dir = std.os.temp_dir(provide { std.sys.SystemEnv } { std.sys.Env.var("TMPDIR") } ?? "/tmp", "blood-ct-lock-order")?
         defer { std.os.remove_all(dir) ?? () }
@@ -643,7 +645,7 @@ test "el_cache_str_cell caches once, frees losers and honors the unresolved sent
 }
 
 test "ct_unlink_absent treats only ENOENT as success" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs } {
         let dir = std.os.temp_dir(provide { std.sys.SystemEnv } { std.sys.Env.var("TMPDIR") } ?? "/tmp", "blood-ct-unlink")?
         defer { std.os.remove_all(dir) ?? () }
@@ -658,7 +660,7 @@ test "ct_unlink_absent treats only ENOENT as success" {
 }
 
 test "el_lock_missing_obj skips cached private objects and locks misses" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs } {
         let dir = std.os.temp_dir(provide { std.sys.SystemEnv } { std.sys.Env.var("TMPDIR") } ?? "/tmp", "blood-ct-lock-obj")?
         defer { std.os.remove_all(dir) ?? () }
@@ -676,7 +678,7 @@ test "el_lock_missing_obj skips cached private objects and locks misses" {
 }
 
 test "ct_read_private_bounded enforces size, ownership mode, and O_NOFOLLOW" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs } {
         let dir = std.os.temp_dir(provide { std.sys.SystemEnv } { std.sys.Env.var("TMPDIR") } ?? "/tmp", "blood-ct-read-priv")?
         defer { std.os.remove_all(dir) ?? () }
@@ -706,7 +708,7 @@ test "ct_read_private_bounded enforces size, ownership mode, and O_NOFOLLOW" {
     }
 }
 
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv extern service EltUmaskSys {
     fn umask(mask: u32) -> u32 = "umask";
 }
@@ -779,7 +781,7 @@ priv layer CtMetaStatCountFs(move state: std.sync.Shared<std.sync.Mutex<u64>>): 
     ..
 }
 
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 test "el_write_private_atomic enforces exact 0700 under restrictive umask" {
     provide { std.os.Libc, std.sys.SystemFs } {
         let dir = std.os.temp_dir(elt_temp_base(), "blood-el-umask")?

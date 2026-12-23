@@ -19,7 +19,7 @@ priv struct PollTestByte {
 }
 
 /// The C calls the live test makes on a real descriptor pair: `pipe`, one byte each way, `close`.
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv extern service PollTestPipeSys {
     fn pipe(mut ends: PollTestFdPair) -> i32 fails { std.os.Errno } = "pipe";
     fn pipe_write(fd: i32, byte: PollTestByte, count: u64) -> i64 fails { std.os.Errno } = "write";
@@ -277,7 +277,17 @@ test "KeventBatch64 layout, EVFILT_USER builders, and pwait2 fallback predicates
     assert std.mem.size_of<std.os.KeventBatch8>() == 384
     assert std.mem.size_of<std.os.KeventBatch64>() == 3072
     assert std.mem.align_of<std.os.KeventBatch64>() == 8
-    assert std.os.EVFILT_USER == -10
+    assert std.mem.size_of<std.os.KeventFreeBsd>() == 64
+    assert std.mem.align_of<std.os.KeventFreeBsd>() == 8
+    assert std.mem.size_of<std.os.KeventFreeBsdBatch8>() == 512
+    assert std.mem.size_of<std.os.KeventFreeBsdBatch64>() == 4096
+    if std.os.target() is .FreeBsd {
+        assert std.os.EVFILT_USER == -11
+        assert std.os.NOTE_SECONDS == 1 && std.os.NOTE_USECONDS == 4 && std.os.NOTE_NSECONDS == 8
+        assert std.os.NOTE_ABSTIME == 16
+    } else {
+        assert std.os.EVFILT_USER == -10
+    }
     assert std.os.NOTE_FFNOP == 0u32
     assert std.os.NOTE_TRIGGER == 16777216u32
     assert std.os.SYS_EPOLL_PWAIT2 == 441i64
@@ -1444,7 +1454,7 @@ priv fn poll_sys_fd_roundtrip(read_fd: i32, tag: u64) -> bool needs { std.sys.Po
 }
 
 priv fn poll_test_make_ready_pipe() -> PollTestFdPair needs { PollTestPipeSys } fails { std.os.Errno } {
-    if std.os.target_os() >= 2u8 { fail std.os.Errno { code: std.os.ENOSYS } }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { fail std.os.Errno { code: std.os.ENOSYS } }
     let pair = PollTestFdPair { read_fd: -1, write_fd: -1 }
     let rc: i32 = PollTestPipeSys.pipe(mut pair)?
     assert rc == 0i32
@@ -1456,7 +1466,7 @@ priv fn poll_test_make_ready_pipe() -> PollTestFdPair needs { PollTestPipeSys } 
 }
 
 priv fn poll_test_close_pipe(pair: PollTestFdPair) needs { PollTestPipeSys } {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     if pair.write_fd >= 0i32 { let _ = try PollTestPipeSys.pipe_close(pair.write_fd) }
     if pair.read_fd >= 0i32 { let _ = try PollTestPipeSys.pipe_close(pair.read_fd) }
 }
@@ -1503,7 +1513,7 @@ test "std.sys.Poll and std.sim.NetCtrl are shareable across PoolTasks fork worke
     provide { std.tasks.Tasks = std.tasks.PoolTasks, std.sys.Poll.Live } {
         assert poll_fork_probe(300u64)
         assert poll_fork_four_wakers(310u64)
-        if std.os.target_os() < 2u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             provide { PollTestPipeSys } {
                 let p0: PollTestFdPair = poll_test_make_ready_pipe()?
                 defer poll_test_close_pipe(p0)
@@ -1749,7 +1759,7 @@ test "Poll.wait clears out before validation on Poll.Test and Poll.Live" {
         assert closed_err && out.len() == 0u64 && out.cap() == cap0
 
         // Invalid raw kernel queue descriptor fails EBADF with out cleared.
-        if std.os.linux() || std.os.target() is .MacOs {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             let layout: std.os.EpollLayout = std.os.epoll_layout(std.os.host_cpu())
             let bad: std.sys.Poller = std.sys.Poller {
                 fd: 999999,
@@ -1769,12 +1779,12 @@ test "Poll.wait clears out before validation on Poll.Test and Poll.Live" {
         }
 
         // Cross-target backend helpers clear out before returning ENOSYS.
-        if !(std.os.target() is .MacOs) {
+        if !(std.os.target() is .MacOs | .FreeBsd) {
             let intr: bool = false
             out.push(stale)
             let nosys: bool = provide { std.os.KqueueSys } {
                 try {
-                    let _ = darwin_wait(-1, 0u64, mut out, Option.Some(0), mut intr)?
+                    let _ = kqueue_wait(-1, 0u64, mut out, Option.Some(0), mut intr)?
                     false
                 } catch {
                     std.sys.IoError { kind, .. } => kind is std.sys.IoKind.Other { code } && code == std.os.ENOSYS,

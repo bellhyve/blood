@@ -91,14 +91,23 @@ priv fn std.os.openat_cpath_raw(raw_dir: i32, p: RawCPath, flags: i32, mode: u32
     if std.os.target() is .Windows { fail std.os.Errno { code: std.os.ENOSYS } }
     let open_flags: i32 = flags | std.os.O_CLOEXEC
     provide { std.os.FdAtSys } {
-        retry_fdat_eintr<i32>(|| { try std.os.FdAtSys.openat_cpath(raw_dir, p, open_flags, mode) })?
+        match (try retry_fdat_eintr<i32>(|| { try std.os.FdAtSys.openat_cpath(raw_dir, p, open_flags, mode) })) {
+            .Ok(raw) => raw
+            .Err(std.os.Errno { code }) => fail std.os.Errno { code: std.os.open_errno(code, open_flags) }
+        }
     }
 }
 
 priv fn std.os.mkdirat_cpath_raw(raw_dir: i32, p: RawCPath, mode: u32) fails { std.os.Errno } {
     if std.os.target() is .Windows { fail std.os.Errno { code: std.os.ENOSYS } }
     provide { std.os.FdAtSys } {
-        let _ = retry_fdat_eintr<i32>(|| { try std.os.FdAtSys.mkdirat_cpath(raw_dir, p, mode) })?
+        let _ = retry_fdat_eintr<i32>(|| {
+            if std.os.target() is .FreeBsd {
+                try std.os.FdAtSys.mkdirat_freebsd(raw_dir, p, mode.to_u16())
+            } else {
+                try std.os.FdAtSys.mkdirat_cpath(raw_dir, p, mode)
+            }
+        })?
     }
 }
 

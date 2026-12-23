@@ -5,7 +5,7 @@ namespace std.test_temp_dir_tests;
 
 /// `symlink(2)` for the guard test: `std.sys.Fs` has no way to make a link, and the guard is only
 /// real against a link on a machine filesystem.
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv extern service TempDirLinkSys {
     fn symlink(target: str, link: str) -> i32 fails { std.os.Errno } = "symlink";
 }
@@ -23,7 +23,7 @@ test "TempDir.new creates a unique canonical directory under the resolved TMPDIR
             let st: std.sys.Stat = std.sys.Fs.lstat(pa)?
             if !(st.kind is std.sys.FileKind.Dir) {
                 false
-            } else if std.os.target_os() >= 2u8 {
+            } else if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
                 true
             } else {
                 (st.mode & 511u16) == 448u16
@@ -258,7 +258,7 @@ test "TempDir.close treats an already removed directory as done and refuses a pa
 }
 
 test "TempDir.close refuses a directory swapped for a symlink and leaves the link target untouched" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.sys.SystemFs, std.sys.SystemEnv, TempDirLinkSys } {
         let outer: std.r#test.TempDir = std.r#test.TempDir.with_prefix("guard")?
         let root: str = std.r#test.TempDir.keep(move outer)
@@ -486,13 +486,13 @@ namespace std.r#test;
 
 /// `symlink(2)` for the `tempdir_adopt` guards, at `std.r#test` home where the private short
 /// name is reachable: a refusal is only real against a link on a machine filesystem.
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv extern service TempDirAdoptLinkSys {
     fn symlink(target: str, link: str) -> i32 fails { std.os.Errno } = "symlink";
 }
 
 test "tempdir_adopt refuses a link standing at the name and leaves the link and its target intact" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.sys.SystemFs, std.sys.SystemEnv, TempDirAdoptLinkSys } {
         let outer: TempDir = TempDir.with_prefix("adopt_link")?
         let root: str = TempDir.keep(move outer)
@@ -531,7 +531,7 @@ test "tempdir_adopt refuses a link standing at the name and leaves the link and 
 }
 
 test "tempdir_adopt refuses a path reached through an ancestor link and deletes nothing under it" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.sys.SystemFs, std.sys.SystemEnv, TempDirAdoptLinkSys } {
         let outer: TempDir = TempDir.with_prefix("adopt_anc")?
         let root: str = TempDir.keep(move outer)

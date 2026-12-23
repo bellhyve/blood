@@ -2583,7 +2583,7 @@ test "native target features isolate digests, flow to IR/LTO/native C, preserve 
 }
 
 test "probe_cc_cached reprobes native features without disk caching and skips default probes" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let old_cpu = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_CPU") } ?? ""
         let old_verify: Option<str> = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_VERIFY") }
@@ -2662,7 +2662,7 @@ test "probe_cc_cached reprobes native features without disk caching and skips de
 }
 
 test "probe_cc_cached falls back to generic baseline when native probe fails" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let old_cpu = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_CPU") } ?? ""
         defer {
@@ -2708,7 +2708,7 @@ test "probe_cc_cached falls back to generic baseline when native probe fails" {
 priv fn cc_test_write_script(path: str, body: str, exec: bool) needs { std.os.Libc } fails { std.os.Errno } {
     let raw = std.bytes.of_str(body)
     std.os.replace_file(path.clone(), raw.view_of(), std.os.Durability.RenameOnly)?
-    if std.os.target_os() < 2u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         let fd = std.os.open(path, std.os.O_RDONLY, 0u32)?
         defer { std.os.close_quiet(move fd) }
         std.os.fchmod(fd.raw, if exec { 493u32 } else { 420u32 })?
@@ -2716,7 +2716,7 @@ priv fn cc_test_write_script(path: str, body: str, exec: bool) needs { std.os.Li
 }
 
 priv fn cc_test_symlink(dir_path: str, name: str, target: str) needs { std.os.Libc } fails { std.os.Errno } {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let dfd = std.os.DirFd.open_dir(dir_path)?
     defer { std.os.DirFd.close_quiet(move dfd) }
     std.os.symlinkat(target, dfd, name)?
@@ -2850,7 +2850,7 @@ test "cc_find_path_in skips directories and non-executable entries while accepti
         assert cc_find_path_in(win_missing_bat, "", [], blood.drive_core.PathStyle.Windows) is Option.None
         assert cc_find_path_in(win_missing_exe.clone(), "", [], blood.drive_core.PathStyle.Windows) == Option.Some { value: win_missing_exe }
 
-        if std.os.target_os() >= 2u8 { return }
+        if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
 
         // Even when a relative Windows PATH entry resolves to an existing `clang.exe`, skip it.
         let cwd = provide { std.sys.FsSys } { std.sys.cwd()? }
@@ -2932,7 +2932,7 @@ test "POSIX cc_resolve_path_in joins PATH and extra dirs with / and keeps litera
     assert std.path.join("/usr/bin/", "fake-cc") == "/usr/bin/fake-cc"
     assert std.path.join("/tmp/dir\\", "fake-cc") == "/tmp/dir\\/fake-cc"
     assert std.path.join("/tmp/a\\b", "my\\cc") == "/tmp/a\\b/my\\cc"
-    if !(std.os.target() is std.os.Os.Linux | std.os.Os.MacOs) { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let dir = blood.drive_core.scratch_work_dir("cc-posix-backslash")?
         defer { std.os.remove_all(dir) ?? () }
@@ -2952,7 +2952,7 @@ test "POSIX cc_resolve_path_in joins PATH and extra dirs with / and keeps litera
 }
 
 test "probe_cc_cached hashes, probes, and caches the resolved executable past shadowed PATH entries" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let old_path = provide { std.sys.SystemEnv } { std.sys.Env.var("PATH") } ?? ""
         let old_cpu = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_CPU") } ?? ""
@@ -3424,7 +3424,7 @@ test "tool_read_at_exact rejects u64 offset overflow, clears buf, and reads exac
 /// `.Some(...)` on demand, caching empty `-dumpmachine`, and surfacing `--version`'s fault first),
 /// and `BLOOD_CC` switches still move the emitted digest.
 test "probe_cc_meta trusts -dumpmachine over --version Target:, backfills v2 Option target, and BLOOD_CC changes digest" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let env_names: Vec<str> = [
             "HOME",
@@ -3613,7 +3613,7 @@ test "cc_resolve_cpu_override_for_host ignores host BLOOD_CPU across wasm and cr
 }
 
 test "emit_cc_digest ignores BLOOD_CPU=x86-64-v3 for wasm32 and honors BLOOD_CPU for native host" {
-    if std.os.target_os() > 1 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let env_names: Vec<str> = [
             "HOME",
@@ -3845,7 +3845,7 @@ test "MACOSX_DEPLOYMENT_TARGET flows to libLLVM, emit-ir, link argv, and cache k
 }
 
 test "emit_cc_digest, emit_cc_digest_portable, and probe_cc_cached honor MACOSX_DEPLOYMENT_TARGET" {
-    if std.os.target_os() > 1 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let env_names: Vec<str> = [
             "HOME",
@@ -4300,7 +4300,7 @@ test "compile_objects pgo notes gate local and host reuse and fail closed when o
 }
 
 test "emit_cc_stdout and emit_run_batch_leased with native_cc_command scrub NATIVE_SCRUBBED_ENV" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let dir = std.os.temp_dir("/tmp", "blood-cc-scrub")?
         defer { std.os.remove_all(dir) ?? () }
@@ -4387,7 +4387,7 @@ test "emit_publish_obj replaces corrupt EEXIST entries and rejects symlink sourc
         let Option.Some { value: got_d } = emit_read_regular_obj(direct_dst) else { assert false; return }
         assert cc_bytes_eq(got_d.view_of(), payload.view_of())
 
-        if std.os.target_os() <= 1u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             // Symlink destination is replaced without modifying its target.
             let victim = "$dir/victim.o"
             std.os.replace_file(victim, victim_bytes.view_of(), std.os.Durability.RenameOnly)?
@@ -4458,7 +4458,7 @@ test "emit_populate_host_cache replaces empty and symlink cache entries" {
         let Option.Some { value: got_a } = emit_read_regular_obj(emp_a) else { assert false; return }
         let Option.Some { value: got_b } = emit_read_regular_obj(emp_b) else { assert false; return }
         assert cc_bytes_eq(got_a.view_of(), payload.view_of()) && cc_bytes_eq(got_b.view_of(), payload.view_of())
-        if std.os.target_os() <= 1u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             assert std.sys.stat_nlink(std.os.lstat(emp_b)?) == 1u64
             assert std.sys.stat_ino(std.os.lstat(emp_b)?) != std.sys.stat_ino(std.os.lstat(src)?)
         }
@@ -4476,7 +4476,7 @@ test "emit_populate_host_cache replaces empty and symlink cache entries" {
         assert cc_bytes_eq(kept_a.view_of(), winner.view_of()) && cc_bytes_eq(kept_b.view_of(), winner.view_of())
 
         // 3. Symlink entry is replaced without modifying its target.
-        if std.os.target_os() <= 1u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             let victim = "$dir/victim.o"
             std.os.replace_file(victim, victim_bytes.view_of(), std.os.Durability.RenameOnly)?
             cc_test_symlink(cache_dir, "sym-a.o", victim)?
@@ -4588,7 +4588,7 @@ test "cc_pgo_snapshot_whole rejects symlinks and trailing bytes past chunk bound
         std.os.mkdir_all(snap_dir)?
         assert !cc_pgo_snapshot_whole(snap_dir, 0u64, want_empty)
 
-        if std.os.target_os() <= 1u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             cc_test_symlink(dir, "sym.profdata", snap_ok)?
             assert !cc_pgo_snapshot_whole("$dir/sym.profdata", CC_PGO_CHUNK, want)
         }
@@ -4652,7 +4652,7 @@ test "release wasm honors explicit LtoMode.Off while default policy stays thin" 
             assert cc_lto_policy_with("clang", w, rel, exe, Option.Some(blood.drive_core.LtoMode.Off)) is blood.drive_core.LtoMode.Off
             assert cc_lto_policy_with("clang", w, rel, exe, Option.Some(blood.drive_core.LtoMode.Thin)) is blood.drive_core.LtoMode.Thin
         }
-        if std.os.target_os() <= 1u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             let prev_home = provide { std.sys.SystemEnv } { std.sys.Env.var("HOME") } ?? ""
             let prev_lto = provide { std.sys.SystemEnv } { std.sys.env_knob("LTO") } ?? ""
             let prev_nolto = provide { std.sys.SystemEnv } { std.sys.env_knob("NO_LTO") } ?? ""
@@ -5263,7 +5263,7 @@ test "Android sysroot flag helper avoids duplicates, stays target-bound, and for
 }
 
 test "emit_cc_clang_identity_with keys Android by NDK sysroot and feeds native_probe system header roots" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let prev_home = provide { std.sys.SystemEnv } { std.sys.Env.var("HOME") } ?? ""
         let prev_cc = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_CC") } ?? ""
@@ -5871,7 +5871,7 @@ priv fn tool_test_macho_fallbacks(store: str, dir: str, uuid: [u8], macho_payloa
 priv fn tool_test_libllvm_smoke(store: str, derived: str) needs { std.os.Libc } fails { std.os.Errno } {
     if std.os.target_os() == 3u8 { return }
     let Option.Some { value: loc } = libllvm_locate() else { return }
-    if !(std.os.linux() || std.os.macos()) { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let lfd = std.os.open(loc.path.clone(), std.os.O_RDONLY | std.os.O_NONBLOCK, 0u32)?
     let lst_res: std.Result<std.sys.CStat, std.os.Errno> = try lfd.fstat()
     let lst = match lst_res {
@@ -6184,7 +6184,7 @@ test "tool_content libLLVM smoke matches embedded identity or sequential hash" {
 }
 
 test "tool_content ToolMemo reuses Remember and Dirty memos, bypasses Verify, and never writes Verify memos" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let dir = blood.drive_core.scratch_work_dir("cc-tool-embedded-memo")?
         defer { std.os.remove_all(dir.clone()) ?? () }

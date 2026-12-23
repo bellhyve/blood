@@ -1,0 +1,926 @@
+const	AF_INET	2
+const	AF_INET6	28
+const	AF_UNIX	1
+const	AF_UNSPEC	0
+const	AT_EACCESS	256
+const	AT_EMPTY_PATH	16384
+const	AT_FDCWD	-100
+const	AT_REALDEV	UNDEFINED
+const	AT_REMOVEDIR	2048
+const	AT_SECURE	UNDEFINED
+const	AT_STATX_DONT_SYNC	UNDEFINED
+const	AT_SYMLINK_NOFOLLOW	512
+const	BINFMTFS_MAGIC	UNDEFINED
+const	BPF_FS_MAGIC	UNDEFINED
+const	BRKINT	2
+const	CGROUP2_SUPER_MAGIC	UNDEFINED
+const	CGROUP_SUPER_MAGIC	UNDEFINED
+const	CLD_DUMPED	3
+const	CLD_EXITED	1
+const	CLD_KILLED	2
+const	CLOCK_MONOTONIC	4
+const	CLOCK_PROCESS_CPUTIME_ID	15
+const	CLOCK_REALTIME	0
+const	CLOCK_UPTIME_RAW	UNDEFINED
+const	CMSG_LEN(1)	17
+const	CMSG_LEN(3 * sizeof(int))	28
+const	CMSG_SPACE(1)	24
+const	CMSG_SPACE(3 * sizeof(int))	32
+const	CONFIGFS_MAGIC	UNDEFINED
+const	CS8	768
+const	CSIZE	768
+const	CTL_KERN	1
+const	DEBUGFS_MAGIC	UNDEFINED
+const	DEVFS_SUPER_MAGIC	UNDEFINED
+const	DEVPTS_SUPER_MAGIC	UNDEFINED
+const	DF_1_NOW	UNDEFINED
+const	DF_1_PIE	134217728
+const	DF_BIND_NOW	8
+const	DT_DIR	4
+const	DT_FLAGS	30
+const	DT_FLAGS_1	1879048187
+const	DT_HASH	4
+const	DT_LNK	10
+const	DT_NULL	0
+const	DT_REG	8
+const	DT_RELA	7
+const	DT_RELACOUNT	1879048185
+const	DT_RELAENT	9
+const	DT_RELASZ	8
+const	DT_RUNPATH	29
+const	DT_STRSZ	10
+const	DT_SYMENT	11
+const	DT_SYMTAB	6
+const	DT_UNKNOWN	0
+const	EACCES	13
+const	EADDRINUSE	48
+const	EADDRNOTAVAIL	49
+const	EAFNOSUPPORT	47
+const	EAGAIN	35
+const	EAI_AGAIN	2
+const	EAI_BADFLAGS	3
+const	EAI_FAIL	4
+const	EAI_FAMILY	5
+const	EAI_MEMORY	6
+const	EAI_NODATA	7
+const	EAI_NONAME	8
+const	EAI_OVERFLOW	14
+const	EAI_SERVICE	9
+const	EAI_SOCKTYPE	10
+const	EAI_SYSTEM	11
+const	EALREADY	37
+const	EBADF	9
+const	EBUSY	16
+const	ECANCELED	85
+const	ECHILD	10
+const	ECHO	8
+const	ECHONL	16
+const	ECONNABORTED	53
+const	ECONNREFUSED	61
+const	ECONNRESET	54
+const	EEXIST	17
+const	EFBIG	27
+const	EFD_CLOEXEC	1048576
+const	EFD_NONBLOCK	4
+const	EFIVARFS_MAGIC	UNDEFINED
+const	EHOSTUNREACH	65
+const	EINPROGRESS	36
+const	EINTR	4
+const	EINVAL	22
+const	EIO	5
+const	EISCONN	56
+const	EISDIR	21
+const	EKEYEXPIRED	UNDEFINED
+const	ELOOP	62
+const	EMFILE	24
+const	EMSGSIZE	40
+const	ENAMETOOLONG	63
+const	ENETUNREACH	51
+const	ENFILE	23
+const	ENOBUFS	55
+const	ENODEV	19
+const	ENOENT	2
+const	ENOMEM	12
+const	ENOPROTOOPT	42
+const	ENOSPC	28
+const	ENOSYS	78
+const	ENOTCONN	57
+const	ENOTDIR	20
+const	ENOTEMPTY	66
+const	ENOTSOCK	38
+const	ENOTSUP	45
+const	ENOTTY	25
+const	EOPNOTSUPP	45
+const	EPERM	1
+const	EPIPE	32
+const	EPOLLERR	UNDEFINED
+const	EPOLLET	UNDEFINED
+const	EPOLLHUP	UNDEFINED
+const	EPOLLIN	UNDEFINED
+const	EPOLLONESHOT	UNDEFINED
+const	EPOLLOUT	UNDEFINED
+const	EPOLLRDHUP	UNDEFINED
+const	EPOLL_CLOEXEC	UNDEFINED
+const	EPOLL_CTL_ADD	UNDEFINED
+const	EPOLL_CTL_DEL	UNDEFINED
+const	EPOLL_CTL_MOD	UNDEFINED
+const	EPROTO	92
+const	EPROTONOSUPPORT	43
+const	EPROTOTYPE	41
+const	ERANGE	34
+const	EROFS	30
+const	ESPIPE	29
+const	ESRCH	3
+const	ETIME	UNDEFINED
+const	ETIMEDOUT	60
+const	EVFILT_READ	-1
+const	EVFILT_SIGNAL	-6
+const	EVFILT_TIMER	-7
+const	EVFILT_USER	-11
+const	EVFILT_WRITE	-2
+const	EV_ADD	1
+const	EV_CLEAR	32
+const	EV_DELETE	2
+const	EV_DISABLE	8
+const	EV_ENABLE	4
+const	EV_EOF	32768
+const	EV_ERROR	16384
+const	EV_ONESHOT	16
+const	EXDEV	18
+const	FD_CLOEXEC	1
+const	FIONBIO	2147772030
+const	FIONREAD	1074030207
+const	FUSE_CTL_SUPER_MAGIC	UNDEFINED
+const	FUTEX_WAIT_PRIVATE	UNDEFINED
+const	F_ALLOCATEALL	UNDEFINED
+const	F_ALLOCATECONTIG	UNDEFINED
+const	F_BARRIERFSYNC	UNDEFINED
+const	F_DUPFD_CLOEXEC	17
+const	F_FULLFSYNC	UNDEFINED
+const	F_GETFD	1
+const	F_GETFL	3
+const	F_GETNOSIGPIPE	UNDEFINED
+const	F_GETPATH	UNDEFINED
+const	F_NOCACHE	UNDEFINED
+const	F_OFD_GETLK	UNDEFINED
+const	F_OFD_SETLK	UNDEFINED
+const	F_PEOFPOSMODE	UNDEFINED
+const	F_PREALLOCATE	UNDEFINED
+const	F_RDAHEAD	16
+const	F_RDLCK	1
+const	F_SETFD	2
+const	F_SETFL	4
+const	F_SETNOSIGPIPE	UNDEFINED
+const	F_UNLCK	2
+const	F_WRLCK	3
+const	ICANON	256
+const	ICRNL	256
+const	IEXTEN	1024
+const	IFF_UP	1
+const	IGNBRK	1
+const	IGNCR	128
+const	INLCR	64
+const	INT32_MAX	2147483647
+const	INT64_MAX	9223372036854775807
+const	INT_MAX	2147483647
+const	IN_CLOEXEC	1048576
+const	IN_DONT_FOLLOW	33554432
+const	IN_MASK_CREATE	268435456
+const	IN_NONBLOCK	4
+const	IORING_REGISTER_PBUF_RING	UNDEFINED
+const	IORING_REGISTER_SYNC_CANCEL	UNDEFINED
+const	IORING_SETUP_NO_SQARRAY	UNDEFINED
+const	IORING_UNREGISTER_PBUF_RING	UNDEFINED
+const	IOSQE_BUFFER_SELECT	UNDEFINED
+const	IPPROTO_IP	0
+const	IPPROTO_TCP	6
+const	IPPROTO_UDP	17
+const	IP_ADD_MEMBERSHIP	12
+const	ISIG	128
+const	ISTRIP	32
+const	IXON	512
+const	KERN_PROC	14
+const	KERN_PROCARGS2	UNDEFINED
+const	KERN_PROC_PATHNAME	12
+const	KEVENT_FLAG_ERROR_EVENTS	UNDEFINED
+const	LOCK_EX	2
+const	LOCK_NB	4
+const	LOCK_SH	1
+const	LOCK_UN	8
+const	MADV_DONTFORK	UNDEFINED
+const	MADV_DONTNEED	4
+const	MADV_FREE	5
+const	MAP_ANON	4096
+const	MAP_ANON | MAP_JIT | MAP_PRIVATE	UNDEFINED
+const	MAP_ANONYMOUS	4096
+const	MAP_FAILED	-1
+const	MAP_FIXED	16
+const	MAP_NORESERVE	UNDEFINED
+const	MAP_PRIVATE	2
+const	MAP_SHARED	1
+const	MFD_CLOEXEC	1
+const	MFD_EXEC	UNDEFINED
+const	MSG_CMSG_CLOEXEC	262144
+const	MSG_CTRUNC	32
+const	MSG_DONTWAIT	128
+const	MSG_MORE	UNDEFINED
+const	MSG_NOSIGNAL	131072
+const	M_MMAP_THRESHOLD	UNDEFINED
+const	M_TRIM_THRESHOLD	UNDEFINED
+const	NCCS	20
+const	NOTE_ABSOLUTE	UNDEFINED
+const	NOTE_ABSTIME	16
+const	NOTE_BACKGROUND	UNDEFINED
+const	NOTE_CRITICAL	UNDEFINED
+const	NOTE_FFNOP	0
+const	NOTE_LEEWAY	UNDEFINED
+const	NOTE_MACHTIME	UNDEFINED
+const	NOTE_MACH_CONTINUOUS_TIME	UNDEFINED
+const	NOTE_NSECONDS	8
+const	NOTE_SECONDS	1
+const	NOTE_TRIGGER	16777216
+const	NOTE_USECONDS	4
+const	NSFS_MAGIC	UNDEFINED
+const	OPOST	1
+const	O_APPEND	8
+const	O_CLOEXEC	1048576
+const	O_CREAT	512
+const	O_DIRECTORY	131072
+const	O_EXCL	2048
+const	O_EXLOCK	32
+const	O_NOFOLLOW	256
+const	O_NONBLOCK	4
+const	O_PATH	4194304
+const	O_RDONLY	0
+const	O_RDWR	2
+const	O_TRUNC	1024
+const	O_WRONLY	1
+const	PARENB	4096
+const	PARMRK	8
+const	PENDIN	536870912
+const	PERF_ATTR_SIZE_VER0	UNDEFINED
+const	PERF_COUNT_HW_BRANCH_MISSES	UNDEFINED
+const	PERF_COUNT_HW_CACHE_MISSES	UNDEFINED
+const	PERF_COUNT_HW_CPU_CYCLES	UNDEFINED
+const	PERF_COUNT_HW_INSTRUCTIONS	UNDEFINED
+const	PERF_COUNT_HW_STALLED_CYCLES_FRONTEND	UNDEFINED
+const	PERF_FLAG_FD_CLOEXEC	UNDEFINED
+const	PERF_FORMAT_GROUP	UNDEFINED
+const	PERF_FORMAT_TOTAL_TIME_ENABLED	UNDEFINED
+const	PERF_FORMAT_TOTAL_TIME_ENABLED | PERF_FORMAT_TOTAL_TIME_RUNNING	UNDEFINED
+const	PERF_FORMAT_TOTAL_TIME_RUNNING	UNDEFINED
+const	PERF_RECORD_LOST	UNDEFINED
+const	PERF_RECORD_MMAP	UNDEFINED
+const	PERF_RECORD_MMAP2	UNDEFINED
+const	PERF_RECORD_SAMPLE	UNDEFINED
+const	PERF_RECORD_THROTTLE	UNDEFINED
+const	PERF_RECORD_UNTHROTTLE	UNDEFINED
+const	PERF_SAMPLE_CALLCHAIN	UNDEFINED
+const	PERF_SAMPLE_IP	UNDEFINED
+const	PERF_TYPE_HARDWARE	UNDEFINED
+const	PERF_TYPE_HW_CACHE	UNDEFINED
+const	PERF_TYPE_RAW	UNDEFINED
+const	PF_R	4
+const	PF_W	2
+const	PF_X	1
+const	POLLERR	8
+const	POLLHUP	16
+const	POLLIN	1
+const	POLLNVAL	32
+const	POLLOUT	4
+const	POSIX_SPAWN_CLOEXEC_DEFAULT	UNDEFINED
+const	POSIX_SPAWN_SETPGROUP	2
+const	POSIX_SPAWN_SETSID	UNDEFINED
+const	POSIX_SPAWN_SETSIGDEF	16
+const	POSIX_SPAWN_SETSIGMASK	32
+const	PROC_SUPER_MAGIC	UNDEFINED
+const	PROT_EXEC	4
+const	PROT_NONE	0
+const	PROT_READ	1
+const	PROT_READ | PROT_WRITE	3
+const	PROT_READ | PROT_WRITE | PROT_EXEC	7
+const	PROT_WRITE	2
+const	PR_SET_PDEATHSIG	UNDEFINED
+const	PSTOREFS_MAGIC	UNDEFINED
+const	PT_GNU_RELRO	1685382482
+const	PT_GNU_STACK	1685382481
+const	PT_PHDR	6
+const	P_ALL	7
+const	P_PGID	2
+const	P_PID	0
+const	QOS_CLASS_USER_INITIATED	UNDEFINED
+const	RENAME_EXCHANGE	UNDEFINED
+const	RENAME_SWAP	UNDEFINED
+const	RLIMIT_NOFILE	8
+const	RLIMIT_NPROC	7
+const	RLIMIT_STACK	3
+const	RTLD_DEFAULT	-2
+const	RTLD_DI_LINKMAP	2
+const	RTLD_GLOBAL	256
+const	RTLD_LAZY	1
+const	RTLD_LOCAL	0
+const	RTLD_MAIN_ONLY	UNDEFINED
+const	RTLD_NEXT	-1
+const	RTLD_NOLOAD	8192
+const	RTLD_NOW	2
+const	RTLD_NOW | RTLD_LOCAL	2
+const	RTLD_SELF	-3
+const	RUSAGE_INFO_V4	UNDEFINED
+const	RUSAGE_SELF	0
+const	R_X86_64_64	1
+const	R_X86_64_GLOB_DAT	6
+const	R_X86_64_GOTPCREL	9
+const	R_X86_64_PC32	2
+const	R_X86_64_PLT32	4
+const	R_X86_64_RELATIVE	8
+const	SA_ONSTACK	1
+const	SA_ONSTACK | SA_SIGINFO | SA_RESETHAND	69
+const	SA_RESETHAND	4
+const	SA_RESTART	2
+const	SA_SIGINFO	64
+const	SCM_RIGHTS	1
+const	SECURITYFS_MAGIC	UNDEFINED
+const	SEEK_CUR	1
+const	SEEK_END	2
+const	SEEK_SET	0
+const	SELINUX_MAGIC	UNDEFINED
+const	SFD_CLOEXEC	UNDEFINED
+const	SFD_NONBLOCK	UNDEFINED
+const	SHF_ALLOC	2
+const	SHF_EXECINSTR	4
+const	SHF_WRITE	1
+const	SHT_DYNAMIC	6
+const	SHT_DYNSYM	11
+const	SHT_HASH	5
+const	SHT_PROGBITS	1
+const	SHT_RELA	4
+const	SHT_STRTAB	3
+const	SHT_SYMTAB	2
+const	SHUT_RD	0
+const	SHUT_RDWR	2
+const	SHUT_WR	1
+const	SIGABRT	6
+const	SIGBUS	10
+const	SIGCHLD	20
+const	SIGCONT	19
+const	SIGFPE	8
+const	SIGHUP	1
+const	SIGILL	4
+const	SIGINT	2
+const	SIGKILL	9
+const	SIGPIPE	13
+const	SIGQUIT	3
+const	SIGSEGV	11
+const	SIGSTOP	17
+const	SIGTERM	15
+const	SIGTRAP	5
+const	SIGTSTP	18
+const	SIGUSR1	30
+const	SIGUSR2	31
+const	SIGWINCH	28
+const	SIG_BLOCK	1
+const	SIG_DFL	0
+const	SIG_IGN	1
+const	SIG_SETMASK	3
+const	SIG_UNBLOCK	2
+const	SIZE_MAX	18446744073709551615
+const	SMACK_MAGIC	UNDEFINED
+const	SOCK_CLOEXEC	268435456
+const	SOCK_DGRAM	2
+const	SOCK_NONBLOCK	536870912
+const	SOCK_STREAM	1
+const	SOL_SOCKET	65535
+const	SOL_TLS	UNDEFINED
+const	SO_ACCEPTCONN	2
+const	SO_ERROR	4103
+const	SO_MARK	UNDEFINED
+const	SO_NOSIGPIPE	2048
+const	SO_NWRITE	UNDEFINED
+const	SO_PEERCRED	UNDEFINED
+const	SO_RCVBUF	4098
+const	SO_RCVTIMEO	4102
+const	SO_REUSEADDR	4
+const	SO_REUSEPORT	512
+const	SO_SNDBUF	4097
+const	SO_SNDTIMEO	4101
+const	SO_TYPE	4104
+const	SS_DISABLE	4
+const	STATX_BLOCKS	UNDEFINED
+const	STATX_INO	UNDEFINED
+const	STATX_MTIME	UNDEFINED
+const	STATX_NLINK	UNDEFINED
+const	STATX_SIZE	UNDEFINED
+const	STATX_TYPE	UNDEFINED
+const	STB_GLOBAL	1
+const	STB_LOCAL	0
+const	STT_NOTYPE	0
+const	SYSFS_MAGIC	UNDEFINED
+const	SYS_accept4	541
+const	SYS_epoll_pwait2	UNDEFINED
+const	SYS_fstatfs	556
+const	SYS_futex	UNDEFINED
+const	SYS_getdents64	UNDEFINED
+const	SYS_io_uring_enter	UNDEFINED
+const	SYS_io_uring_register	UNDEFINED
+const	SYS_io_uring_setup	UNDEFINED
+const	SYS_perf_event_open	UNDEFINED
+const	SYS_pidfd_open	UNDEFINED
+const	SYS_pidfd_send_signal	UNDEFINED
+const	SYS_renameat2	602
+const	SYS_statx	UNDEFINED
+const	S_IFCHR	8192
+const	S_IFDIR	16384
+const	S_IFLNK	40960
+const	S_IFMT	61440
+const	S_IFREG	32768
+const	S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH	420
+const	TCGETS	UNDEFINED
+const	TCIFLUSH	1
+const	TCPS_LISTEN	1
+const	TCP_CONNECTION_INFO	UNDEFINED
+const	TCP_CORK	UNDEFINED
+const	TCP_DEFER_ACCEPT	UNDEFINED
+const	TCP_FASTOPEN	1025
+const	TCP_INFO	32
+const	TCP_NODELAY	1
+const	TCP_NOPUSH	4
+const	TCP_NOTSENT_LOWAT	UNDEFINED
+const	TCP_QUICKACK	UNDEFINED
+const	TCP_ULP	UNDEFINED
+const	TCSADRAIN	1
+const	TCSAFLUSH	2
+const	TCSANOW	0
+const	TCSETSF	UNDEFINED
+const	TIOCGPTN	1074033679
+const	TIOCGWINSZ	1074295912
+const	TIOCOUTQ	1074033779
+const	TLS_1_3_VERSION	UNDEFINED
+const	TLS_GET_RECORD_TYPE	UNDEFINED
+const	TLS_RX	UNDEFINED
+const	TLS_SET_RECORD_TYPE	1
+const	TLS_TX	UNDEFINED
+const	TRACEFS_MAGIC	UNDEFINED
+const	UDP_GRO	UNDEFINED
+const	UDP_SEGMENT	UNDEFINED
+const	UL_COMPARE_AND_WAIT | ULF_NO_ERRNO	UNDEFINED
+const	UMTX_OP_WAIT_UINT_PRIVATE	15
+const	UMTX_OP_WAKE_PRIVATE	16
+const	UTIME_NOW	-1
+const	UTIME_OMIT	-2
+const	VMIN	16
+const	VTIME	17
+const	WEXITED	16
+const	WEXITSTATUS(0x5a00)	90
+const	WIFSTOPPED(0x137f)	1
+const	WNOHANG	1
+const	WNOWAIT	8
+const	WTERMSIG(0x89)	9
+const	X_OK	1
+const	_SC_NPROCESSORS_ONLN	58
+const	_SC_PAGESIZE	47
+const	_SC_PHYS_PAGES	121
+const	sizeof(sun_path)-1	103
+size	Dl_info	32
+field	Dl_info.dli_fbase	8	8
+field	Dl_info.dli_fname	0	8
+field	Dl_info.dli_saddr	24	8
+field	Dl_info.dli_sname	16	8
+size	Elf64_Dyn	16
+size	Elf64_Phdr	56
+size	cpu_set_t	128
+size	eventfd_t	8
+size	int	4
+size	jmp_buf	96
+size	mcontext_t	800
+field	mcontext_t.mc_rbp	72	8
+field	mcontext_t.mc_rip	160	8
+field	mcontext_t.mc_rsp	184	8
+size	mode_t	2
+size	nfds_t	4
+size	off_t	8
+size	pid_t	4
+size	posix_spawn_file_actions_t	8
+size	posix_spawnattr_t	8
+size	pthread_attr_t	8
+size	pthread_key_t	4
+size	pthread_t	8
+size	siginfo_t	80
+field	siginfo_t.si_addr	24	8
+field	siginfo_t.si_code	8	4
+field	siginfo_t.si_errno	4	4
+field	siginfo_t.si_pid	12	4
+field	siginfo_t.si_signo	0	4
+field	siginfo_t.si_status	20	4
+size	sigset_t	16
+size	socklen_t	4
+size	stack_t	24
+field	stack_t.ss_flags	16	4
+field	stack_t.ss_size	8	8
+field	stack_t.ss_sp	0	8
+size	struct addrinfo	48
+field	struct addrinfo.ai_addr	32	8
+field	struct addrinfo.ai_addrlen	16	4
+field	struct addrinfo.ai_canonname	24	8
+field	struct addrinfo.ai_family	4	4
+field	struct addrinfo.ai_flags	0	4
+field	struct addrinfo.ai_next	40	8
+field	struct addrinfo.ai_protocol	12	4
+field	struct addrinfo.ai_socktype	8	4
+size	struct cmsghdr	12
+field	struct cmsghdr.cmsg_len	0	4
+field	struct cmsghdr.cmsg_level	4	4
+field	struct cmsghdr.cmsg_type	8	4
+size	struct dirent	280
+field	struct dirent.d_fileno	0	8
+field	struct dirent.d_name	24	256
+field	struct dirent.d_namlen	20	2
+field	struct dirent.d_off	8	8
+field	struct dirent.d_reclen	16	2
+field	struct dirent.d_type	18	1
+size	struct flock	32
+field	struct flock.l_len	8	8
+field	struct flock.l_pid	16	4
+field	struct flock.l_start	0	8
+field	struct flock.l_sysid	24	4
+field	struct flock.l_type	20	2
+field	struct flock.l_whence	22	2
+size	struct ifaddrs	56
+field	struct ifaddrs.ifa_addr	24	8
+field	struct ifaddrs.ifa_flags	16	4
+field	struct ifaddrs.ifa_next	0	8
+size	struct iovec	16
+field	struct iovec.iov_base	0	8
+field	struct iovec.iov_len	8	8
+size	struct ip_mreq	8
+field	struct ip_mreq.imr_interface	4	4
+field	struct ip_mreq.imr_multiaddr	0	4
+size	struct kevent	64
+field	struct kevent.data	16	8
+field	struct kevent.ext	32	32
+field	struct kevent.fflags	12	4
+field	struct kevent.filter	8	2
+field	struct kevent.flags	10	2
+field	struct kevent.ident	0	8
+field	struct kevent.udata	24	8
+size	struct link_map	56
+field	struct link_map.l_addr	40	8
+field	struct link_map.l_base	0	8
+field	struct link_map.l_ld	16	8
+field	struct link_map.l_name	8	8
+field	struct link_map.l_next	24	8
+field	struct link_map.l_prev	32	8
+size	struct msghdr	48
+field	struct msghdr.msg_control	32	8
+field	struct msghdr.msg_controllen	40	4
+field	struct msghdr.msg_flags	44	4
+field	struct msghdr.msg_iov	16	8
+field	struct msghdr.msg_iovlen	24	4
+field	struct msghdr.msg_name	0	8
+field	struct msghdr.msg_namelen	8	4
+size	struct pollfd	8
+field	struct pollfd.events	4	2
+field	struct pollfd.fd	0	4
+field	struct pollfd.revents	6	2
+size	struct rlimit	16
+field	struct rlimit.rlim_cur	0	8
+field	struct rlimit.rlim_max	8	8
+size	struct rusage	144
+field	struct rusage.ru_majflt	72	8
+field	struct rusage.ru_nivcsw	136	8
+field	struct rusage.ru_nvcsw	128	8
+field	struct rusage.ru_stime	16	16
+field	struct rusage.ru_utime	0	16
+size	struct sigaction	32
+field	struct sigaction.sa_flags	8	4
+field	struct sigaction.sa_handler	0	8
+field	struct sigaction.sa_mask	12	16
+field	struct sigaction.sa_sigaction	0	8
+size	struct sockaddr	16
+field	struct sockaddr.sa_data	2	14
+field	struct sockaddr.sa_family	1	1
+field	struct sockaddr.sa_len	0	1
+size	struct sockaddr_in	16
+field	struct sockaddr_in.sin_addr	4	4
+field	struct sockaddr_in.sin_family	1	1
+field	struct sockaddr_in.sin_len	0	1
+field	struct sockaddr_in.sin_port	2	2
+field	struct sockaddr_in.sin_zero	8	8
+size	struct sockaddr_in6	28
+field	struct sockaddr_in6.sin6_addr	8	16
+field	struct sockaddr_in6.sin6_family	1	1
+field	struct sockaddr_in6.sin6_flowinfo	4	4
+field	struct sockaddr_in6.sin6_len	0	1
+field	struct sockaddr_in6.sin6_port	2	2
+field	struct sockaddr_in6.sin6_scope_id	24	4
+size	struct sockaddr_storage	128
+field	struct sockaddr_storage.ss_family	1	1
+field	struct sockaddr_storage.ss_len	0	1
+size	struct sockaddr_un	106
+field	struct sockaddr_un.sun_family	1	1
+field	struct sockaddr_un.sun_len	0	1
+field	struct sockaddr_un.sun_path	2	104
+size	struct stat	224
+field	struct stat.st_atim	48	16
+field	struct stat.st_birthtim	96	16
+field	struct stat.st_blocks	120	8
+field	struct stat.st_ctim	80	16
+field	struct stat.st_dev	0	8
+field	struct stat.st_flags	132	4
+field	struct stat.st_gid	32	4
+field	struct stat.st_ino	8	8
+field	struct stat.st_mode	24	2
+field	struct stat.st_mtim	64	16
+field	struct stat.st_nlink	16	8
+field	struct stat.st_rdev	40	8
+field	struct stat.st_size	112	8
+field	struct stat.st_uid	28	4
+size	struct statfs	2344
+field	struct statfs.f_type	4	4
+size	struct tcp_info	256
+field	struct tcp_info.tcpi_state	0	1
+size	struct termios	44
+field	struct termios.c_cc	16	20
+field	struct termios.c_cflag	8	4
+field	struct termios.c_iflag	0	4
+field	struct termios.c_ispeed	36	4
+field	struct termios.c_lflag	12	4
+field	struct termios.c_oflag	4	4
+field	struct termios.c_ospeed	40	4
+size	struct timespec	16
+field	struct timespec.tv_nsec	8	8
+field	struct timespec.tv_sec	0	8
+size	struct timeval	16
+field	struct timeval.tv_sec	0	8
+field	struct timeval.tv_usec	8	8
+size	struct tm	56
+field	struct tm.tm_gmtoff	40	8
+field	struct tm.tm_zone	48	8
+size	struct utsname	1280
+field	struct utsname.machine	1024	256
+field	struct utsname.nodename	256	256
+field	struct utsname.release	512	256
+field	struct utsname.sysname	0	256
+field	struct utsname.version	768	256
+size	struct winsize	8
+field	struct winsize.ws_col	2	2
+field	struct winsize.ws_row	0	2
+field	struct winsize.ws_xpixel	4	2
+field	struct winsize.ws_ypixel	6	2
+size	ucontext_t	880
+field	ucontext_t.uc_mcontext	16	800
+sym	_Block_copy	missing
+sym	_Block_release	missing
+sym	_NSGetEnviron	missing
+sym	_NSGetExecutablePath	missing
+sym	__errno	missing
+sym	__errno_location	missing
+sym	__error	present
+sym	__getdirentries64	missing
+sym	__libc_single_threaded	missing
+sym	__libc_start_main	missing
+sym	__objc_personality_v0	missing
+sym	__p__environ	missing
+sym	__ulock_wait	missing
+sym	__ulock_wake	missing
+sym	_aligned_free	missing
+sym	_aligned_malloc	missing
+sym	_dup2	present
+sym	_errno	missing
+sym	_exit	present
+sym	_longjmp	present
+sym	_setjmp	present
+sym	_setjmpex	missing
+sym	_setmode	missing
+sym	_umtx_op	present
+sym	accept	present
+sym	accept4	present
+sym	alarm	present
+sym	atexit	present
+sym	backtrace	missing
+sym	bind	present
+sym	calloc	present
+sym	cfgetispeed	present
+sym	cfgetospeed	present
+sym	cfmakeraw	present
+sym	chdir	present
+sym	clearenv	present
+sym	clock_gettime	present
+sym	clock_gettime_nsec_np	missing
+sym	close	present
+sym	connect	present
+sym	copy_file_range	present
+sym	dispatch_queue_create	missing
+sym	dispatch_release	missing
+sym	dispatch_sync_f	missing
+sym	dladdr	present
+sym	dlclose	present
+sym	dlinfo	present
+sym	dlopen	present
+sym	dlsym	present
+sym	dprintf	present
+sym	dup2	present
+sym	dup3	present
+sym	elf_aux_info	present
+sym	environ	present
+sym	epoll_create1	missing
+sym	epoll_ctl	missing
+sym	epoll_wait	missing
+sym	eventfd	present
+sym	execv	present
+sym	execve	present
+sym	faccessat	present
+sym	fchmod	present
+sym	fclonefileat	missing
+sym	fclose	present
+sym	fcntl	present
+sym	fdatasync	present
+sym	fdlopen	present
+sym	fexecve	present
+sym	fflush	present
+sym	flock	present
+sym	fopen	present
+sym	fork	present
+sym	fprintf	present
+sym	free	present
+sym	freeaddrinfo	present
+sym	freeifaddrs	present
+sym	fstat	present
+sym	fstatat	present
+sym	fstatfs	present
+sym	fsync	present
+sym	ftruncate	present
+sym	futimens	present
+sym	getaddrinfo	present
+sym	getauxval	missing
+sym	getcwd	present
+sym	getdents	present
+sym	getdents64	missing
+sym	getdirentries	present
+sym	getegid	present
+sym	getentropy	present
+sym	getenv	present
+sym	geteuid	present
+sym	getifaddrs	present
+sym	getloadavg	present
+sym	getpagesize	present
+sym	getpeereid	present
+sym	getpeername	present
+sym	getpgid	present
+sym	getpid	present
+sym	getppid	present
+sym	getrlimit	present
+sym	getrusage	present
+sym	getsid	present
+sym	getsockname	present
+sym	getsockopt	present
+sym	inotify_add_watch	present
+sym	inotify_init1	present
+sym	inotify_rm_watch	present
+sym	ioctl	present
+sym	isatty	present
+sym	issetugid	present
+sym	kevent	present
+sym	kevent64	missing
+sym	kill	present
+sym	kqueue	present
+sym	link	present
+sym	linkat	present
+sym	listen	present
+sym	localtime_r	present
+sym	longjmp	present
+sym	lseek	present
+sym	lstat	present
+sym	madvise	present
+sym	main	missing
+sym	malloc	present
+sym	malloc_trim	missing
+sym	malloc_zone_pressure_relief	missing
+sym	mallopt	missing
+sym	memchr	present
+sym	memcmp	present
+sym	memcpy	present
+sym	memfd_create	present
+sym	memmove	present
+sym	memset	present
+sym	mkdir	present
+sym	mkdirat	present
+sym	mmap	present
+sym	mprotect	present
+sym	munmap	present
+sym	nanosleep	present
+sym	objc_autoreleasePoolPop	missing
+sym	objc_autoreleasePoolPush	missing
+sym	objc_begin_catch	missing
+sym	objc_end_catch	missing
+sym	objc_msgSend	missing
+sym	objc_release	missing
+sym	objc_retain	missing
+sym	open	present
+sym	openat	present
+sym	os_sync_wait_on_address	missing
+sym	pipe	present
+sym	pipe2	present
+sym	poll	present
+sym	posix_fadvise	present
+sym	posix_fallocate	present
+sym	posix_memalign	present
+sym	posix_spawn_file_actions_addchdir_np	present
+sym	posix_spawn_file_actions_adddup2	present
+sym	posix_spawn_file_actions_addopen	present
+sym	posix_spawn_file_actions_destroy	present
+sym	posix_spawn_file_actions_init	present
+sym	posix_spawnattr_destroy	present
+sym	posix_spawnattr_init	present
+sym	posix_spawnattr_setflags	present
+sym	posix_spawnattr_setpgroup	present
+sym	posix_spawnattr_setsigdefault	present
+sym	posix_spawnattr_setsigmask	present
+sym	posix_spawnp	present
+sym	ppoll	present
+sym	prctl	missing
+sym	pread	present
+sym	printf	present
+sym	proc_pid_rusage	missing
+sym	pthread_atfork	present
+sym	pthread_attr_destroy	present
+sym	pthread_attr_init	present
+sym	pthread_attr_set_qos_class_np	missing
+sym	pthread_attr_setguardsize	present
+sym	pthread_attr_setstacksize	present
+sym	pthread_create	present
+sym	pthread_detach	present
+sym	pthread_getspecific	present
+sym	pthread_is_threaded_np	missing
+sym	pthread_jit_write_protect_np	missing
+sym	pthread_join	present
+sym	pthread_key_create	present
+sym	pthread_mutex_destroy	present
+sym	pthread_mutex_init	present
+sym	pthread_mutex_lock	present
+sym	pthread_mutex_unlock	present
+sym	pthread_self	present
+sym	pthread_setspecific	present
+sym	pthread_sigmask	present
+sym	putchar	present
+sym	pwrite	present
+sym	raise	present
+sym	read	present
+sym	readlink	present
+sym	readlinkat	present
+sym	realloc	present
+sym	recv	present
+sym	recvfrom	present
+sym	recvmsg	present
+sym	rename	present
+sym	renameat	present
+sym	renamex_np	missing
+sym	rmdir	present
+sym	sched_getaffinity	present
+sym	sched_yield	present
+sym	select	present
+sym	send	present
+sym	sendfile	present
+sym	sendmsg	present
+sym	sendto	present
+sym	setenv	present
+sym	setpgid	present
+sym	setrlimit	present
+sym	setsockopt	present
+sym	shutdown	present
+sym	sigaction	present
+sym	sigaltstack	present
+sym	signal	present
+sym	signalfd	missing
+sym	sigpending	present
+sym	sigprocmask	present
+sym	sigtimedwait	present
+sym	sigwait	present
+sym	snprintf	present
+sym	socket	present
+sym	socketpair	present
+sym	stat	present
+sym	strcmp	present
+sym	strlen	present
+sym	strtod	present
+sym	strtoll	present
+sym	strtoull	present
+sym	symlinkat	present
+sym	sys_icache_invalidate	missing
+sym	syscall	present
+sym	sysconf	present
+sym	sysctl	present
+sym	sysctlbyname	present
+sym	tcflush	present
+sym	tcgetattr	present
+sym	tcsetattr	present
+sym	uname	present
+sym	unlink	present
+sym	unlinkat	present
+sym	unsetenv	present
+sym	usleep	present
+sym	utimensat	present
+sym	wait4	present
+sym	waitid	present
+sym	waitpid	present
+sym	write	present
+sym	writev	present

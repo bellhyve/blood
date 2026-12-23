@@ -541,7 +541,7 @@ pub fn LocalSession.spawn_with_env(
         raw_win_args: raw_win_args.clone(),
     }
     let handle: pty.Pty = pty.Pty.spawn(program, args, options)?
-    if std.os.target_os() < 2u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         if handle.wait_handle().as_raw_fd() is .Some(fd) {
             if fd >= 0i32 {
                 let nb_err: Option<std.sys.IoError> = try {
@@ -577,7 +577,7 @@ pub fn LocalSession.poll_read(
         session.eof = true
         return PollRead.Eof
     }
-    if std.os.target_os() < 2u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         if session.handle.wait_handle().as_raw_fd() is .Some(fd) {
             if fd < 0i32 {
                 session.eof = true
@@ -651,7 +651,7 @@ pub fn LocalSession.wait_readable(
     session: LocalSession,
     timeout_ms: i32,
 ) -> bool needs { std.os.Libc } {
-    if std.os.target_os() >= 2u8 {
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
         return false
     }
     if session.eof || session.handle.is_eof() {

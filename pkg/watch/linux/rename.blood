@@ -721,7 +721,23 @@ priv fn move_renamed(
         mark_root_blind(mut lw, slab_root, true)
     }
     record_landed(mut lw, moved, dir)
+    rearm_moved(lw, moved)
     true
+}
+
+/// FreeBSD marks files for `inotify` through their directory's name-cache entries, which a rename
+/// purges, so a renamed directory reports no changes to its existing files until its watch is added
+/// again. Its subdirectories keep their own watches.
+priv fn rearm_moved(lw: LinuxWatch, moved: u32) needs { std.sys.Fs } {
+    if !(std.os.target() is .FreeBsd) { return }
+    let wd: i32 = lw.dirs.record(moved).wd
+    let path: std.bytes.Bytes = std.bytes.Bytes.new()
+    if wd < 0i32 || !lw.dirs.write_path(moved, mut path) { return }
+    let got: i32 = std.sys.pal_watch_linux_add_watch(lw.ifd, path.view_of(), WATCH_MASK)
+    // The path may already name another directory; only a watch nobody tracks is ours to drop.
+    if got >= 0i32 && got != wd && lw.dirs.dir_of_wd(got) is .None {
+        std.sys.pal_watch_linux_rm_watch(lw.ifd, got)
+    }
 }
 
 pub fn LinuxWatch.drop_subtree(mut lw: LinuxWatch, id: u32) needs { std.sys.Fs } {

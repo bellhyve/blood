@@ -461,7 +461,7 @@ priv struct RawEnvBuf {
     bytes: [u8; 32],
 }
 
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv extern service OsRawEnvChild {
     fn fork() -> i32 = "fork";
     fn waitpid(pid: i32, mut status: std.sys.SpawnStatus, options: i32) -> i32 fails { std.os.Errno } = "waitpid";
@@ -593,7 +593,7 @@ test "std.os.env and std.os.env_bytes read through std.sys.Env without Libc" {
 
 test "std.os.target_os, std.os.macos and std.os.windows agree with std.os.linux" {
     let os: u8 = std.os.target_os()
-    assert os <= 3u8
+    assert os <= 4u8
     assert std.os.linux() == (os == 0u8)
     assert std.os.macos() == (os == 1u8)
     assert std.os.windows() == (os == 2u8)
@@ -782,6 +782,11 @@ priv extern service OsPruneWasmOnly {
     fn probe() -> i32 = "__blood_never_linked_wasm_os_enum_probe";
 }
 
+@target(os: "freebsd")
+priv extern service OsPruneFreeBsdOnly {
+    fn probe() -> i32 = "issetugid";
+}
+
 priv fn os_prune_match_guard(run_foreign: bool) -> u8 {
     match std.os.target() {
         .Linux => {
@@ -799,6 +804,10 @@ priv fn os_prune_match_guard(run_foreign: bool) -> u8 {
         .Wasm => {
             if run_foreign { let _ = provide { OsPruneWasmOnly } { OsPruneWasmOnly.probe() } }
             3u8
+        }
+        .FreeBsd => {
+            if run_foreign { let _ = provide { OsPruneFreeBsdOnly } { OsPruneFreeBsdOnly.probe() } }
+            4u8
         }
     }
 }

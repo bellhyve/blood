@@ -20,12 +20,55 @@ priv fn darwin_sigaction_retry(num: i32, act: std.Option<std.os.DarwinSigaction>
     }
 }
 
+priv fn bsd_sigaction_retry(num: i32, act: Option<std.sys.FreeBsdSigaction>, mut old: std.sys.FreeBsdSigaction) -> i32 needs { std.sys.ProcSys } {
+    if std.os.target() is .FreeBsd {
+        loop {
+            let code: i32 = try {
+                let _ = std.sys.ProcSys.freebsd_sigaction(num, act, mut old)?;
+                0
+            } catch {
+                std.os.Errno { code } => code,
+            };
+            if code != std.os.EINTR { break code }
+        }
+    } else {
+        let darwin_act: Option<std.os.DarwinSigaction> = match act {
+            .Some(sa) => .Some(std.os.DarwinSigaction { handler: sa.handler, mask: sa.mask[0], flags: sa.flags }),
+            .None => .None,
+        };
+        let darwin_old: std.os.DarwinSigaction = std.os.DarwinSigaction { handler: 0, mask: 0, flags: 0 };
+        let code: i32 = darwin_sigaction_retry(num, darwin_act, mut darwin_old);
+        if code == 0 {
+            old = std.sys.FreeBsdSigaction { handler: darwin_old.handler, flags: darwin_old.flags, mask: [darwin_old.mask, 0, 0, 0] }
+        };
+        code
+    }
+}
+
+/// FreeBSD 15.1 `struct kevent`; the four extension words are part of its public ABI.
+@derive(Copy)
+@repr(C)
+priv struct SignalKevent {
+    ident: u64 = 0,
+    filter: i16 = 0,
+    flags: u16 = 0,
+    fflags: u32 = 0,
+    data: i64 = 0,
+    udata: u64 = 0,
+    ext: [u64; 4] = [0u64; 4],
+}
+
+@target(os: "freebsd")
+priv shareable extern service SignalKqueueSys {
+    fn open(flags: i32) -> i32 fails { std.os.Errno } = "kqueue1";
+    fn event(kq: i32, change: Option<SignalKevent>, nchanges: i32, mut event: SignalKevent, nevents: i32, timeout: Option<std.os.Timespec>) -> i32 fails { std.os.Errno } = "kevent";
+}
+
 /// Decrements refcounts for every bit in `bumped` (under the signal table lock). On `1 -> 0`,
 /// probes the current disposition first and restores the saved Darwin `sigaction`
 /// (`sa_handler`, `sa_mask`, `sa_flags`) only if our `SIG_IGN` (mask 0, flags 0) is still
 /// installed, preserving any custom handler the application installed mid-window.
-priv fn darwin_release_locked(tbl: u64, bumped: u8) needs { std.sys.ProcSys } {
-    if !(std.os.target() is .MacOs) { return () };
+priv fn bsd_release_locked(tbl: u64, bumped: u8) needs { std.sys.ProcSys } {
     for i in 0..WATCHED_BITS {
         if (bumped & (1u64 << i).to_u8()) != 0 {
             let c: u32 = sig_count_get(tbl, i);
@@ -33,15 +76,14 @@ priv fn darwin_release_locked(tbl: u64, bumped: u8) needs { std.sys.ProcSys } {
                 sig_count_set(tbl, i, c - 1u32);
                 if c == 1u32 {
                     let num: i32 = signal_number_at(i);
-                    let cur: std.os.DarwinSigaction = std.os.DarwinSigaction { handler: 0u64, mask: 0u32, flags: 0 };
-                    if darwin_sigaction_retry(num, std.Option.None, mut cur) == 0
+                    let cur: std.sys.FreeBsdSigaction = std.sys.FreeBsdSigaction { handler: 0, mask: [0u32; 4], flags: 0 };
+                    if bsd_sigaction_retry(num, std.Option.None, mut cur) == 0
                         && cur.handler == std.os.SIG_IGN
-                        && cur.mask == 0u32
+                        && cur.mask == [0u32; 4]
                         && cur.flags == 0
                     {
-                        let restore: std.os.DarwinSigaction = sig_saved_darwin_get(tbl, i);
-                        let dummy: std.os.DarwinSigaction = std.os.DarwinSigaction { handler: 0u64, mask: 0u32, flags: 0 };
-                        let _ = darwin_sigaction_retry(num, std.Option.Some { value: restore }, mut dummy)
+                        let restore: std.sys.FreeBsdSigaction = sig_saved_bsd_get(tbl, i);
+                        let _ = bsd_sigaction_retry(num, .Some(restore), mut cur)
                     }
                 }
             }
@@ -63,6 +105,27 @@ priv fn darwin_kqueue_retry() -> i32 needs { std.os.KqueueSys } fails { std.sys.
             },
         };
         if got is std.Option.Some { value } { break value }
+    }
+}
+
+priv fn bsd_kqueue_open() -> i32 needs { std.os.Libc } fails { std.sys.IoError } {
+    if std.os.target() is .FreeBsd {
+        loop {
+            let fd: i32 = try {
+                provide { SignalKqueueSys } { SignalKqueueSys.open(std.os.O_CLOEXEC)? }
+            } catch {
+                std.os.Errno { code } => if code == std.os.EINTR { -1 } else { fail std.sys.io_of(code, "") },
+            };
+            if fd >= 0 { break fd }
+        }
+    } else {
+        let kq: i32 = provide { std.os.KqueueSys } { darwin_kqueue_retry()? };
+        let cloexec: i32 = set_cloexec_retry(kq);
+        if cloexec != 0 {
+            std.os.close_quiet(move std.os.from_raw(kq));
+            fail std.sys.io_of(cloexec, "")
+        };
+        kq
     }
 }
 
@@ -117,45 +180,57 @@ priv fn darwin_register_signal_retry(kq: i32, num: i32) -> i32 needs { std.os.Kq
     }
 }
 
-/// A Darwin watcher: a `kqueue` marked close-on-exec, one `EVFILT_SIGNAL` knote registered FIRST
+priv fn bsd_register_signal_retry(kq: i32, num: i32) -> i32 {
+    if std.os.target() is .FreeBsd {
+        let change: SignalKevent = SignalKevent { ident: num.to_u64(), filter: -6, flags: std.os.EV_ADD | std.os.EV_CLEAR };
+        let unused: SignalKevent = SignalKevent {};
+        loop {
+            let code: i32 = try {
+                provide { SignalKqueueSys } { let _ = SignalKqueueSys.event(kq, .Some(change), 1, mut unused, 0, .None)? };
+                0
+            } catch {
+                std.os.Errno { code } => code,
+            };
+            if code != std.os.EINTR { break code }
+        }
+    } else {
+        provide { std.os.KqueueSys } { darwin_register_signal_retry(kq, num) }
+    }
+}
+
+/// A BSD watcher: a `kqueue` marked close-on-exec, one `EVFILT_SIGNAL` knote registered FIRST
 /// per watched signal (so no signal is lost between disposition flip and knote registration), and
 /// refcounted `SIG_IGN` via `sigaction(2)` (installed only on `0 -> 1`, restored with full
 /// `{ sa_handler, sa_mask, sa_flags }` only on `1 -> 0`). Any failure rolls back the refcounts it
 /// incremented and closes the queue.
-priv fn darwin_open(signals: std.Vec<std.sys.Signal>) -> std.sys.SignalWatcher needs { std.os.KqueueSys, std.os.Libc, std.sys.ProcSys } fails { std.sys.IoError } {
-    if !(std.os.target() is .MacOs) { fail std.sys.io_of(std.os.ENOSYS, "") };
-    let kq: i32 = darwin_kqueue_retry()?;
-    let cloexec: i32 = set_cloexec_retry(kq);
-    if cloexec != 0 {
-        std.os.close_quiet(move std.os.from_raw(kq));
-        fail std.sys.io_of(cloexec, "")
-    };
+priv fn bsd_open(signals: std.Vec<std.sys.Signal>) -> std.sys.SignalWatcher needs { std.os.Libc, std.sys.ProcSys } fails { std.sys.IoError } {
+    let kq: i32 = bsd_kqueue_open()?;
     let mask: u8 = signal_mask_of(signals);
     let tbl: u64 = sig_table_get();
     sig_table_lock(tbl);
     defer sig_table_unlock(tbl);
     let bumped: u8 = 0u8;
-    let ign: std.os.DarwinSigaction = std.os.DarwinSigaction { handler: std.os.SIG_IGN, mask: 0u32, flags: 0 };
+    let ign: std.sys.FreeBsdSigaction = std.sys.FreeBsdSigaction { handler: std.os.SIG_IGN, mask: [0u32; 4], flags: 0 };
     for i in 0..WATCHED_BITS {
         let bit: u8 = (1u64 << i).to_u8();
         if (mask & bit) != 0 {
             let num: i32 = signal_number_at(i);
-            let reg: i32 = darwin_register_signal_retry(kq, num);
+            let reg: i32 = bsd_register_signal_retry(kq, num);
             if reg != 0 {
-                darwin_release_locked(tbl, bumped);
+                bsd_release_locked(tbl, bumped);
                 std.os.close_quiet(move std.os.from_raw(kq));
                 fail std.sys.io_of(reg, "")
             };
             let c: u32 = sig_count_get(tbl, i);
             if c == 0u32 {
-                let old: std.os.DarwinSigaction = std.os.DarwinSigaction { handler: 0u64, mask: 0u32, flags: 0 };
-                let err: i32 = darwin_sigaction_retry(num, std.Option.Some { value: ign }, mut old);
+                let old: std.sys.FreeBsdSigaction = std.sys.FreeBsdSigaction { handler: 0, mask: [0u32; 4], flags: 0 };
+                let err: i32 = bsd_sigaction_retry(num, std.Option.Some { value: ign }, mut old);
                 if err != 0 {
-                    darwin_release_locked(tbl, bumped);
+                    bsd_release_locked(tbl, bumped);
                     std.os.close_quiet(move std.os.from_raw(kq));
                     fail std.sys.io_of(err, "")
                 };
-                sig_saved_darwin_set(tbl, i, old)
+                sig_saved_bsd_set(tbl, i, old)
             };
             sig_count_set(tbl, i, c + 1u32);
             bumped = bumped | bit
@@ -247,6 +322,28 @@ priv fn signal_darwin_wait(kq: i32, timeout_ns: std.Option<u64>) -> std.Option<s
     })?
 }
 
+priv fn signal_freebsd_wait(kq: i32, timeout_ns: Option<u64>) -> Option<std.sys.Signal> fails { std.sys.IoError } {
+    if !(std.os.target() is .FreeBsd) { fail std.sys.io_of(std.os.ENOSYS, "") };
+    signal_wait_sliced(timeout_ns, |step: Option<u64>| -> SignalWaitStep {
+        let ev: SignalKevent = SignalKevent {};
+        let rc: i32 = loop {
+            let got: i32 = try {
+                provide { SignalKqueueSys } { SignalKqueueSys.event(kq, .None, 0, mut ev, 1, std.sys.poll_timespec(step))? }
+            } catch {
+                std.os.Errno { code } => if code == std.os.EINTR { -1 } else { fail std.sys.io_of(code, "") },
+            };
+            if got >= 0 || step != .Some(0u64) { break got }
+        };
+        if rc > 0 && ev.filter == -6 {
+            .Done { value: std.sys.Signal.from_number(ev.ident.to_i32()) }
+        } else if rc != 0 {
+            .Done { value: .None }
+        } else {
+            .Retry
+        }
+    })?
+}
+
 /// The kernel timeout for one step of a signal wait with `left` still to go, and the slice length
 /// it was cut to (`0` when uncut). Re-read before every step: while a blocking wait's pool has no
 /// confirmed-running rescue thread ([[std.rt.pool_host_wait_slice_ns]]), the wait runs in those
@@ -285,16 +382,15 @@ priv fn signal_wait_spent(start: u64, credited: u64) -> u64 {
 /// Closes a Darwin watcher's queue and decrements its signal refcounts, restoring the full saved
 /// `sigaction` only when the last watcher for a signal closes (`1 -> 0`) and our `SIG_IGN` is
 /// still in place.
-priv fn darwin_close(move fd: std.Option<std.os.Fd>, mask: u8) needs { std.os.Libc, std.sys.ProcSys } {
+priv fn bsd_close(move fd: std.Option<std.os.Fd>, mask: u8) needs { std.os.Libc, std.sys.ProcSys } {
     match fd {
         std.Option.Some { value: f } => std.os.close_quiet(move f),
         std.Option.None {} => (),
     };
-    if !(std.os.target() is .MacOs) { return () };
     let tbl: u64 = sig_table_get();
     sig_table_lock(tbl);
     defer sig_table_unlock(tbl);
-    darwin_release_locked(tbl, mask)
+    bsd_release_locked(tbl, mask)
 }
 
 /// Retries Linux `sigaction(2)` across `EINTR`.

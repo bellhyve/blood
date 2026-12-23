@@ -1,0 +1,292 @@
+S1499	std/sys/process/spawn.blood	77	if std.os.target() is .Windows {
+S1500	std/sys/process/spawn.blood	80	if std.os.target() is .Wasm {
+S1501	std/sys/process/spawn.blood	496	if std.os.target() is .Windows { return Option.Some(std.sys.Exit.Unknown) };
+S1502	std/sys/process/spawn.blood	497	if std.os.target() is .Wasm { return Option.Some(std.sys.Exit.Unknown) };
+S1503	std/sys/process/spawn.blood	532	if std.os.target() is .Windows { fail std.sys.io_of(std.os.ENOSYS, "") };
+S1504	std/sys/process/spawn.blood	533	if std.os.target() is .Wasm { fail std.sys.io_of(std.os.ENOSYS, "") };
+S1505	std/sys/process/spawn.blood	563	if std.os.target() is .Windows { fail std.sys.io_of(std.os.ENOSYS, "") };
+S1506	std/sys/process/spawn.blood	564	if std.os.target() is .Wasm { fail std.sys.io_of(std.os.ENOSYS, "") };
+S1507	std/sys/process/spawn.blood	590	if std.os.target() is .Windows { fail std.sys.io_of(std.os.ENOSYS, cmd.program) };
+S1508	std/sys/process/spawn.blood	591	if std.os.target() is .Wasm { fail std.sys.io_of(std.os.ENOSYS, cmd.program) };
+S1509	std/sys/process/spawn.blood	681	if std.os.target() is .Windows { return std.os.ENOSYS };
+S1510	std/sys/process/spawn.blood	682	if std.os.target() is .Wasm { return std.os.ENOSYS };
+S1511	std/sys/process/spawn.blood	740	if std.os.target() is .Windows { return now };
+S1512	std/sys/process/spawn.blood	741	if std.os.target() is .Wasm { return now };
+S1513	std/sys/process/spawn.blood	750	if std.os.target() is .Windows { return };
+S1514	std/sys/process/spawn.blood	751	if std.os.target() is .Wasm { return };
+S1515	std/sys/process/spawn.blood	765	&& !(std.os.target() is .Windows | .Wasm)
+S1516	std/sys/process/spawn.blood	787	if pgid is std.Option.Some { value: pg } && pg > 0 && !(std.os.target() is .Windows | .Wasm) {
+S1517	std/sys/process/spawn.blood	799	if std.os.target() is .Windows { return std.os.ENOSYS };
+S1518	std/sys/process/spawn.blood	800	if std.os.target() is .Wasm { return std.os.ENOSYS };
+S1519	std/sys/process/spawn.blood	839	priv const F_DUPFD_CLOEXEC: i32 = if std.os.linux() { 1030 } else { 67 };
+S1520	std/sys/process/spawn.blood	846	if std.os.target() is .Windows { fail std.os.Errno { code: std.os.ENOSYS } };
+S1521	std/sys/process/spawn.blood	847	if std.os.target() is .Wasm { fail std.os.Errno { code: std.os.ENOSYS } };
+S1522	std/sys/process/spawn.blood	872	if std.os.target() is .Windows { fail std.sys.io_of(std.os.ENOSYS, program) };
+S1523	std/sys/process/spawn.blood	873	if std.os.target() is .Wasm { fail std.sys.io_of(std.os.ENOSYS, program) };
+S1524	std/sys/process/spawn.blood	876	if std.os.linux() {
+S1525	std/sys/process/spawn.blood	909	if std.os.target() is .Windows { return };
+S1526	std/sys/process/spawn.blood	910	if std.os.target() is .Wasm { return };
+S1527	std/sys/process.blood	162	pub const std.sys.SIG_BLOCK: i32 = if std.os.linux() { 0 } else { 1 };
+S1528	std/sys/process.blood	163	pub const std.sys.SIG_SETMASK: i32 = if std.os.linux() { 2 } else { 3 };
+S1529	std/sys/process.blood	180	pub const std.sys.SPAWN_SETSID: i16 = if std.os.linux() { 128 } else { 1024 };
+S1530	std/sys/process.blood	234	pub const std.sys.WNOWAIT: i32 = if std.os.linux() { 16777216 } else { 32 };
+S1531	std/sys/process.blood	259	@target(os = "linux", os = "macos")
+S1532	std/sys/process.blood	261	@target(os = "linux", os = "macos")
+S1533	std/sys/process.blood	263	@target(os = "linux", os = "macos")
+S1534	std/sys/process.blood	266	@target(os = "linux", os = "macos")
+S1535	std/sys/process.blood	269	@target(os = "linux", os = "macos")
+S1536	std/sys/process.blood	272	@target(os = "linux", os = "macos")
+S1537	std/sys/process.blood	274	@target(os = "linux", os = "macos")
+S1538	std/sys/process.blood	278	@target(os = "linux")
+S1539	std/sys/process.blood	281	@target(os = "linux", os = "macos")
+S1540	std/sys/process.blood	285	@target(os = "linux", os = "macos")
+S1541	std/sys/process.blood	288	@target(os = "linux", os = "macos")
+S1542	std/sys/process.blood	293	@target(os = "macos")
+S1543	std/sys/process.blood	297	@target(os = "linux")
+S1544	std/sys/process.blood	300	@target(os = "linux", os = "macos", os = "windows", os = "wasm")
+S1545	std/sys/process.blood	303	@target(os = "linux", os = "macos")
+S1546	std/sys/process.blood	306	@target(os = "linux", os = "macos")
+S1547	std/sys/process.blood	308	@target(os = "linux", os = "macos")
+S1548	std/sys/process.blood	310	@target(os = "linux", os = "macos")
+S1549	std/sys/process.blood	312	@target(os = "linux", os = "macos")
+S1550	std/sys/process.blood	314	@target(os = "linux", os = "macos")
+S1551	std/sys/process.blood	316	@target(os = "linux", os = "macos")
+S1552	std/sys/process.blood	318	@target(os = "linux", os = "macos")
+S1553	std/sys/process.blood	321	@target(os = "linux", os = "macos")
+S1554	std/sys/process.blood	324	@target(os = "linux", os = "macos")
+S1555	std/sys/process.blood	331	@target(os = "linux", os = "macos")
+S1556	std/sys/process.blood	380	if std.os.target() is .Windows {
+S1557	std/sys/process.blood	383	if std.os.target() is .Wasm {
+S1558	std/sys/process.blood	397	break std.sys.decode_waitid_siginfo(std.os.linux(), info)
+S1559	std/sys/process.blood	487	if std.os.target() is .Windows {
+S1560	std/sys/process.blood	489	} else if std.os.target() is .Wasm {
+S1561	std/sys/process.blood	512	if std.os.target() is .Windows {
+S1562	std/sys/process.blood	514	} else if std.os.target() is .Wasm {
+S1563	std/sys/process.blood	722	if !(std.os.target() is .Windows) {
+S1564	std/sys/process.blood	723	if !(std.os.target() is .Wasm) {
+S1565	std/sys/process.blood	755	if std.os.target() is .Windows {
+S1566	std/sys/process.blood	758	if std.os.target() is .Wasm {
+S1567	std/sys/process.blood	784	if std.os.target() is .Windows | .Wasm { fail std.sys.io_of(std.os.ENOSYS, "") };
+S1568	std/sys/process.blood	876	if std.os.target() is .Windows { return prior };
+S1569	std/sys/process.blood	877	if std.os.target() is .Wasm { return prior };
+S1570	std/sys/process.blood	886	if std.os.target() is .Windows { return };
+S1571	std/sys/process.blood	887	if std.os.target() is .Wasm { return };
+S1572	std/sys/process.blood	895	if std.os.target() is .Windows { return false };
+S1573	std/sys/process.blood	896	if std.os.target() is .Wasm { return false };
+S1574	std/sys/process.blood	986	if std.os.target() is .Windows || std.os.target() is .Wasm {
+S1575	std/sys/process.blood	1000	Option.Some(env) => Option.Some(env_map_os_words_for(env, std.os.target() is .Windows)),
+S1576	std/sys/read_pipe.blood	6	if std.os.target() is .Windows {
+S1577	std/sys/read_pipe.blood	23	if std.os.target() is .Windows { fail std.sys.io_of(std.os.ENOSYS, program) }
+S1578	std/sys/read_pipe.blood	24	if std.os.target() is .Wasm { fail std.sys.io_of(std.os.ENOSYS, program) }
+S1579	std/sys/read_pipe.blood	91	if std.os.target() is .Wasm || std.os.target() is .Windows {
+S1580	std/sys/read_pipe.blood	103	if std.os.target() is .Wasm { fail std.sys.io_of(std.os.ENOSYS, c.program) }
+S1581	std/sys/read_pipe.blood	106	if std.os.target() is .Windows {
+S1582	std/sys/signals/linux_tid.blood	11	@target(os: "linux")
+S1583	std/sys/signals/linux_tid.blood	18	@target(os: "linux")
+S1584	std/sys/signals/linux_tid.blood	32	if !std.os.linux() || val == 0u64 { return () };
+S1585	std/sys/signals/linux_tid.blood	56	if std.os.linux() {
+S1586	std/sys/signals/linux_tid.blood	111	if std.os.linux() {
+S1587	std/sys/signals/linux_tid.blood	139	if std.os.linux() {
+S1588	std/sys/signals/posix.blood	7	if !(std.os.target() is .MacOs) { return std.os.ENOSYS };
+S1589	std/sys/signals/posix.blood	28	if !(std.os.target() is .MacOs) { return () };
+S1590	std/sys/signals/posix.blood	54	if !(std.os.target() is .MacOs) { fail std.sys.io_of(std.os.ENOSYS, "") };
+S1591	std/sys/signals/posix.blood	71	if std.os.target() is .Windows { return std.os.ENOSYS };
+S1592	std/sys/signals/posix.blood	72	if std.os.target() is .Wasm { return std.os.ENOSYS };
+S1593	std/sys/signals/posix.blood	90	if !(std.os.target() is .MacOs) { return std.os.ENOSYS };
+S1594	std/sys/signals/posix.blood	126	if !(std.os.target() is .MacOs) { fail std.sys.io_of(std.os.ENOSYS, "") };
+S1595	std/sys/signals/posix.blood	170	if !(std.os.target() is .MacOs) { fail std.sys.io_of(std.os.ENOSYS, "") };
+S1596	std/sys/signals/posix.blood	232	if !(std.os.target() is .MacOs) { fail std.sys.io_of(std.os.ENOSYS, "") };
+S1597	std/sys/signals/posix.blood	293	if !(std.os.target() is .MacOs) { return () };
+S1598	std/sys/signals/posix.blood	302	if !std.os.linux() { return std.os.ENOSYS };
+S1599	std/sys/signals/posix.blood	320	if !std.os.linux() { fail std.os.Errno { code: std.os.ENOSYS } };
+S1600	std/sys/signals/posix.blood	341	if !std.os.linux() { fail std.sys.io_of(std.os.ENOSYS, "") };
+S1601	std/sys/signals/posix.blood	386	if !std.os.linux() { fail std.sys.io_of(std.os.ENOSYS, "") };
+S1602	std/sys/signals/posix.blood	413	if !std.os.linux() { fail std.sys.io_of(std.os.ENOSYS, "") };
+S1603	std/sys/signals/posix.blood	440	if !std.os.linux() { return false };
+S1604	std/sys/signals/posix.blood	477	if !std.os.linux() || linux_deferred_slots_get(tbl) == 0u32 { return 0u8 };
+S1605	std/sys/signals/posix.blood	516	if !std.os.linux() { return () };
+S1606	std/sys/signals/sigpipe.blood	60	if std.os.target() is .Windows {
+S1607	std/sys/signals/sigpipe.blood	63	if std.os.target() is .Wasm {
+S1608	std/sys/signals/sigpipe.blood	83	if std.os.target() is .Windows {
+S1609	std/sys/signals/sigpipe.blood	86	if std.os.target() is .Wasm {
+S1610	std/sys/signals/sigpipe.blood	101	if std.os.target() is .MacOs {
+S1611	std/sys/signals/sigpipe.blood	125	} else if std.os.linux() {
+S1612	std/sys/signals/sigpipe.blood	161	if std.os.target() is .Windows {
+S1613	std/sys/signals/sigpipe.blood	164	if std.os.target() is .Wasm {
+S1614	std/sys/signals/sigpipe.blood	179	if std.os.target() is .MacOs {
+S1615	std/sys/signals/sigpipe.blood	192	} else if std.os.linux() {
+S1616	std/sys/signals/sigpipe.blood	322	if !(std.os.target() is .MacOs) {
+S1617	std/sys/signals/sigpipe.blood	348	if !(std.os.target() is .MacOs) {
+S1618	std/sys/signals.blood	206	if std.os.linux() {
+S1619	std/sys/signals.blood	539	let tid: u64 = if std.os.linux() { linux_tid_lookup(tbl) } else { 0u64 };
+S1620	std/sys/signals.blood	542	let unblock: u64 = if std.os.linux() {
+S1621	std/sys/signals.blood	552	if std.os.target() is .MacOs {
+S1622	std/sys/signals.blood	561	if (std.os.target() is .MacOs || std.os.linux())
+S1623	std/sys/signals.blood	606	if std.os.linux() {
+S1624	std/sys/signals.blood	608	} else if std.os.target() is .MacOs {
+S1625	std/sys/signals.blood	610	} else if std.os.target() is .Windows {
+S1626	std/sys/signals.blood	627	if std.os.target() is .Windows {
+S1627	std/sys/signals.blood	637	if std.os.linux() {
+S1628	std/sys/signals.blood	639	} else if std.os.target() is .MacOs {
+S1629	std/sys/signals.blood	649	if std.os.target() is .Windows {
+S1630	std/sys/signals.blood	659	if std.os.linux() {
+S1631	std/sys/signals.blood	661	} else if std.os.target() is .MacOs {
+S1632	std/sys/signals.blood	677	if std.os.linux() {
+S1633	std/sys/signals.blood	681	} else if std.os.target() is .MacOs {
+S1634	std/sys/signals.blood	685	} else if std.os.target() is .Windows {
+S1635	std/sys/telemetry.blood	87	@target(os: "linux", os: "macos")
+S1636	std/sys/telemetry.blood	93	@target(os: "macos")
+S1637	std/sys/telemetry.blood	545	let clock = match std.os.target() {
+S1638	std/sys/telemetry.blood	562	if !(std.os.target() is .MacOs) { return 0 }
+S1639	std/sys/telemetry.blood	576	if std.os.target() is .Windows | .Wasm { return snap }
+S1640	std/sys/telemetry.blood	578	if std.os.target() is .Linux {
+S1641	std/sys/tls_roots.blood	215	if std.os.target() is .MacOs {
+S1642	std/sys/tls_roots.blood	218	if std.os.target() is .Windows {
+S1643	std/sys/unix.blood	61	if (std.os.target() is .Linux | .MacOs) && tok is .Some && state is .Blocking {
+S1644	std/sys/uring.blood	24	@target(os = "linux")
+S1645	std/sys/uring.blood	377	if !std.os.linux() { return std.Option.None }
+S1646	std/sys/uring.blood	402	if !std.os.linux() || raw < 0 { return }
+S1647	std/sys/uring.blood	427	if !std.os.linux() || raw < 0 { return }
+S1648	std/sys/uring.blood	520	if !std.os.linux() { return -1 }
+S1649	std/sys/uring.blood	534	if !std.os.linux() { return }
+S1650	std/sys/uring.blood	549	if !std.os.linux() || requested_sq == 0u32 { return std.Option.None }
+S1651	std/sys/uring.blood	915	if !std.os.linux() || u.fd < 0 || u.scratch_page == 0u64 || u.scratch_page == std.rt.MAP_FAILED {
+S1652	std/sys/uring.blood	937	if !std.os.linux() || u.fd < 0 { return -std.os.EBADF }
+S1653	std/sys/uring.blood	989	if !std.os.linux() || ring.fd < 0 { return true }
+S1654	std/sys/uring.blood	1107	if std.os.linux() && ring.fd >= 0 {
+S1655	std/sys/uring.blood	1164	if std.os.linux() && ring.fd >= 0 {
+S1656	std/sys/uring.blood	1191	if u.fd < 0 || !std.os.linux() { return }
+S1657	std/sys/uring.blood	1200	if u.fd < 0 || !std.os.linux() { return }
+S1658	std/sys/uring.blood	1208	if u.fd < 0 || !std.os.linux() { return }
+S1659	std/sys/uring.blood	1459	if !std.os.linux() { return -1i32 }
+S1660	std/sys/uring.blood	1479	if std.os.linux() && efd >= 0 {
+S1661	std/sys/uring.blood	1628	if !std.os.linux() { return (-std.os.EBADF, 0u32) }
+S1662	std/sys/uring.blood	1832	if !std.os.linux() || u.fd < 0 { return -std.os.EBADF }
+S1663	std/sys/win_process/argv_env.blood	418	if !(std.os.target() is .Windows) {
+S1664	std/sys/win_process/batch.blood	151	if !(std.os.target() is .Windows) {
+S1665	std/sys/win_process/pipes.blood	321	if !(std.os.target() is .Windows) {
+S1666	std/sys/win_process/pipes.blood	773	if !(std.os.target() is .Windows) {
+S1667	std/sys/win_process/pipes.blood	810	if !(std.os.target() is .Windows) {
+S1668	std/sys/win_process/pipes.blood	905	if !(std.os.target() is .Windows) {
+S1669	std/sys/win_process/read_pipe.blood	26	if !(std.os.target() is .Windows) {
+S1670	std/sys/win_process/read_pipe.blood	59	if !(std.os.target() is .Windows) {
+S1671	std/sys/win_process/read_pipe.blood	167	if !(std.os.target() is .Windows) {
+S1672	std/sys/win_process/read_pipe.blood	230	if !(std.os.target() is .Windows) {
+S1673	std/sys/win_process/read_pipe.blood	261	if !(std.os.target() is .Windows) {
+S1674	std/sys/win_process/run.blood	445	if !(std.os.target() is .Windows) {
+S1675	std/sys/win_process/spawn.blood	10	if !(std.os.target() is .Windows) {
+S1676	std/sys/win_process.blood	214	@target(os: "windows")
+S1677	std/sys/win_process.blood	262	if std.os.target() is .Windows {
+S1678	std/sys/win_process.blood	270	if !(std.os.target() is .Windows) { return }
+S1679	std/sys/win_process.blood	278	if std.os.target() is .Windows {
+S1680	std/sys/win_process.blood	284	if !(std.os.target() is .Windows) { return false }
+S1681	std/sys/win_process.blood	296	if !(std.os.target() is .Windows) {
+S1682	std/sys/win_process.blood	324	if !(std.os.target() is .Windows) {
+S1683	std/sys/win_process.blood	362	if std.os.target() is .Windows {
+S1684	std/sys/win_process.blood	370	if std.os.target() is .Windows {
+S1685	std/sys/win_process.blood	380	if !(std.os.target() is .Windows) { return }
+S1686	std/sys/win_process.blood	396	if std.os.target() is .Windows {
+S1687	std/sys/win_process.blood	417	if std.os.target() is .Windows {
+S1688	std/sys/win_process.blood	425	if !(std.os.target() is .Windows) { return 0 }
+S1689	std/sys/win_process.blood	434	if !(std.os.target() is .Windows) { return 0 }
+S1690	std/sys/win_process.blood	443	if std.os.target() is .Windows {
+S1691	std/sys/win_process.blood	451	if !(std.os.target() is .Windows) { return WINP_WAIT_TIMEOUT }
+S1692	std/sys/win_process.blood	460	if !(std.os.target() is .Windows) { return WINP_WAIT_TIMEOUT }
+S1693	std/sys/win_process.blood	469	if std.os.target() is .Windows {
+S1694	std/sys/win_process.blood	477	if !(std.os.target() is .Windows) { return 0 }
+S1695	std/sys/win_process.blood	486	if !(std.os.target() is .Windows) { return 0 }
+S1696	std/sys/win_process.blood	495	if !(std.os.target() is .Windows) { return 0 }
+S1697	std/sys/win_process.blood	504	if !(std.os.target() is .Windows) { return 0 }
+S1698	std/sys/win_process.blood	513	if std.os.target() is .Windows {
+S1699	std/sys/win_process.blood	532	if std.os.target() is .Windows {
+S1700	std/sys/win_process.blood	550	if std.os.target() is .Windows {
+S1701	std/sys/win_process.blood	567	if std.os.target() is .Windows {
+S1702	std/sys/win_process.blood	584	if !(std.os.target() is .Windows) { return 0 }
+S1703	std/sys/win_process.blood	593	if !(std.os.target() is .Windows) { return 0 }
+S1704	std/sys/win_process.blood	602	if std.os.target() is .Windows {
+S1705	std/sys/win_process.blood	610	if !(std.os.target() is .Windows) { return 0 }
+S1706	std/sys.blood	29	@target(os: "linux", os: "macos", os: "wasm")
+S1707	std/sys.blood	37	@target(os: "linux", os: "macos", os: "wasm")
+S1708	std/sys.blood	63	if std.os.target() is .Windows {
+S1709	std/sys.blood	80	let is_wasm = std.os.target() is .Wasm
+S1710	std/sys.blood	86	if std.os.target() is .Windows {
+S1711	std/tasks.blood	2085	if std.os.target() is .Wasm { return 0u64 }
+S1712	std/test/trap.blood	117	@target(os: "linux", os: "macos")
+S1713	std/test/trap.blood	128	if std.os.target_os() >= 2u8 { return 0i32 }
+S1714	std/test/trap.blood	147	if std.os.target_os() >= 2u8 { return (0i32, "") }
+S1715	std/test/trap.blood	172	if std.os.target_os() >= 2u8 { return (0i32, "") }
+S1716	std/test/trap.blood	233	if std.os.target_os() >= 2u8 { return }
+S1717	std/test/trap.blood	245	if std.os.target_os() >= 2u8 { return }
+S1718	std/test/trap.blood	257	if std.os.target_os() >= 2 { return }
+S1719	std/test/trap.blood	270	if std.os.target_os() >= 2u8 { return }
+S1720	std/test/trap.blood	282	if std.os.target_os() >= 2u8 { return }
+S1721	std/test/trap.blood	294	if std.os.target_os() >= 2u8 { return 0i32 }
+S1722	std/vec.blood	215	let data: u64 = if std.os.target_os() == 3u8 {
+S1723	compiler/codegen/c_ffi.blood	36	t is LlvmTarget.X86_64Linux | LlvmTarget.Aarch64Linux
+S1724	compiler/codegen/simd_target.blood	733	LlvmTarget.X86_64Linux | LlvmTarget.X86_64MacOs | LlvmTarget.X86_64Windows => simd_isa_x86(cc_flags)
+S1725	compiler/codegen/simd_target.blood	797	target is LlvmTarget.X86_64Linux || target is LlvmTarget.X86_64MacOs || target is LlvmTarget.X86_64Windows
+S1726	compiler/codegen/simd_target.blood	828	if !(target is LlvmTarget.X86_64Linux || target is LlvmTarget.X86_64Windows) { return 0u16 }
+S1727	compiler/codegen/target_profile.blood	56	TargetOsKind.MacOs => .Some(AppleSdk.MacOsx),
+S1728	compiler/codegen/target_profile.blood	66	TargetOsKind.Linux | TargetOsKind.Android | TargetOsKind.Windows | TargetOsKind.Wasi | TargetOsKind.Unknown => .None,
+S1729	compiler/codegen/target_profile.blood	74	apple_sdk(os) is .Some && !(os is TargetOsKind.MacOs)
+S1730	compiler/codegen/target_profile.blood	82	TargetOsKind.MacOs | TargetOsKind.MacCatalyst | TargetOsKind.IosSimulator
+S1731	compiler/codegen/target_profile.blood	85	| TargetOsKind.Linux | TargetOsKind.Android | TargetOsKind.Windows | TargetOsKind.Wasi | TargetOsKind.Unknown => false,
+S1732	compiler/codegen/target_profile.blood	331	TargetProfile { target, arch, os: TargetOsKind.Linux, ptr_width: PtrWidth.B64, c_abi, c_narrow_int_ext, c_bool_ext, obj_format: ObjFormat.Elf, weak_strategy: WeakStrategy.ElfComdat, blame_section: BlameSection.DotBloodBl
+S1733	compiler/codegen/target_profile.blood	343	apple_arm64_profile(LlvmTarget.Aarch64MacOs, TargetOsKind.MacOs),
+S1734	compiler/codegen/target_profile.blood	344	TargetProfile { target: LlvmTarget.X86_64MacOs, arch: TargetArch.X86_64, c_abi: CAbi.SysV64, ..apple_arm64_profile(LlvmTarget.Aarch64MacOs, TargetOsKind.MacOs) },
+S1735	compiler/codegen/target_profile.blood	345	linux_profile(LlvmTarget.X86_64Linux, TargetArch.X86_64, CAbi.SysV64, CNarrowIntExt.SignZeroExt, CBoolExt.ZeroExt),
+S1736	compiler/codegen/target_profile.blood	369	LlvmTarget.X86_64Linux => 2u64,
+S1737	compiler/codegen/target_profile.blood	398	LlvmTarget.X86_64Linux => ("linux-x64", "x86_64-unknown-linux-gnu"),
+S1738	compiler/codegen/target_profile.blood	457	if p.os is TargetOsKind.Linux || p.os is TargetOsKind.Android { 0u8 }
+S1739	compiler/codegen/target_profile.blood	549	if t.target is LlvmTarget.X86_64Linux { return "x86_64-unknown-linux-musl" }
+S1740	compiler/codegen/target_profile.blood	618	("darwin", TargetOsKind.MacOs), ("macosx", TargetOsKind.MacOs), ("macos", TargetOsKind.MacOs),
+S1741	compiler/codegen/target_profile.blood	627	if part == "linux" { Option.Some(TargetOsKind.Linux) }
+S1742	compiler/codegen/target_profile.blood	638	os is TargetOsKind.MacOs || apple_os_is_app(os)
+S1743	compiler/codegen/target_profile.blood	692	TargetOsKind.Linux => ParsedEnv.Gnu,
+S1744	compiler/codegen/target_profile.blood	703	(TargetOsKind.Linux, ParsedEnv.Gnu) | (TargetOsKind.Linux, ParsedEnv.Musl) => true,
+S1745	compiler/codegen/target_profile.blood	810	if os is TargetOsKind.Linux && env is .Some(ParsedEnv.Android) {
+S1746	compiler/codegen/target_profile.blood	815	if vendor is ParsedVendor.Pc && !(os is TargetOsKind.Windows || os is TargetOsKind.Linux) { return .None }
+S1747	compiler/codegen/target_profile.blood	816	if vendor is ParsedVendor.Distro && !(os is TargetOsKind.Linux) { return .None }
+S1748	compiler/comptime/emit_lib.blood	121	let os = std.os.target_os()
+S1749	compiler/comptime/emit_lib_cache/base.blood	49	if std.os.target() == std.os.Os.Windows {
+S1750	compiler/comptime/emit_lib_cache/clang.blood	74	let is_win = flavor is .Windows
+S1751	compiler/comptime/emit_lib_cache/clang.blood	110	else if flavor is .Windows {
+S1752	compiler/comptime/emit_lib_cache/clang.blood	116	else if std.os.target() is std.os.Os.MacOs { ["/usr/bin/clang"] }
+S1753	compiler/comptime/emit_lib_cache/clang.blood	129	if ov == "" && flavor is .Windows {
+S1754	compiler/comptime/emit_lib_cache.blood	14	std.os.target() != std.os.Os.Windows || blood.dev.win_path_private(path, false)
+S1755	compiler/comptime/emit_lib_cache.blood	22	if std.os.target() == std.os.Os.Windows { return el_lib_cached_ok(path) }
+S1756	compiler/comptime/emit_lib_cache.blood	195	let ready = if std.os.target() == std.os.Os.Windows {
+S1757	compiler/comptime/emit_lib_cache.blood	636	if std.os.target() == std.os.Os.Windows {
+S1758	compiler/comptime/prep/purity.blood	7	0u8 => (compiler.LlvmTarget.X86_64Linux, "x86_64-unknown-linux-gnu"),
+S1759	compiler/comptime/win_worker/pipe.blood	8	if std.os.target() != std.os.Os.Windows { fail WorkerFault.Unsupported("comptime worker requires Windows") }
+S1760	compiler/comptime/win_worker/pipe.blood	30	if std.os.target() != std.os.Os.Windows { return 0u64 }
+S1761	compiler/comptime/win_worker/pipe.blood	43	if std.os.target() != std.os.Os.Windows { return false }
+S1762	compiler/comptime/win_worker/pipe.blood	55	if std.os.target() != std.os.Os.Windows { return none }
+S1763	compiler/comptime/win_worker/pipe.blood	72	if std.os.target() != std.os.Os.Windows || pid == 0u32 { return .None }
+S1764	compiler/comptime/win_worker/pipe.blood	100	if std.os.target() != std.os.Os.Windows { fail WorkerFault.Unsupported("comptime worker requires Windows") }
+S1765	compiler/comptime/win_worker/pipe.blood	125	if std.os.target() != std.os.Os.Windows { return "" }
+S1766	compiler/comptime/win_worker/pipe.blood	139	if std.os.target() != std.os.Os.Windows || path.len == 0u64 { return 0u64 }
+S1767	compiler/comptime/win_worker/pipe.blood	159	if std.os.target() != std.os.Os.Windows || !wkw_handle_ok(h) { return false }
+S1768	compiler/comptime/win_worker/pipe.blood	170	if std.os.target() != std.os.Os.Windows || srv.h == 0u64 { return }
+S1769	compiler/comptime/win_worker/pipe.blood	200	if std.os.target() != std.os.Os.Windows || srv.h == 0u64 { return }
+S1770	compiler/comptime/win_worker/pipe.blood	208	if std.os.target() != std.os.Os.Windows { fail WorkerFault.Unsupported("comptime worker requires Windows") }
+S1771	compiler/comptime/win_worker/pipe.blood	224	if std.os.target() != std.os.Os.Windows { fail WkwStop.Failed(0u32) }
+S1772	compiler/comptime/win_worker/pipe.blood	330	if std.os.target() != std.os.Os.Windows { fail WorkerFault.Unsupported("comptime worker requires Windows") }
+S1773	compiler/comptime/win_worker/pipe.blood	390	if std.os.target() != std.os.Os.Windows { fail WorkerFault.Unsupported("comptime worker requires Windows") }
+S1774	compiler/comptime/win_worker/pipe.blood	408	if std.os.target() != std.os.Os.Windows { return false }
+S1775	compiler/comptime/win_worker/pipe.blood	421	if std.os.target() != std.os.Os.Windows { return false }
+S1776	compiler/comptime/win_worker/pipe.blood	437	if std.os.target() != std.os.Os.Windows { return 2u8 }
+S1777	compiler/comptime/win_worker/pipe.blood	491	if std.os.target() != std.os.Os.Windows || args.len() != 2u64 { return 2u8 }
+S1778	compiler/comptime/win_worker.blood	87	@target(os: "windows")
+S1779	compiler/comptime/win_worker.blood	107	@target(os: "windows")
+S1780	compiler/comptime/win_worker.blood	181	if std.os.target() != std.os.Os.Windows { return }
+S1781	compiler/comptime/win_worker.blood	190	if std.os.target() != std.os.Os.Windows || !wkw_handle_ok(h) { return }
+S1782	compiler/comptime/win_worker.blood	236	if std.os.target() != std.os.Os.Windows { return (0u64, 0u64) }
+S1783	compiler/comptime/win_worker.blood	288	if std.os.target() != std.os.Os.Windows { return .Some([]) }
+S1784	compiler/comptime/win_worker.blood	313	let secret = if std.os.target() == std.os.Os.Windows {
+S1785	compiler/comptime/win_worker.blood	333	if std.os.target() != std.os.Os.Windows { return false }
+S1786	compiler/comptime/win_worker.blood	346	if std.os.target() != std.os.Os.Windows { return 0u64 }
+S1787	compiler/comptime/win_worker.blood	364	if std.os.target() != std.os.Os.Windows || h == 0u64 { return }
+S1788	compiler/comptime/win_worker.blood	377	if std.os.target() != std.os.Os.Windows { return false }
+S1789	compiler/comptime/win_worker.blood	415	if std.os.target() != std.os.Os.Windows { fail WorkerFault.Unsupported("comptime worker requires Windows") }
+S1790	compiler/comptime/win_worker.blood	460	if std.os.target() != std.os.Os.Windows { fail WorkerFault.Unsupported("comptime worker requires Windows") }

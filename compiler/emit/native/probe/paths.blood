@@ -519,6 +519,8 @@ priv fn np_is_system_header_path_for(sys_roots: Vec<str>, canon_key: str, is_win
     for base in ["/usr/lib", "/usr/lib64", "/usr/local/lib"] {
         if np_has_include_under(canon_key, base, false) { return true }
     }
+    // FreeBSD's `llvmNN` ports keep clang's own headers in `/usr/local/llvmNN/lib/clang/NN/include`.
+    if std.os.freebsd() && canon_key.starts_with("/usr/local/llvm") && canon_key.contains("/lib/clang/") && canon_key.contains("/include/") { return true }
     for base in ["/opt/homebrew/Cellar", "/usr/local/Cellar"] {
         if np_has_include_under(canon_key, base, true) { return true }
     }

@@ -508,7 +508,7 @@ test "torture-test fixes: binary -c/--json/-uuu, late NUL -l -v, all-binary --fi
 
 test "P2-16: FIFO NUL streams once without reopening and reports its offset" {
     provide { std.sys.SystemFs, std.sys.SystemProcess, std.os.Libc, std.tasks.Tasks.Deterministic } {
-        if std.os.target_os() >= 2u8 { return }
+        if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
         let root: str = std.os.temp_dir("/tmp", "b2_bgrep_fifo_nul")?
         defer t_cleanup(root)
         let buf: std.bytes.Bytes = std.bytes.Bytes.with_capacity(READ_BLOCK)

@@ -43,7 +43,7 @@ pub fn std.sys.env_knob(suffix: str) -> std.Option<str> needs { std.sys.Env } {
 /// `std/os.blood` so non-UTF-8 values do not trap at the FFI boundary).
 /// Not `shareable`: reading the process environment races a foreign `setenv`, so anything that
 /// reaches this service stays on one thread.
-@target(os = "linux", os = "macos", os = "wasm")
+@target(os = "linux", os = "macos", os = "wasm", os = "freebsd")
 pub extern service std.sys.EnvSys {
     fn getenv(name: str) -> std.Option<str> = "getenv";
     fn getenv_cstr(name: std.ffi.CStr) -> std.Option<str> = "getenv";
@@ -149,7 +149,10 @@ priv fn sys_hostname() -> str fails { std.sys.IoError } {
         win_hostname()?
     } else {
         let name: std.os.UtsName = std.os.UtsName { bytes: [0; 1536] };
-        let rc: i32 = provide { std.os.UnameSys } { std.os.UnameSys.uname(mut name) };
+        let rc: i32 = provide { std.os.UnameSys } {
+            if std.os.target() is .FreeBsd { std.os.UnameSys.xuname(256, mut name) }
+            else { std.os.UnameSys.uname(mut name) }
+        };
         if rc != 0 {
             fail std.sys.io(std.sys.IoKind.Invalid, "")
         };
@@ -269,7 +272,7 @@ priv fn sys_write_err_bytes(bytes: [u8]) fails { std.sys.IoError } {
 }
 
 /// Terminal-query call `std.sys.SystemStdio.is_tty` makes (`isatty(3)`).
-@target(os = "linux", os = "macos", os = "wasm")
+@target(os = "linux", os = "macos", os = "wasm", os = "freebsd")
 priv shareable extern service std.sys.StdioSys {
     fn isatty(fd: i32) -> i32 = "isatty";
 }
@@ -370,8 +373,8 @@ pub layer std.sys.SystemStdio: std.sys.Stdio {
             sys_write_err_bytes(bytes)?;
             return
         };
-        if std.os.target() is .Linux {
-            linux_write_fd_no_sigpipe(2i32, bytes)?;
+        if std.os.target() is .Linux | .FreeBsd {
+            posix_write_fd_no_sigpipe(2i32, bytes)?;
             return
         };
         sys_write_err_bytes(bytes)?
@@ -519,7 +522,7 @@ pub struct std.sys.Winsize {
 
 /// A terminal's line discipline or console mode saved by `std.sys.Tty.raw_mode` and passed back
 /// to `std.sys.Tty.restore`: 72 bytes (`[u64; 9]`), sized for Darwin's 72-byte `struct termios`
-/// and large enough for Linux's 60-byte `struct termios` (36-byte kernel `TCGETS` payload) and
+/// and large enough for Linux's 60-byte `struct termios`, FreeBSD's 44-byte `struct termios`, and
 /// Windows's 4-byte `GetConsoleMode` mask (stored in `words[0]`). Only `std.sys.Tty.Live` reads
 /// the words.
 @derive(Copy)
@@ -528,12 +531,9 @@ pub struct std.sys.TtyMode {
     words: [u64; 9],
 }
 
-/// The terminal calls `std.sys.Tty.Live` makes on macOS past `std.os.Libc`. Linux uses
-/// `std.os.Libc.ioctl` (`TCGETS`/`TCSETSF`) so it keeps Darwin's `termios` layout out of the
-/// Linux path, and Windows uses Win32 `GetConsoleMode`/`SetConsoleMode`. `@target(os = "macos")`
-/// plus the `std.os.target() is .MacOs` guards ensure Linux, Windows, and Wasm builds prune
-/// every call site.
-@target(os = "macos")
+/// macOS and FreeBSD let libc interpret the opaque native `termios` bytes in `TtyMode`.
+/// Linux uses `TCGETS`/`TCSETSF`, and Windows uses `GetConsoleMode`/`SetConsoleMode`.
+@target(os = "macos", os = "freebsd")
 priv extern service std.sys.TtySys {
     fn tcgetattr(fd: i32, mut mode: std.sys.TtyMode) -> i32 fails { std.os.Errno } = "tcgetattr";
     fn tcsetattr(fd: i32, action: i32, mode: std.sys.TtyMode) -> i32 fails { std.os.Errno } = "tcsetattr";
@@ -695,9 +695,9 @@ priv fn linux_tty_restore(raw: i32, mode: std.sys.TtyMode) fails { std.sys.IoErr
     linux_tty_ioctl(raw, LINUX_TCSETSF, mut buf)?
 }
 
-/// Linux thread-local `SIGPIPE` blocking and draining for `std.sys.Tty.prompt_no_echo`, avoiding
+/// Linux/FreeBSD thread-local `SIGPIPE` blocking and draining, avoiding
 /// process-global `signal`/`sigaction` mutations while stdin is held in raw mode.
-@target(os = "linux")
+@target(os = "linux", os = "freebsd")
 priv shareable extern service TtyPipeSys {
     fn pthread_sigmask(how: i32, set: std.sys.SigSet, mut old: std.sys.SigSet) -> i32 = "pthread_sigmask";
     fn sigpending(mut set: std.sys.SigSet) -> i32 fails { std.os.Errno } = "sigpending";
@@ -717,18 +717,18 @@ priv fn tty_sigpipe_set() -> std.sys.SigSet {
 }
 
 priv fn tty_sigpipe_pending() -> bool fails { std.os.Errno } {
-    if !(std.os.target() is .Linux) { return false }
+    if !(std.os.target() is .Linux | .FreeBsd) { return false }
     let pend: std.sys.SigSet = std.sys.SigSet { words: [0u64; 16] }
     provide { TtyPipeSys } { let _ = TtyPipeSys.sigpending(mut pend)? }
     (pend.words[0] & TTY_SIGPIPE_BIT) != 0u64
 }
 
-/// Writes `bytes` to `fd` on Linux while blocking `SIGPIPE` on only the calling thread via
+/// Writes `bytes` to `fd` on Linux/FreeBSD while blocking `SIGPIPE` on only the calling thread via
 /// `pthread_sigmask` and draining any broken-pipe signal via zero-timeout `sigtimedwait` before
 /// unblocking (Blood leaves `SIGPIPE` at `SIG_DFL` at startup).
-priv fn linux_write_fd_no_sigpipe(fd: i32, bytes: [u8]) fails { std.sys.IoError } {
+priv fn posix_write_fd_no_sigpipe(fd: i32, bytes: [u8]) fails { std.sys.IoError } {
     if bytes.len == 0u64 { return }
-    if !(std.os.target() is .Linux) {
+    if !(std.os.target() is .Linux | .FreeBsd) {
         fail std.sys.io_of(std.os.ENOSYS, "<stderr>")
     }
     // Enter blocking before masking SIGPIPE so any carrier or rescue thread spawned via pool_block_hint does not inherit a blocked mask.
@@ -1026,7 +1026,7 @@ pub layer std.sys.Tty.Live: std.sys.Tty {
         if std.os.target() is .Linux {
             return linux_tty_raw_mode(fd.raw)?
         }
-        if std.os.target() is .MacOs {
+        if std.os.target() is .MacOs | .FreeBsd {
             if provide { std.sys.SystemEnv } { std.sys.host_is_windows() } {
                 fail std.sys.io_of(std.os.ENOSYS, "")
             }
@@ -1067,7 +1067,7 @@ pub layer std.sys.Tty.Live: std.sys.Tty {
             linux_tty_restore(fd.raw, mode)?
             return
         }
-        if std.os.target() is .MacOs {
+        if std.os.target() is .MacOs | .FreeBsd {
             if provide { std.sys.SystemEnv } { std.sys.host_is_windows() } {
                 fail std.sys.io_of(std.os.ENOSYS, "")
             }
@@ -1081,9 +1081,9 @@ pub layer std.sys.Tty.Live: std.sys.Tty {
     }
 }
 
-/// `tcsetattr(TCSAFLUSH)` on macOS descriptor `raw`, retrying `EINTR`.
+/// `tcsetattr(TCSAFLUSH)` on a macOS or FreeBSD descriptor, retrying `EINTR`.
 priv fn set_mode(raw: i32, mode: std.sys.TtyMode) fails { std.sys.IoError } {
-    if !(std.os.target() is .MacOs) {
+    if !(std.os.target() is .MacOs | .FreeBsd) {
         fail std.sys.io_of(std.os.ENOSYS, "")
     }
     loop {

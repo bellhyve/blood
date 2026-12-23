@@ -198,7 +198,7 @@ test "discovery cache: probe_stat reports a file and a directory and refuses a l
 }
 
 test "discovery cache: probe_stat_from_cstat, probe_fstat_dir and probe_stat_at agree with probe_stat" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let root = std.os.temp_dir("/tmp", "dc-stat-at")?
         defer { std.os.remove_all(root) ?? () }
@@ -225,7 +225,7 @@ test "discovery cache: probe_stat_from_cstat, probe_fstat_dir and probe_stat_at 
 }
 
 test "discovery cache: probe_capture_mount_stream checks the directory identity and fstatat stats children" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let root = std.os.temp_dir("/tmp", "dc-stream")?
         defer { dc_ext_cleanup(root) }
@@ -834,7 +834,7 @@ priv fn dc_ext_warm_commit(app: str, mount: str, rpath: str, cpath: str) -> (Pkg
 }
 
 test "discovery cache: external package caches on warm probe, survives unrelated .blood writes, and refreshes on local atomic save" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let (root, app, _, hex, mount, rpath) = dc_ext_fixture("dc-ext-hit")?
         defer { dc_ext_cleanup(root) }
@@ -879,7 +879,7 @@ test "discovery cache: external package caches on warm probe, survives unrelated
 }
 
 test "discovery cache: external package fails closed on mount tampering, unsealing, dotfiles, deletion, and symlinks" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let (root, app, _, hex, mount, rpath) = dc_ext_fixture("dc-ext-tamper")?
         defer { dc_ext_cleanup(root) }
@@ -956,7 +956,7 @@ test "discovery cache: external package fails closed on mount tampering, unseali
 }
 
 test "discovery cache: external package fails closed on receipt, cache root, allow_local, verify, and lock changes" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let (root, app, locked, _, mount, rpath) = dc_ext_fixture("dc-ext-policy")?
         defer { dc_ext_cleanup(root) }
@@ -1038,7 +1038,7 @@ test "discovery cache: external package fails closed on receipt, cache root, all
 /// Cached external evidence stores only a domain-separated digest of the official repo URL:
 /// credentials, private hosts, and local paths never reach packed bytes, and changing the URL misses.
 test "discovery cache: official repo digest never persists raw URLs and gates external evidence" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let alice_url = "https://alice:s3cr3t-tok@private-mirror.invalid/blood.git"
         let bob_url = "https://bob:other@other-mirror.invalid/blood.git"
@@ -1109,7 +1109,7 @@ test "discovery cache: official repo digest never persists raw URLs and gates ex
 }
 
 test "discovery cache: malformed external ProbeEvidence payloads are rejected on decode" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let (root, app, _, _, mount, rpath) = dc_ext_fixture("dc-ext-decode")?
         defer { dc_ext_cleanup(root) }
@@ -1172,7 +1172,7 @@ test "discovery cache: malformed external ProbeEvidence payloads are rejected on
 }
 
 test "discovery cache: commit-pinned external package caches with both receipts and hits" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let sha = "0123456789abcdef0123456789abcdef01234567"
         let old_cache = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_PKG_CACHE") } ?? ""
@@ -1195,7 +1195,7 @@ test "discovery cache: commit-pinned external package caches with both receipts 
 }
 
 test "discovery cache: commit-pinned external package invalidates when its secondary receipt changes" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let sha = "0123456789abcdef0123456789abcdef01234567"
         let old_cache = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_PKG_CACHE") } ?? ""
@@ -1229,7 +1229,7 @@ test "discovery cache: commit-pinned external package invalidates when its secon
 }
 
 test "discovery cache: commit-pinned external package invalidates when its secondary receipt is deleted" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let sha = "0123456789abcdef0123456789abcdef01234567"
         let old_cache = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_PKG_CACHE") } ?? ""
@@ -1250,7 +1250,7 @@ test "discovery cache: commit-pinned external package invalidates when its secon
 }
 
 test "discovery cache: commit-pinned external package records one receipt when commit matches rev or is absent" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let sha = "0123456789abcdef0123456789abcdef01234567"
         let old_cache = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_PKG_CACHE") } ?? ""
@@ -1278,7 +1278,7 @@ test "discovery cache: commit-pinned external package records one receipt when c
 }
 
 test "discovery cache: external evidence accepts one or two receipts per mount and rejects other counts" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let sha = "0123456789abcdef0123456789abcdef01234567"
         let old_cache = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_PKG_CACHE") } ?? ""
@@ -1369,7 +1369,7 @@ test "discovery cache: external evidence accepts one or two receipts per mount a
 }
 
 test "discovery cache: malformed commit and distinct 40-hex rev and commit never cache" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let sha_a = "0123456789abcdef0123456789abcdef01234567"
         let sha_b = "fedcba9876543210fedcba9876543210fedcba98"
@@ -1443,7 +1443,7 @@ test "discovery cache: probe_lock_receipt_leaves rejects bad mounts, pins, dupli
 }
 
 test "discovery cache: multiple external packages (root src and subdir src) hit and invalidate" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let root = std.os.temp_dir("/tmp", "dc-ext-multi")?
         defer { dc_ext_cleanup(root) }
@@ -1510,7 +1510,7 @@ test "discovery cache: multiple external packages (root src and subdir src) hit 
 }
 
 test "discovery cache: external evidence declines workspace subdirectory paths and captures empty paths" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let old_cache = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_PKG_CACHE") } ?? ""
         let old_verify = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_VERIFY") } ?? ""
@@ -1674,7 +1674,7 @@ test "discovery cache: probe_listing returns Some for empty dir and None on list
         assert disk_try_list(mut mem, "$root/empty") is Option.None
         assert probe_listing(mut mem, root, "empty") is Option.None
 
-        if std.os.target_os() < 2u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             // Dangling symlink (ENOENT) and symlink loop (ELOOP) fail closed.
             provide { DcProbeLink } {
                 let _ = DcProbeLink.symlink("$root/no_such_target", "$root/dangling")?
@@ -1713,7 +1713,7 @@ test "discovery cache: probe_listing returns Some for empty dir and None on list
 }
 
 test "discovery cache: an empty cached directory becoming unreadable misses instead of hitting" {
-    if std.os.target_os() >= 2u8 || host_geteuid() == 0u32 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || host_geteuid() == 0u32 { return }
     provide { std.os.Libc } {
         let root = std.os.temp_dir("/tmp", "dc-empty-eacces")?
         defer { std.os.remove_all(root) ?? () }
@@ -1796,7 +1796,7 @@ test "discovery cache: adding or removing a nested package.blood under pkg/** in
 /// `probe_capture_mount_with_cap` counts `mount_rel` itself in its directory budget and every
 /// child directory when enqueued, bounds files by the same cap, and fails closed on a link.
 test "discovery cache: probe_capture_mount_with_cap bounds directories and files and refuses links" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let root = std.os.temp_dir("/tmp", "dc-mount-cap")?
         defer { dc_ext_cleanup(root) }

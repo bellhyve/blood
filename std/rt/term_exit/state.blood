@@ -334,7 +334,7 @@ priv fn te_parse_uts_machine(bytes: [u8; 1536], target_os: u8) -> u32 {
     let view_b: [u8] = bytes
     if target_os == 0u8 {
         te_parse_machine_bytes(view_b, 260u64, 65u64)
-    } else if target_os == 1u8 {
+    } else if target_os == 1u8 || target_os == 4u8 {
         te_parse_machine_bytes(view_b, 1024u64, 256u64)
     } else {
         TE_ARCH_UNKNOWN
@@ -357,6 +357,8 @@ priv fn te_uc_mask_for(target_os: u8, arch: u32) -> (u32, u32) {
         } else {
             (0u32, 0u32)
         }
+    } else if target_os == 4u8 && arch == TE_ARCH_X86_64 {
+        (0u32, 16u32)
     } else {
         (0u32, 0u32)
     }
@@ -366,10 +368,13 @@ priv fn te_uc_mask_for(target_os: u8, arch: u32) -> (u32, u32) {
 /// (returning `(TE_ARCH_UNKNOWN, errno_or_EIO)`). Unlike `std.os.host_cpu`, this never falls back
 /// to `X86_64`.
 priv fn te_detect_posix_arch() -> (u32, i32) {
-    if std.os.target_os() >= 2u8 { return (TE_ARCH_UNKNOWN, std.os.ENOSYS) }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return (TE_ARCH_UNKNOWN, std.os.ENOSYS) }
     let tos: u8 = std.os.target_os()
     let name: std.os.UtsName = std.os.UtsName { bytes: [0u8; 1536] }
-    let rc: i32 = provide { std.os.UnameSys } { std.os.UnameSys.uname(mut name) }
+    let rc: i32 = provide { std.os.UnameSys } {
+        if std.os.target() is .FreeBsd { std.os.UnameSys.xuname(256, mut name) }
+        else { std.os.UnameSys.uname(mut name) }
+    }
     if rc < 0i32 {
         let e: i32 = provide { TermExitSigSys } { te_get_errno() }
         return (TE_ARCH_UNKNOWN, if e > 0i32 { e } else { std.os.EIO })
@@ -389,7 +394,7 @@ priv fn te_detect_posix_arch() -> (u32, i32) {
 /// Concurrent racers unmap their losing block immediately.
 @overflow(wrap)
 priv fn te_ensure_state() -> (u64, i32) {
-    if std.os.target_os() >= 2u8 { return (0u64, std.os.ENOSYS) }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return (0u64, std.os.ENOSYS) }
     let tos: u8 = std.os.target_os()
     let existing: u64 = te_get_state()
     if existing != 0u64 { return (existing, 0i32) }
@@ -510,7 +515,7 @@ priv fn te_unlock(st: u64) {
 @inline
 @overflow(wrap)
 priv fn te_current_tty_op_tid() -> u64 needs { TermExitSigSys } {
-    if std.os.target_os() >= 2u8 { return 1u64 }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return 1u64 }
     let id: u64 = TermExitSigSys.pthread_self()
     if id == 0u64 { 1u64 } else { id }
 }
@@ -583,8 +588,12 @@ priv fn te_has_peer_tty_ops(st: u64, me: u64) -> bool {
 /// `st_rdev` i32 @ 20); `aarch64-apple-darwin` writes the 144-byte 64-bit-inode `struct stat`
 /// (`st_dev` i32 @ 0, `st_mode` u16 @ 4, `st_ino` u64 @ 8, `st_rdev` i32 @ 24).
 @overflow(wrap)
-priv fn te_decode_stat_id(target_os: u8, arch: u32, words: [i64; 18]) -> TeFdStatId {
+priv fn te_decode_stat_id(target_os: u8, arch: u32, words: [i64; 28]) -> TeFdStatId {
     let w0: u64 = words[0].to_u64()
+    if target_os == 4u8 && arch == TE_ARCH_X86_64 {
+        let mode: u16 = (words[3].to_u64() & 0xffffu64).to_u16()
+        return TeFdStatId { dev: w0, ino: words[1].to_u64(), rdev: words[5].to_u64(), fmt: (mode & TE_S_IFMT).to_u64(), ptyno: 0u32, has_ptyno: 0u32, ok: 1u32 }
+    }
     if target_os == 1u8 {
         if arch == TE_ARCH_X86_64 {
             let dev: u64 = w0 & 0xffff_ffffu64
@@ -623,7 +632,7 @@ priv fn te_decode_stat_id(target_os: u8, arch: u32, words: [i64; 18]) -> TeFdSta
 
 @overflow(wrap)
 priv fn te_capture_fd_stat_id(fd: i32) -> TeFdStatId needs { TermExitSigSys, TermExitAuxSys } {
-    if std.os.target_os() >= 2u8 { return te_empty_fd_id() }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return te_empty_fd_id() }
     let tos: u8 = std.os.target_os()
     if fd < 0i32 { return te_empty_fd_id() }
     let state: u64 = te_get_state()

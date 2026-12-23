@@ -6,7 +6,7 @@ namespace blood.drive_core;
 priv const KNOB_TEST: str = "ENV_KNOB_PIN_991827";
 
 priv extern service EnvKnobTestEnv {
-    @target(os: "linux", os: "macos", os: "wasm")
+    @target(os: "linux", os: "macos", os: "wasm", os: "freebsd")
     fn unsetenv(name: str) -> i32 = "unsetenv";
 }
 

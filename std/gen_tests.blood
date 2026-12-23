@@ -306,7 +306,7 @@ test "lexical inner Memory layer leaves the outer Gen tape untouched" {
 }
 
 test "nested Gen.any inside Gen.from traps instead of reading a fresh tape" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.r#test.TrapChild } {
         let (status, msg): (i32, str) = std.r#test.child_report(|| {
             let h = std.gen.open(std.gen.State { tape: std.tape.fresh(1), events: [] })
@@ -325,7 +325,7 @@ test "nested Gen.any inside Gen.from traps instead of reading a fresh tape" {
 }
 
 test "Gen.Memory enforces balanced take and put invariants" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.r#test.TrapChild } {
         let (status1, msg1): (i32, str) = std.r#test.child_report(|| {
             let h = std.gen.open(std.gen.State { tape: std.tape.fresh(1), events: [] })
@@ -362,7 +362,7 @@ test "Gen.Memory enforces balanced take and put invariants" {
 }
 
 test "Gen.Memory traps on a mismatched put_tape token or one from another Memory instance" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.r#test.TrapChild } {
         let (status1, msg1): (i32, str) = std.r#test.child_report(|| {
             let h = std.gen.open(std.gen.State { tape: std.tape.fresh(1), events: [] })

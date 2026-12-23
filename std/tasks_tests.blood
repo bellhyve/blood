@@ -278,7 +278,7 @@ test "PoolTasks: forks run on the pool, joins return each child's own Ok or Err"
         let budget = std.rt.total_os_threads_max(cpus)
         let cap = std.num.min(std.rt.POOL_MAX_SLOTS, if budget <= 5 { budget } else { budget - 2 })
         let expected = std.num.min(std.num.min(cpus, ceiling), cap)
-        let rescue_ok = std.os.target_os() < 3 && (budget == 0 || (budget > cap && budget - cap > 1))
+        let rescue_ok = !(std.os.target() is .Wasm) && (budget == 0 || (budget > cap && budget - cap > 1))
         let width = Tasks.width()
         if std.os.linux() && limit == 0 && rescue_ok {
             // `pool_initial_want` may narrow the initial target to a Linux cgroup v2 `cpu.max`

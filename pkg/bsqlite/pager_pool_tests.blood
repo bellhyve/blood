@@ -557,6 +557,7 @@ test "scan_page spares a full warm pool on one-shot scans and admits repeating s
 }
 
 test "scan_page caches cold-pool WAL BETWEEN scans, preserves snapshot isolation, and respects cache_size=0" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         let _ = write_test_script(
             "PRAGMA page_size=4096; PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0; CREATE TABLE t(id INTEGER PRIMARY KEY, v INT, pad TEXT);"
@@ -1143,6 +1144,7 @@ test "delete mode deferred write upgrade, contention, rollback and wal mode swit
         assert pl_int(mut b, "SELECT count(*) FROM t")? == 3
 
         // WAL mode switch by B while A and RO are idle.
+        if !shared_wal_supported() { return }
         assert pl_text_eq(mut b, "PRAGMA journal_mode=WAL", "wal")?
         let _ = b.exec("INSERT INTO t VALUES(5, 50);")?
         assert pl_int(mut ro, "SELECT sum(v) FROM t")? == 101
@@ -1782,6 +1784,7 @@ test "delete mode poisoned locking_mode exclusive releases lock before close and
 }
 
 test "shm aliasing wal or journal during rollback-to-wal retry fails without truncating log" {
+    if !shared_wal_supported() { return }
     if !rollback_dynamic_supported() { return }
     provide { std.sys.SystemFs, std.sys.SystemEnv, PlFsMem } {
         provide { PlFs } {
@@ -1921,6 +1924,7 @@ test "truncating a 512-byte database to zero while idle resets virtual pool geom
 }
 
 test "idle watch writer follows peer journal retirement and empty-main wal switch" {
+    if !shared_wal_supported() { return }
     if !rollback_dynamic_supported() { return }
     provide { std.sys.SystemFs, std.sys.SystemEnv } {
         let tmp = std.r#test.TempDir.with_prefix("bsq-pl-iw")?
@@ -1991,6 +1995,7 @@ test "idle watch writer follows peer journal retirement and empty-main wal switc
 }
 
 test "parked locking_mode normal refreshes prepare across delete to wal transition" {
+    if !shared_wal_supported() { return }
     if !rollback_dynamic_supported() { return }
     provide { std.sys.SystemFs, std.sys.SystemEnv } {
         let tmp = std.r#test.TempDir.with_prefix("bsq-pl-pw")?
@@ -2048,6 +2053,7 @@ test "parked locking_mode normal refreshes prepare across delete to wal transiti
 }
 
 test "missing shm contention retries without poisoning and closes new descriptor" {
+    if !shared_wal_supported() { return }
     if !rollback_dynamic_supported() { return }
     provide { std.sys.SystemFs, std.sys.SystemEnv, PlFsMem } {
         provide { PlFs } {
@@ -2092,7 +2098,7 @@ test "missing shm contention retries without poisoning and closes new descriptor
 }
 
 test "main lock partial acquisition unlock failure reports lost and poisons pager" {
-    if std.os.target_os() == 1u8 || std.os.target_os() == 2u8 || std.os.target_os() == 3u8 { return }
+    if main_lock_single() || std.os.target_os() == 2u8 || std.os.target_os() == 3u8 { return }
     provide { std.sys.SystemFs, std.sys.SystemEnv, PlFsMem } {
         provide { PlFs } {
             let tmp = std.r#test.TempDir.with_prefix("bsq-pl-ul")?
@@ -2228,6 +2234,7 @@ test "autocommit reindex reloads catalog before releasing lock" {
 }
 
 test "failed wal downgrade releases exclusive main lock and poisoned idle-locked wal drops guard" {
+    if !shared_wal_supported() { return }
     if !rollback_dynamic_supported() { return }
     provide { std.sys.SystemFs, std.sys.SystemEnv, PlFsMem } {
         provide { PlFs } {
@@ -2283,6 +2290,7 @@ test "failed wal downgrade releases exclusive main lock and poisoned idle-locked
 }
 
 test "first-owner sole-main check stays enforced across retries after empty shm creation" {
+    if !shared_wal_supported() { return }
     if !rollback_dynamic_supported() { return }
     provide { std.sys.SystemFs, std.sys.SystemEnv } {
         let tmp = std.r#test.TempDir.with_prefix("bsq-pl-so")?
@@ -2343,6 +2351,7 @@ test "first-owner sole-main check stays enforced across retries after empty shm 
 }
 
 test "reader unable to create shm keeps racing attachment and alone check inside retry loop" {
+    if !shared_wal_supported() { return }
     if !rollback_dynamic_supported() { return }
     provide { std.sys.SystemFs, std.sys.SystemEnv, PlFsMem } {
         provide { PlFs } {
@@ -2439,6 +2448,7 @@ test "reader unable to create shm keeps racing attachment and alone check inside
 }
 
 test "directly opened wal refreshes prepare while wal_checkpoint is parked" {
+    if !shared_wal_supported() { return }
     if !rollback_dynamic_supported() { return }
     provide { std.sys.SystemFs, std.sys.SystemEnv } {
         let tmp = std.r#test.TempDir.with_prefix("bsq-pl-wc")?
@@ -2506,6 +2516,7 @@ test "directly opened wal refreshes prepare while wal_checkpoint is parked" {
 }
 
 test "failed wal switch with pre-existing orphan empty shm releases idle-locked guard" {
+    if !shared_wal_supported() { return }
     if !rollback_dynamic_supported() { return }
     provide { std.sys.SystemFs, std.sys.SystemEnv, PlFsMem } {
         provide { PlFs } {

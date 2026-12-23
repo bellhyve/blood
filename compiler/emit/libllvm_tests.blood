@@ -24,6 +24,8 @@ priv fn libllvm_host() -> ObjOptions {
         ObjOptions { triple: "x86_64-pc-windows-msvc", cpu: "x86-64", elf: false }
     } else if std.os.linux() {
         ObjOptions { triple: "x86_64-unknown-linux-gnu", cpu: "x86-64", elf: true }
+    } else if std.os.target() is .FreeBsd {
+        ObjOptions { triple: "x86_64-unknown-freebsd", cpu: "x86-64", elf: true }
     } else {
         ObjOptions { triple: "arm64-apple-macosx15.0", cpu: "apple-m1", elf: false }
     }
@@ -118,6 +120,8 @@ test "target arch: triple wins, and empty triple checks PROCESSOR_ARCHITECTURE o
     assert libllvm_is_non_elf_triple("x86_64-pc-windows-msvc") && libllvm_is_non_elf_triple("aarch64-pc-windows-msvc")
     assert libllvm_is_non_elf_triple("arm64-apple-macosx15.0") && libllvm_is_non_elf_triple("wasm32-unknown-unknown")
     assert !libllvm_is_non_elf_triple("x86_64-unknown-linux-gnu") && !libllvm_is_non_elf_triple("aarch64-unknown-linux-gnu")
+    assert !libllvm_is_non_elf_triple("x86_64-unknown-freebsd")
+    if std.os.target() is .FreeBsd { assert !libllvm_is_non_elf_triple("") }
     // A distribution vendor is the same ELF target; an unsupported triple fails closed as non-ELF.
     assert !libllvm_is_non_elf_triple("x86_64-redhat-linux-gnu") && !libllvm_is_non_elf_triple("aarch64-alpine-linux-musl")
     assert libllvm_is_non_elf_triple("riscv64-unknown-linux-gnu")
@@ -258,7 +262,7 @@ test "libLLVM loads dynamically and compiles one module to the same bytes twice,
         let a = libllvm_compile_one(l, libllvm_sample_ir(libllvm_host()), "a", libllvm_host())?
         let b = libllvm_compile_one(l, libllvm_sample_ir(libllvm_host()), "a", libllvm_host())?
         assert a.len() > 64 && a == b && libllvm_has(a, "blood_add") && !libllvm_has(a, "inl")
-        if std.os.linux() { for s in [".text.blood_add", ".data.rel.ro.tbl", ".rodata.msg", ".rodata.loc", ".data..Lhid", ".init_array", ".tbss.counter", ".data.seen", ".rodata.str1.1"] { assert libllvm_has(a, s) }; assert !libllvm_has(a, ".ctors") }
+        if std.os.target() is .Linux | .FreeBsd { for s in [".text.blood_add", ".data.rel.ro.tbl", ".rodata.msg", ".rodata.loc", ".data..Lhid", ".init_array", ".tbss.counter", ".data.seen", ".rodata.str1.1"] { assert libllvm_has(a, s) }; assert !libllvm_has(a, ".ctors") }
     }
 }
 
@@ -354,7 +358,7 @@ test "a constructor lands in .init_array on ELF and __mod_init_func on Mach-O, a
         ir.push("define i32 @main() {\n  %v = load i32, ptr @flag\n  ret i32 %v\n}\n")
         let obj = libllvm_compile_one(l, ir, "ctor", libllvm_host())?
         std.os.replace_file("$dir/ctor.o", obj.view_of(), std.os.Durability.RenameOnly)?
-        if std.os.linux() { assert libllvm_has(obj, ".init_array") && !libllvm_has(obj, ".ctors") } else { assert libllvm_has(obj, "__mod_init_func") }
+        if std.os.target() is .Linux | .FreeBsd { assert libllvm_has(obj, ".init_array") && !libllvm_has(obj, ".ctors") } else { assert libllvm_has(obj, "__mod_init_func") }
         let out: std.sys.Output = provide { std.sys.SystemProcess } {
             let link = std.sys.command("cc")
             for a in ["$dir/ctor.o", "-o", "$dir/ctor"] { std.sys.arg(mut link, a) }
@@ -373,7 +377,7 @@ priv fn libllvm_mad_ir(o: ObjOptions, flag: str) -> str {
 test "a Release compile (-O3, an FMA-capable CPU) keeps a * b + c unfused, as -ffp-contract=off, and its bytes the same twice" {
     provide { std.os.Libc } {
         let Option.Some(l) = libllvm_loaded() else { assert !std.os.linux(); return }
-        let o = ObjOptions { level: 3, cpu: if std.os.linux() || std.os.target_os() == 2u8 { "x86-64-v3" } else { "apple-m1" }, ..libllvm_host() }
+        let o = ObjOptions { level: 3, cpu: if std.os.target_os() != 1u8 { "x86-64-v3" } else { "apple-m1" }, ..libllvm_host() }
         let s = ObjOptions { asm: true, ..o.clone() }
         let plain = libllvm_compile_one(l, libllvm_mad_ir(s, ""), "plain", s)?
         let fused = libllvm_compile_one(l, libllvm_mad_ir(s, "contract"), "fused", s)?
@@ -387,7 +391,7 @@ test "a Release compile (-O3, an FMA-capable CPU) keeps a * b + c unfused, as -f
 test "ELF constructors sort by numeric priority in five digits, and a folded null ctor is skipped" {
     provide { std.os.Libc } {
         let Option.Some(l) = libllvm_loaded() else { assert !std.os.linux(); return }
-        if !std.os.linux() { return }
+        if !(std.os.target() is .Linux | .FreeBsd) { return }
         let dir = std.os.temp_dir("/tmp", "blood_libllvm_prio")?
         defer { std.os.remove_all(dir) ?? () }
         let ir = "target triple = \"${libllvm_host().triple}\"\n@trace = internal global [2 x i32] zeroinitializer\n@n = internal global i32 0\n"
@@ -412,7 +416,7 @@ test "ELF constructors sort by numeric priority in five digits, and a folded nul
 test "ELF structors skips zeroinitializer, poison priority, and poison fn entries without crashing" {
     provide { std.os.Libc } {
         let Option.Some(l) = libllvm_loaded() else { assert !std.os.linux(); return }
-        if !std.os.linux() { return }
+        if !(std.os.target() is .Linux | .FreeBsd) { return }
         let dir = std.os.temp_dir("/tmp", "blood_libllvm_zctor")?
         defer { std.os.remove_all(dir) ?? () }
         let ir = "target triple = \"${libllvm_host().triple}\"\n@flag = internal global i32 0\n"
@@ -909,7 +913,7 @@ test "a tiered libLLVM batch answers out-of-order units in order and matches fre
 /// mutable, TLS, and non-`unnamed_addr` constants) while still splitting definitions without one.
 test "ELF section splitting preserves explicit sections on functions and globals" {
     provide { std.os.Libc } {
-        if !std.os.linux() { return }
+        if !(std.os.target() is .Linux | .FreeBsd) { return }
         let Option.Some(l) = libllvm_loaded() else { assert false; return }
         let host = libllvm_host()
         let ir = "source_filename = \"blood\"\ntarget triple = \"${host.triple}\"\n"
@@ -1049,7 +1053,7 @@ test "libllvm identity matching and dotless relative Windows PATH guard" {
 /// must fail closed on the second load rather than re-statting `dladdr`'s filename and matching
 /// the replacement against itself.
 test "libllvm_load rejects a symlink retargeted after initial load" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let Option.Some(loc) = libllvm_locate() else { assert !std.os.linux(); return }
         let dir = std.os.temp_dir("/tmp", "blood_libllvm_retarget")?
@@ -1085,7 +1089,7 @@ test "libllvm_load rejects a symlink retargeted after initial load" {
 /// A repeated `libllvm_load` on POSIX must bind symbols through the recorded module-specific handle
 /// rather than the process-global `RTLD_DEFAULT` pseudo-handle (`0` on Linux, `-2` on macOS).
 test "libllvm_load reuses a module-specific handle instead of RTLD_DEFAULT" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let Option.Some(first) = libllvm_loaded() else { assert !std.os.linux(); return }
         let second = libllvm_load()?
@@ -1138,7 +1142,7 @@ test "libllvm_load ignores stale glibc proc-fd link_map cache on external preloa
 /// If `libllvm_load` fails before opening any new module (such as an invalid ELF rejected by
 /// `dlopen`), it must not poison process state: a subsequent load of the real libLLVM succeeds.
 test "libllvm_load retries cleanly after a pre-open load refusal" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let Option.Some(loc) = libllvm_locate() else { assert !std.os.linux(); return }
         let dir = std.os.temp_dir("/tmp", "blood_libllvm_retry")?
@@ -1273,10 +1277,10 @@ test "libllvm_load rejects an externally loaded wrapper whose libLLVM is transit
 /// `libllvm_load` allocates the process-global state record; otherwise an allocation failure on an
 /// external preload would leave stale target-init bits behind after releasing the module handle.
 test "libllvm_bind_handle leaves host target-init bit clear until libllvm_load publishes state" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let Option.Some(loc) = libllvm_locate() else { assert !std.os.linux(); return }
-        let flags: i32 = if std.os.linux() { 1i32 | 256i32 } else { 1i32 | 8i32 }
+        let flags: i32 = if std.os.target() is .Linux | .FreeBsd { 1i32 | 256i32 } else { 1i32 | 8i32 }
         let h = provide { LibllvmOs } { LibllvmOs.dlopen(loc.path, flags) }
         assert h != 0u64
         let _ = provide { LlvmC } { libllvm_bind_handle(h, loc.path)? }
@@ -1648,7 +1652,7 @@ test "libllvm discard_value_names policy and byte-identical -O3 object output" {
         assert bytes_on.len() > 64u64 && bytes_on == bytes_off
         assert libllvm_has(bytes_on, "dvn_entry") && !libllvm_has(bytes_on, "dvn_helper")
         assert libllvm_has(bytes_on, "dvn_tbl") && libllvm_has(bytes_on, "dvn_ro")
-        if std.os.linux() {
+        if std.os.target() is .Linux | .FreeBsd {
             for sec in [".text.dvn_entry", ".data.rel.ro.dvn_tbl", ".rodata.dvn_ro", ".data.dvn_mut", ".tdata.dvn_tls"] {
                 assert libllvm_has(bytes_on, sec)
             }
@@ -1660,7 +1664,7 @@ test "libllvm discard_value_names policy and byte-identical -O3 object output" {
 /// `libllvm_probe_file` accepts only nonempty regular files: regular files, symlinks, dangling
 /// symlinks, empty files, directories, missing paths, empty strings, and embedded NUL bytes.
 test "libllvm_stat_file and libllvm_probe_file probe metadata without opening paths" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let dir = std.os.temp_dir("/tmp", "blood_libllvm_stat")?
         defer { let _ = (try std.os.remove_all(dir)).ok() }

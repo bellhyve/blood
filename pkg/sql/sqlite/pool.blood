@@ -51,7 +51,7 @@ priv fn mark_poisoned(pool: Pool) {
 }
 
 priv fn supports_wal_readers() -> bool {
-    std.os.target() is .Linux | .MacOs
+    std.os.target() is .Linux | .MacOs | .FreeBsd
 }
 
 priv fn try_enable_wal(mut db: bsqlite.Database) -> bool needs { std.sys.Fs } fails { sql.Error } {

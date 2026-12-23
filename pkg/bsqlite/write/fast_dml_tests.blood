@@ -784,6 +784,7 @@ priv fn fd_mirror_wal_trial(mut t: std.Tape) -> bool {
 }
 
 test "a mixed 30k-row workload agrees with ordinary DML in rollback and WAL modes" {
+    if !shared_wal_supported() { return }
     // 0 shrink replays: each fixed 30k-row DB mirror run takes seconds, so shrinking would exhaust the 30s test timeout before printing the trace.
     verify.property(name: "fd_mirror_rollback", seed: 0x51ed27u64, trials: 1u64, shrink_replays: 0u64) { mut t =>
         fd_mirror_rollback_trial(mut t)
@@ -5280,6 +5281,7 @@ test "ir index-root cache int1/text1 ASC/DESC, NUL/shared prefix, and invalidati
 }
 
 test "verify_seek_page_slow branch non-contiguous and freeblock parity plus eviction point pack" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         let a = Database.open_writer("/w12_br_a", "")?
         defer Database.close(move a)
@@ -5728,6 +5730,7 @@ priv fn w15_bind_i64(v: i64) -> Vec<u8> {
 }
 
 test "reader rollback batch reload DDL, WAL transition, and busy latch" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         let w = Database.open_writer("/w15-r2-ro", "/")?
         defer Database.close(move w)
@@ -5850,6 +5853,7 @@ priv fn w15_is_wal_live_stale(db: u64) -> bool {
 }
 
 test "zero-byte virtual reload on warmed writer and WAL refresh error lock cleanup" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         let w = Database.open_writer("/w15-r2-zero", "/")?
         defer Database.close(move w)

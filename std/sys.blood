@@ -26,7 +26,7 @@ pub struct std.sys.CTm {
 /// The C calls `std.sys.Clock.Live.zone_offset` makes. `localtime_r` returns its `tm` argument,
 /// or `0` when it fails. `shareable`: `localtime_r` is POSIX MT-Safe, so a fork worker holding
 /// `std.sys.Clock.Live` may ask the zone.
-@target(os: "linux", os: "macos", os: "wasm")
+@target(os: "linux", os: "macos", os: "wasm", os: "freebsd")
 priv shareable extern service std.sys.ZoneSys {
     fn localtime_r(mut t: i64, mut tm: std.sys.CTm) -> i64 = "localtime_r";
 }
@@ -34,7 +34,7 @@ priv shareable extern service std.sys.ZoneSys {
 /// The C call `std.sys.Clock.Live.sleep` makes: `usleep` (a `useconds_t`, so std asks for at
 /// most half a second at a time), `0` or `-1` with `errno` set.
 /// `shareable`: `usleep` is POSIX MT-Safe.
-@target(os: "linux", os: "macos", os: "wasm")
+@target(os: "linux", os: "macos", os: "wasm", os: "freebsd")
 pub shareable extern service std.sys.SleepSys {
     fn usleep(us: i32) -> i32 = "usleep";
 }

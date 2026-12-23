@@ -1,0 +1,292 @@
+S1499	NONE	ok	high	Windows-only guard; FreeBSD compiles the POSIX path unchanged
+S1500	NONE	ok	high	Wasm-only guard; FreeBSD compiles the POSIX path unchanged
+S1501	NONE	ok	high	Windows-only guard in poll_exit; FreeBSD uses waitpid path
+S1502	NONE	ok	high	Wasm-only guard in poll_exit; FreeBSD uses waitpid path
+S1503	NONE	ok	high	Windows-only guard; FreeBSD takes POSIX open path
+S1504	NONE	ok	high	Wasm-only guard; FreeBSD takes POSIX open path
+S1505	NONE	ok	high	Windows-only guard; FreeBSD takes POSIX truncate path
+S1506	NONE	ok	high	Wasm-only guard; FreeBSD takes POSIX truncate path
+S1507	NONE	ok	high	Windows-only guard in spawn_child; FreeBSD takes POSIX spawn path
+S1508	NONE	ok	high	Wasm-only guard in spawn_child; FreeBSD takes POSIX spawn path
+S1509	NONE	ok	high	Windows-only guard in spawn_in; FreeBSD uses posix_spawnp
+S1510	NONE	ok	high	Wasm-only guard in spawn_in; FreeBSD uses posix_spawnp
+S1511	NONE	ok	high	Windows-only guard in thread_mask; FreeBSD uses sigprocmask
+S1512	NONE	ok	high	Wasm-only guard in thread_mask; FreeBSD uses sigprocmask
+S1513	NONE	ok	high	Windows-only guard in kill_tree; FreeBSD uses kill(-pid)
+S1514	NONE	ok	high	Wasm-only guard in kill_tree; FreeBSD uses kill(-pid)
+S1515	NONE	ok	high	Non-Windows/non-Wasm check is true on FreeBSD; correct as written
+S1516	NONE	ok	high	Non-Windows/non-Wasm check is true on FreeBSD; correct as written
+S1517	NONE	ok	high	Windows-only guard in stream_action; FreeBSD uses POSIX actions
+S1518	NONE	ok	high	Wasm-only guard in stream_action; FreeBSD uses POSIX actions
+S1519	OWN	wrong	high	FreeBSD F_DUPFD_CLOEXEC is 17, sys/sys/fcntl.h; else arm gives Darwin 67
+S1520	NONE	ok	high	Windows-only guard in lift_above_stdio; FreeBSD uses fcntl
+S1521	NONE	ok	high	Wasm-only guard in lift_above_stdio; FreeBSD uses fcntl
+S1522	NONE	ok	high	Windows-only guard in pipe_into; FreeBSD uses POSIX pipe path
+S1523	NONE	ok	high	Wasm-only guard in pipe_into; FreeBSD uses POSIX pipe path
+S1524	LINUX	ok	medium	FreeBSD has pipe2(2) (include/unistd.h, O_CLOEXEC); join Linux arm; Darwin pipe+cloexec fallback also works
+S1525	NONE	ok	high	Windows-only guard in close_on_exec; FreeBSD uses fcntl F_SETFD
+S1526	NONE	ok	high	Wasm-only guard in close_on_exec; FreeBSD uses fcntl F_SETFD
+S1527	DARWIN	ok	high	FreeBSD SIG_BLOCK=1, sys/sys/signal.h; matches Darwin arm
+S1528	DARWIN	ok	high	FreeBSD SIG_SETMASK=3, sys/sys/signal.h; matches Darwin arm
+S1529	OWN	wrong	high	FreeBSD include/spawn.h has no POSIX_SPAWN_SETSID; detached spawn needs own path
+S1530	OWN	wrong	high	FreeBSD WNOWAIT is 8, sys/sys/wait.h; else arm gives Darwin 32
+S1531	POSIX	error	high	waitpid same signature on FreeBSD; add os="freebsd" to ProcSys.wait
+S1532	POSIX	error	high	FreeBSD posix_spawn_file_actions_init exists; opaque pointer fits 96-byte SpawnActions; add freebsd
+S1533	POSIX	error	high	FreeBSD posix_spawn_file_actions_destroy exists; add freebsd
+S1534	POSIX	error	high	FreeBSD posix_spawn_file_actions_addopen same signature; mode_t is uint16; add freebsd
+S1535	POSIX	error	high	FreeBSD posix_spawn_file_actions_adddup2 same signature; add freebsd
+S1536	POSIX	error	high	FreeBSD posix_spawn_file_actions_addchdir_np in include/spawn.h; add freebsd
+S1537	POSIX	error	high	FreeBSD pipe(int[2]) same signature; add freebsd
+S1538	LINUX	error	high	FreeBSD pipe2(int[2], int) exists in include/unistd.h with same signature; extend @target with freebsd
+S1539	POSIX	error	high	FreeBSD kill(pid_t, int) same signature; add freebsd
+S1540	POSIX	error	high	FreeBSD kill(pid_t, int) same signature; add freebsd
+S1541	POSIX	error	high	FreeBSD signal(int, handler) same signature; add freebsd
+S1542	OWN	error	high	DarwinSigaction layout differs from FreeBSD struct sigaction (sys/sys/signal.h); needs own op
+S1543	OWN	error	high	LinuxSigaction layout differs from FreeBSD struct sigaction (sys/sys/signal.h); needs own op
+S1544	POSIX	error	high	FreeBSD _exit(int) in include/unistd.h; add freebsd to @target list
+S1545	POSIX	error	high	FreeBSD posix_spawnp exists; opaque attrs handle fits 384-byte SpawnAttrs; add freebsd
+S1546	POSIX	error	high	FreeBSD execve exists same signature; add freebsd
+S1547	POSIX	error	high	FreeBSD posix_spawnattr_init exists; add freebsd
+S1548	POSIX	error	high	FreeBSD posix_spawnattr_destroy exists; add freebsd
+S1549	POSIX	error	high	FreeBSD posix_spawnattr_setflags(short) exists; add freebsd
+S1550	POSIX	error	high	FreeBSD posix_spawnattr_setpgroup exists; add freebsd
+S1551	POSIX	error	high	FreeBSD posix_spawnattr_setsigmask exists; sigset_t 16 bytes fits SigSet buffer; add freebsd
+S1552	POSIX	error	high	FreeBSD posix_spawnattr_setsigdefault exists; add freebsd
+S1553	POSIX	error	high	FreeBSD sigprocmask exists; 128-byte SigSet buffer holds 16-byte sigset_t; add freebsd
+S1554	POSIX	error	high	FreeBSD sigpending exists; add freebsd
+S1555	OWN	error	high	FreeBSD id_t is __int64_t (sys/sys/_types.h) vs u32 param; P_ALL=8; needs own waitid binding
+S1556	NONE	ok	high	Windows-only guard in wait_no_reap; FreeBSD uses waitid
+S1557	NONE	ok	high	Wasm-only guard in wait_no_reap; FreeBSD uses waitid
+S1558	DARWIN	ok	high	FreeBSD siginfo si_pid at word3 (12) and si_status at word5 (20), sys/sys/signal.h; matches Darwin
+S1559	NONE	ok	high	Windows branch of process layer; FreeBSD takes POSIX run_child
+S1560	NONE	ok	high	Wasm branch of process layer; FreeBSD takes POSIX run_child
+S1561	NONE	ok	high	Windows branch of kill; FreeBSD uses POSIX kill
+S1562	NONE	ok	high	Wasm branch of kill; FreeBSD uses POSIX kill
+S1563	NONE	ok	high	Non-Windows check true on FreeBSD; usleep arm runs
+S1564	NONE	ok	high	Non-Wasm check true on FreeBSD; usleep arm runs
+S1565	NONE	ok	high	Windows branch of batch_run; FreeBSD uses POSIX batch
+S1566	NONE	ok	high	Wasm branch of batch_run; FreeBSD uses POSIX batch
+S1567	NONE	ok	high	Windows/Wasm guard in run_prepared_batch; FreeBSD proceeds POSIX
+S1568	NONE	ok	high	Windows-only guard in hold_signals; FreeBSD uses sigprocmask
+S1569	NONE	ok	high	Wasm-only guard in hold_signals; FreeBSD uses sigprocmask
+S1570	NONE	ok	high	Windows-only guard in release_signals; FreeBSD uses sigprocmask
+S1571	NONE	ok	high	Wasm-only guard in release_signals; FreeBSD uses sigprocmask
+S1572	NONE	ok	high	Windows-only guard in signal_pending; FreeBSD uses sigpending
+S1573	NONE	ok	high	Wasm-only guard in signal_pending; FreeBSD uses sigpending
+S1574	NONE	ok	high	Windows/Wasm guard in exec_replace; FreeBSD uses execve
+S1575	NONE	ok	high	Windows-only fold flag is false on FreeBSD; correct
+S1576	NONE	ok	high	Windows-only branch in ReadPipeChild.pid; FreeBSD reads child.phase
+S1577	NONE	ok	high	Windows-only guard in read_fd_until; FreeBSD uses poll+read
+S1578	NONE	ok	high	Wasm-only guard in read_fd_until; FreeBSD uses poll+read
+S1579	NONE	ok	high	Wasm/Windows guard in read_fd_within; FreeBSD uses POSIX path
+S1580	NONE	ok	high	Wasm-only guard in read_within; FreeBSD uses POSIX path
+S1581	NONE	ok	high	Windows-only branch in read_within; FreeBSD uses POSIX path
+S1582	OFF	ok	medium	Linux signalfd TLS key service; FreeBSD skips and uses own kqueue backend
+S1583	OFF	ok	medium	Linux TLS dtor symbol for signalfd path; FreeBSD skips
+S1584	OFF	ok	high	Linux-only TLS destructor body; returns early on FreeBSD
+S1585	OFF	ok	high	Linux pthread-key creation only; FreeBSD falls to ENOSYS arm
+S1586	OFF	ok	high	Linux tid lookup only; FreeBSD returns 0
+S1587	OFF	ok	high	Linux tid assign only; FreeBSD falls to ENOSYS arm
+S1588	OFF	ok	high	Darwin sigaction retry only; FreeBSD needs own sigaction op (different layout)
+S1589	OFF	ok	high	Darwin signal refcount release only; FreeBSD needs own backend
+S1590	OFF	ok	medium	Darwin kqueue (kevent64) retry only; FreeBSD needs own kevent backend
+S1591	NONE	ok	high	Windows-only guard in set_cloexec_retry; FreeBSD uses fcntl
+S1592	NONE	ok	high	Wasm-only guard in set_cloexec_retry; FreeBSD uses fcntl
+S1593	OFF	ok	medium	Darwin EVFILT_SIGNAL kevent64 registration only; FreeBSD kevent differs
+S1594	OFF	ok	high	Darwin kqueue watcher only; FreeBSD needs own kqueue/kevent path
+S1595	OFF	ok	medium	Darwin kevent64 receive only; FreeBSD uses kevent
+S1596	OFF	ok	medium	Darwin kevent64 wait only; FreeBSD uses kevent
+S1597	OFF	ok	high	Darwin watcher close only; FreeBSD needs own backend
+S1598	OFF	ok	high	Linux sigaction retry only; FreeBSD needs own sigaction op
+S1599	OFF	ok	high	Linux signalfd only; FreeBSD has no signalfd (needs kqueue)
+S1600	OFF	ok	high	Linux signalfd watcher open only; FreeBSD needs kqueue backend
+S1601	OFF	ok	high	Linux signalfd receive only; FreeBSD has no signalfd
+S1602	OFF	ok	high	Linux signalfd wait only; FreeBSD has no signalfd
+S1603	OFF	ok	high	Linux unblock-quiet sigaction path only; FreeBSD needs own
+S1604	OFF	ok	high	Linux deferred-unblock flush only; FreeBSD returns 0
+S1605	OFF	ok	high	Linux watcher close only; FreeBSD returns early
+S1606	NONE	ok	high	Windows-only guard in sigpipe_ignore_permanent; FreeBSD uses signal
+S1607	NONE	ok	high	Wasm-only guard in sigpipe_ignore_permanent; FreeBSD uses signal
+S1608	NONE	ok	high	Windows-only guard in ignore_sigpipe_scoped; FreeBSD takes POSIX arm
+S1609	NONE	ok	high	Wasm-only guard in ignore_sigpipe_scoped; FreeBSD takes POSIX arm
+S1610	OWN	wrong	high	FreeBSD struct sigaction differs from DarwinSigaction; needs own arm (currently inactive)
+S1611	OWN	wrong	medium	FreeBSD needs own sigaction arm after Linux; LinuxSigaction layout not valid
+S1612	NONE	ok	high	Windows-only guard in SigpipeGuard.restore; FreeBSD takes POSIX arm
+S1613	NONE	ok	high	Wasm-only guard in SigpipeGuard.restore; FreeBSD takes POSIX arm
+S1614	OWN	wrong	high	FreeBSD needs own sigaction restore arm; DarwinSigaction layout differs
+S1615	OWN	wrong	medium	FreeBSD needs own restore arm after Linux; LinuxSigaction layout not valid
+S1616	OFF	ok	high	F_SETNOSIGPIPE is Darwin-only fcntl; FreeBSD returns no-op correctly
+S1617	OFF	ok	high	F_SETNOSIGPIPE is Darwin-only fcntl; FreeBSD returns no-op correctly
+S1618	DARWIN	ok	medium	FreeBSD takes non-Linux raw current_tid arm; intrinsic must be implemented for FreeBSD
+S1619	DARWIN	ok	high	Non-Linux arm yields tid 0 like Darwin/macOS; works for FreeBSD kqueue watcher
+S1620	DARWIN	ok	high	Non-Linux arm yields unblock 0 like Darwin; works on FreeBSD kqueue watcher
+S1621	OWN	wrong	medium	Darwin watcher sigdef collection is MacOs-only; FreeBSD watcher needs own saved-disposition arm
+S1622	POSIX	wrong	high	MacOs||Linux SIGPIPE sigdef gate should include FreeBSD (sigpipe guard exists there)
+S1623	OWN	wrong	high	Signals.Live.open needs FreeBSD kqueue arm; currently falls to ENOSYS
+S1624	OWN	wrong	medium	Insert FreeBSD arm in Live.open chain before/alongside MacOs
+S1625	NONE	ok	high	Windows-only arm in Signals.Live.open; FreeBSD needs own arm elsewhere
+S1626	NONE	ok	high	Windows-only guard in Signals.Live.try_recv; FreeBSD skips
+S1627	OWN	wrong	high	Signals.Live.try_recv needs FreeBSD kevent arm; currently ENOSYS
+S1628	OWN	wrong	medium	MacOs arm of try_recv unchanged; FreeBSD needs own kevent arm inserted
+S1629	NONE	ok	high	Windows-only guard in Signals.Live.wait; FreeBSD skips
+S1630	OWN	wrong	high	Signals.Live.wait needs FreeBSD kevent arm; currently ENOSYS
+S1631	OWN	wrong	medium	MacOs arm of wait unchanged; FreeBSD needs own kevent arm inserted
+S1632	OWN	wrong	high	Signals.Live.close needs FreeBSD arm; currently ENOSYS
+S1633	OWN	wrong	medium	MacOs arm of close unchanged; FreeBSD needs own close arm inserted
+S1634	NONE	ok	high	Windows-only arm in Signals.Live.close; FreeBSD skips
+S1635	POSIX	error	high	FreeBSD clock_gettime(clockid_t, struct timespec *) same signature; add freebsd
+S1636	OFF	ok	high	hw.perflevel0.logicalcpu is Darwin-only; FreeBSD fallback perf_cpus=logical is fine
+S1637	OWN	error	high	CLOCK_PROCESS_CPUTIME_ID=15, sys/sys/_clock_id.h; match needs FreeBSD arm (currently non-exhaustive)
+S1638	OFF	ok	high	Darwin perf CPU probe; FreeBSD returns 0 correctly
+S1639	NONE	ok	high	Windows/Wasm early return; FreeBSD samples normally
+S1640	OFF	ok	medium	Linux procfs/cgroupfs telemetry absent on FreeBSD; else fallback is correct as written
+S1641	OFF	ok	high	Keychain trust roots absent; FreeBSD falls to POSIX paths incl /usr/local/share/certs/ca-root-nss.crt
+S1642	NONE	ok	high	Windows trust store branch; FreeBSD skips to POSIX paths
+S1643	POSIX	wrong	medium	FreeBSD should join Linux|MacOs slice wait; net_posix_is_waitable also needs FreeBSD arm
+S1644	OFF	ok	high	io_uring syscalls 425-427 Linux-only; FreeBSD returns None and falls back to Poll
+S1645	OFF	ok	high	io_uring wake open only on Linux; FreeBSD returns None
+S1646	OFF	ok	high	eventfd wake signal Linux-only; FreeBSD no-ops
+S1647	OFF	ok	high	eventfd wake drain Linux-only; FreeBSD no-ops
+S1648	OFF	ok	high	io_uring setup Linux-only; FreeBSD returns -1
+S1649	OFF	ok	high	io_uring unmap helper Linux-only; FreeBSD returns early
+S1650	OFF	ok	high	io_uring open Linux-only; FreeBSD returns None
+S1651	OFF	ok	high	io_uring cancel helper Linux-only; FreeBSD returns -EINVAL
+S1652	OFF	ok	high	io_uring flush Linux-only; FreeBSD returns -EBADF
+S1653	OFF	ok	high	io_uring close drain Linux-only; FreeBSD returns true
+S1654	OFF	ok	high	io_uring destroy block Linux-only; FreeBSD skips
+S1655	OFF	ok	high	io_uring try_close block Linux-only; FreeBSD skips
+S1656	OFF	ok	high	io_uring shutdown_rd Linux-only; FreeBSD returns early
+S1657	OFF	ok	high	io_uring shutdown_rdwr Linux-only; FreeBSD returns early
+S1658	OFF	ok	high	io_uring tune_tcp Linux-only; FreeBSD returns early
+S1659	OFF	ok	high	io_uring eventfd open Linux-only; FreeBSD returns -1
+S1660	OFF	ok	high	Linux eventfd wake drain; FreeBSD skips and consumes cell
+S1661	OFF	ok	high	io_uring enter_once Linux-only; FreeBSD returns -EBADF
+S1662	OFF	ok	high	io_uring submit_and_wait Linux-only; FreeBSD returns -EBADF
+S1663	NONE	ok	high	Windows-only winp_resolve_program guard; FreeBSD skips
+S1664	NONE	ok	high	Windows-only win_batch_run guard; FreeBSD uses POSIX batch
+S1665	NONE	ok	high	Windows-only win_spawn_stdin_in guard; FreeBSD uses POSIX spawn
+S1666	NONE	ok	high	Windows-only win_pipe_try_wait guard; FreeBSD uses POSIX pipes
+S1667	NONE	ok	high	Windows-only win_pipe_wait_within guard; FreeBSD uses POSIX pipes
+S1668	NONE	ok	high	Windows-only win_pipe_wait guard; FreeBSD uses POSIX pipes
+S1669	NONE	ok	high	Windows-only win_spawn_stdout_raw guard; FreeBSD skips
+S1670	NONE	ok	high	Windows-only win_read_pipe_until guard; FreeBSD skips
+S1671	NONE	ok	high	Windows-only win_read_pipe_close guard; FreeBSD skips
+S1672	NONE	ok	high	Windows-only win_read_pipe_abort guard; FreeBSD no-ops
+S1673	NONE	ok	high	Windows-only win_run_raw_inherit guard; FreeBSD skips
+S1674	NONE	ok	high	Windows-only win_run_child_raw guard; FreeBSD skips
+S1675	NONE	ok	high	Windows-only win_kill guard; FreeBSD uses POSIX kill
+S1676	NONE	ok	high	@target(os:"windows") WinProcSys service only; FreeBSD prunes it
+S1677	NONE	ok	high	Windows-only winp_get_last_error; numeric
+S1678	NONE	ok	high	Windows-only winp_close_handle returns early on FreeBSD
+S1679	NONE	ok	high	Windows-only win_exit_process no-ops on FreeBSD
+S1680	NONE	ok	high	Windows-only winp_is_inheritable returns false on FreeBSD
+S1681	NONE	ok	high	Windows-only winp_dup_std_handle guard; FreeBSD skips
+S1682	NONE	ok	high	Windows-only winp_full_path guard; FreeBSD skips
+S1683	NONE	ok	high	Windows-only winp_init_attr_list returns 0 on FreeBSD
+S1684	NONE	ok	high	Windows-only winp_update_handle_list returns 0 on FreeBSD
+S1685	NONE	ok	high	Windows-only winp_delete_attr_list returns on FreeBSD
+S1686	NONE	ok	high	Windows-only winp_create_process returns 0 on FreeBSD
+S1687	NONE	ok	high	Windows-only winp_resume_thread returns WINP_INFINITE on FreeBSD
+S1688	NONE	ok	high	Windows-only winp_terminate_process returns 0 on FreeBSD
+S1689	NONE	ok	high	Windows-only winp_get_exit_code_process returns 0 on FreeBSD
+S1690	NONE	ok	high	Windows-only winp_open_process returns 0 on FreeBSD
+S1691	NONE	ok	high	Windows-only winp_wait_single returns timeout on FreeBSD
+S1692	NONE	ok	high	Windows-only winp_wait_multiple returns timeout on FreeBSD
+S1693	NONE	ok	high	Windows-only winp_create_job returns 0 on FreeBSD
+S1694	NONE	ok	high	Windows-only winp_set_job_info returns 0 on FreeBSD
+S1695	NONE	ok	high	Windows-only winp_clear_job_kill_on_close returns 0 on FreeBSD
+S1696	NONE	ok	high	Windows-only winp_assign_job returns 0 on FreeBSD
+S1697	NONE	ok	high	Windows-only winp_terminate_job returns 0 on FreeBSD
+S1698	NONE	ok	high	Windows-only winp_create_named_pipe returns 0 on FreeBSD
+S1699	NONE	ok	high	Windows-only winp_create_file returns 0 on FreeBSD
+S1700	NONE	ok	high	Windows-only winp_read_file_ov returns 0 on FreeBSD
+S1701	NONE	ok	high	Windows-only winp_write_file_ov returns 0 on FreeBSD
+S1702	NONE	ok	high	Windows-only winp_cancel_io_ex returns 0 on FreeBSD
+S1703	NONE	ok	high	Windows-only winp_get_overlapped_result returns 0 on FreeBSD
+S1704	NONE	ok	high	Windows-only winp_create_iocp returns 0 on FreeBSD
+S1705	NONE	ok	high	Windows-only winp_get_completions returns 0 on FreeBSD
+S1706	POSIX	error	high	FreeBSD localtime_r exists; CTm layout matches struct tm (tm_gmtoff 40, tm_zone 48); add freebsd
+S1707	POSIX	error	high	FreeBSD usleep(useconds_t) exists; useconds_t unsigned int; add freebsd
+S1708	NONE	ok	high	Windows-only zone_offset branch; FreeBSD uses localtime_r
+S1709	NONE	ok	high	Wasm-only flag; false on FreeBSD like POSIX hosts
+S1710	NONE	ok	high	Windows sleep branch; FreeBSD uses POSIX usleep loop
+S1711	NONE	ok	high	Wasm-only early return; FreeBSD loads pool page normally
+S1712	POSIX	error	high	FreeBSD has fork/waitpid/pipe/dup2/alarm with same signatures; add freebsd
+S1713	POSIX	wrong	high	FreeBSD target_os()=4 passes >=2 and wrongly skips trap tests; join POSIX arm
+S1714	POSIX	wrong	high	FreeBSD target_os()=4 passes >=2 and wrongly skips trap tests; join POSIX arm
+S1715	POSIX	wrong	high	FreeBSD target_os()=4 passes >=2 and wrongly skips child_report; join POSIX arm
+S1716	POSIX	wrong	high	FreeBSD target_os()=4 passes >=2 and wrongly skips expect_trap; join POSIX arm
+S1717	POSIX	wrong	high	FreeBSD target_os()=4 passes >=2 and wrongly skips expect_trap_msg; join POSIX arm
+S1718	POSIX	wrong	high	FreeBSD target_os()=4 passes >=2 and wrongly skips expect_trap_kind; join POSIX arm
+S1719	POSIX	wrong	high	FreeBSD target_os()=4 passes >=2 and wrongly skips expect_exit; join POSIX arm
+S1720	POSIX	wrong	high	FreeBSD target_os()=4 passes >=2 and wrongly skips expect_clean; join POSIX arm
+S1721	POSIX	wrong	high	FreeBSD target_os()=4 passes >=2 and wrongly skips run_child; join POSIX arm
+S1722	NONE	ok	high	Wasm-only 32-bit header load; FreeBSD is 64-bit and takes u64 arm correctly
+S1723	DARWIN	ok	high	FreeBSD nfds_t is unsigned int (32-bit), sys/sys/poll.h; stays outside all_64
+S1724	POSIX	wrong	high	Add X86_64FreeBsd to x86 SIMD arm so FreeBSD gets simd_isa_x86; wildcard falls to Generic
+S1725	POSIX	wrong	high	Add X86_64FreeBsd to is_x86_64_target; otherwise returns false
+S1726	POSIX	wrong	medium	FreeBSD x86_64 should be allowed AVX-512 runtime probing like Linux/Windows; currently 0
+S1727	OFF	error	high	No Apple SDK on FreeBSD; add FreeBsd to the None arm of apple_sdk
+S1728	OFF	error	high	Add FreeBsd to apple_sdk None arm; match otherwise non-exhaustive
+S1729	OFF	ok	high	apple_sdk(FreeBsd) None so apple_os_is_app false; correct as written
+S1730	OFF	error	high	Add FreeBsd to false arm of apple_os_runs_on_mac; match otherwise non-exhaustive
+S1731	OFF	error	high	Add FreeBsd to false arm of apple_os_runs_on_mac
+S1732	OWN	ok	medium	Existing Linux profile row; FreeBSD needs own row: ELF/SysV64, os FreeBsd, errno __error, triple x86_64-unknown-freebsd
+S1733	NONE	ok	medium	Apple arm64 profile row only; FreeBSD adds its own row elsewhere
+S1734	NONE	ok	medium	X86_64MacOs profile row only; FreeBSD row separate (MachO/errno Darwin vs ELF/__error)
+S1735	OWN	ok	medium	Existing Linux profile row; FreeBSD profile differs in os and errno (__error); needs own row
+S1736	OWN	error	high	Add LlvmTarget.X86_64FreeBsd arm to target_profile_index; match now non-exhaustive
+S1737	OWN	error	high	Add FreeBSD arm to target_names: short name and triple x86_64-unknown-freebsd
+S1738	OWN	wrong	high	FreeBSD raw tag is 4 (DESIGN); os_tag falls to else Darwin 1; add FreeBSD arm
+S1739	NONE	ok	high	Musl triple special-case is Linux-only; FreeBSD not affected
+S1740	NONE	ok	high	Apple OS prefix table unchanged; add "freebsd" parsing in triple_os_named
+S1741	OWN	wrong	high	triple_os_named lacks freebsd token; add part == "freebsd" => FreeBsd
+S1742	NONE	ok	high	triple_os_is_apple false for FreeBSD; correct as written
+S1743	OWN	wrong	high	triple_default_env falls to _ => Darwin for FreeBSD; needs FreeBSD ParsedEnv value
+S1744	OWN	wrong	high	triple_env_matches has no FreeBSD arm; FreeBSD triple resolves to false/rejected
+S1745	NONE	ok	high	Android env remap only Linux; FreeBSD unaffected
+S1746	NONE	ok	high	Canonical FreeBSD triple uses unknown vendor, not pc; condition doesn't block it
+S1747	NONE	ok	high	Distro vendor restriction is Linux-only; FreeBSD unaffected
+S1748	OWN	wrong	high	host_llvm_target maps x86_64 os tag 4 to None; add X86_64FreeBsd (wx_host_target also needs it)
+S1749	NONE	ok	high	Windows secret branch skipped on FreeBSD; uses std.sys.Random.Live
+S1750	NONE	ok	high	flavor is .Windows is false on FreeBSD; case-insensitive branch skipped correctly
+S1751	NONE	ok	high	Windows clang branch skipped; FreeBSD takes generic POSIX PATH + /usr/bin/clang search
+S1752	NONE	ok	high	MacOs-only clang arm skipped; FreeBSD uses generic search which includes /usr/bin/clang
+S1753	NONE	ok	high	Windows LLVM directory fallback only; FreeBSD skips
+S1754	NONE	ok	high	Windows-only OR term skipped on FreeBSD; POSIX stat ownership check applies
+S1755	NONE	ok	high	Windows early-return branch; FreeBSD uses POSIX O_NOFOLLOW/fchmod path
+S1756	NONE	ok	high	Windows private-file branch; FreeBSD uses POSIX set_file_mode path
+S1757	NONE	ok	high	Windows bounded-read branch; FreeBSD uses POSIX O_NOFOLLOW/fstat path
+S1758	OWN	wrong	high	prep_guest_target tag 4 falls to InvalidTargetOs; add (X86_64FreeBsd, x86_64-unknown-freebsd)
+S1759	NONE	ok	high	Windows comptime worker requires Windows; FreeBSD uses POSIX/fork worker path
+S1760	NONE	ok	high	Windows-only job lookup; returns 0 on FreeBSD
+S1761	NONE	ok	high	Windows-only job ownership check; returns false on FreeBSD
+S1762	NONE	ok	high	Windows-only server lookup; returns none on FreeBSD
+S1763	NONE	ok	high	Windows-only stderr path; returns .None on FreeBSD
+S1764	NONE	ok	high	Windows comptime worker connect; FreeBSD skips
+S1765	NONE	ok	high	Windows-only trap message helper; FreeBSD skips
+S1766	NONE	ok	high	Windows-only spawn directory helper; FreeBSD skips
+S1767	NONE	ok	high	Windows-only handle check; returns false on FreeBSD
+S1768	NONE	ok	high	Windows-only watcher setup; returns early on FreeBSD
+S1769	NONE	ok	high	Windows-only watcher setup; returns early on FreeBSD
+S1770	NONE	ok	high	Windows-only handle termination; FreeBSD skips
+S1771	NONE	ok	high	Windows-only stop path; FreeBSD skips
+S1772	NONE	ok	high	Windows-only server loop; FreeBSD skips
+S1773	NONE	ok	high	Windows-only RPC spawn guard; FreeBSD skips
+S1774	NONE	ok	high	Windows-only worker check; returns false on FreeBSD
+S1775	NONE	ok	high	Windows-only worker check; returns false on FreeBSD
+S1776	NONE	ok	high	Windows-only worker helper; returns 2 on FreeBSD
+S1777	NONE	ok	high	Windows-only worker serve guard; returns 2 on FreeBSD
+S1778	NONE	ok	high	@target(os:"windows") WinWkClientSys only; FreeBSD prunes it
+S1779	NONE	ok	high	@target(os:"windows") WinWkServerSys only; FreeBSD prunes it
+S1780	NONE	ok	high	Windows-only wkw_close; returns early on FreeBSD
+S1781	NONE	ok	high	Windows-only wkw_terminate; returns early on FreeBSD
+S1782	NONE	ok	high	Windows-only wkw_open_job; returns zeros on FreeBSD
+S1783	NONE	ok	high	Windows-only wkw_process_secret; returns empty on FreeBSD
+S1784	NONE	ok	high	Windows secret branch skipped; else yields empty slice on FreeBSD
+S1785	NONE	ok	high	Windows-only pipe presence check; returns false on FreeBSD
+S1786	NONE	ok	high	Windows-only job lock; returns 0 on FreeBSD
+S1787	NONE	ok	high	Windows-only cleanup guard; returns early on FreeBSD
+S1788	NONE	ok	high	Windows-only worker check; returns false on FreeBSD
+S1789	NONE	ok	high	Windows-only worker startup guard; FreeBSD skips
+S1790	NONE	ok	high	Windows-only server main guard; FreeBSD skips

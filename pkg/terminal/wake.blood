@@ -31,13 +31,13 @@ pub const WAIT_RESUMED: i32 = 16;
 /// outside this package route through [[Waker.wake]] (keeping `blood_term_wake` rooted and
 /// blocking raw-`u64` calls).
 pub shareable extern service TermWakeSys {
-    @target(os: "linux", os: "macos")
+    @target(os: "linux", os: "macos", os: "freebsd")
     priv fn wake(gen: u64) -> i32 = "blood_term_wake";
 }
 
 /// UI-thread owner capability token for the user-wake pipe (wait/open/close live in `std.os.term_*`).
 pub extern service TermWakeCtlSys {
-    @target(os: "linux", os: "macos")
+    @target(os: "linux", os: "macos", os: "freebsd")
     priv fn _marker(gen: u64) -> i32 = "blood_term_wake";
 }
 
@@ -68,7 +68,7 @@ priv fn Waker.make(handle: std.os.TermWakeHandle) -> Waker { Waker { handle } }
 /// Wakes the matching `WakeChannel.wait` (or records one pending wake for the next wait).
 /// Returns 0 on POSIX and on inert/stale handles; coalesces redundant wakes into a single byte.
 pub fn Waker.wake(w: Waker) -> i32 needs { TermWakeSys } {
-    if std.os.target_os() >= 2u8 { return 0 }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return 0 }
     // Keep `blood_term_wake` (`th_wake`) rooted when `Waker.wake` is reached without a constructor.
     if false { let _ = std.os.TermWakeHandle.inert() }
     if !std.os.TermWakeHandle.is_valid(w.handle) { return 0 }
@@ -87,7 +87,7 @@ pub struct WakeChannel {
 /// already open (`-EBUSY`) or on unsupported targets (currently POSIX-only; returns `-ENOSYS`
 /// on Windows and other non-POSIX targets).
 pub fn WakeChannel.open() -> WakeChannel needs { TermWakeCtlSys, std.os.Libc } {
-    if std.os.target_os() >= 2u8 {
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
         return WakeChannel { guard: WakeGuard.open(), handle: std.os.TermWakeHandle.inert(), status: -std.os.ENOSYS }
     }
     let (handle, err) = std.os.term_wake_open()
@@ -123,7 +123,7 @@ pub fn WakeChannel.waker(ch: WakeChannel) -> Waker {
 ///
 /// The `target_os` check stands in its own `if` so target pruning removes `wait_ex` on Windows.
 pub fn WakeChannel.wait(ch: WakeChannel, fd: i32, extra_fd: i32, ns: i64) -> i32 needs { TermWakeCtlSys, std.os.Libc } {
-    if std.os.target_os() >= 2u8 { return -std.os.ENOSYS }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return -std.os.ENOSYS }
     if !std.os.TermWakeHandle.is_valid(ch.handle) { return -std.os.EBADF }
     let deadline: u64 = if ns <= 0i64 { 0u64 } else { ti_deadline_add(std.perf.now_ns(), ns.to_u64()) }
     loop {
@@ -144,7 +144,7 @@ pub fn WakeChannel.wait(ch: WakeChannel, fd: i32, extra_fd: i32, ns: i64) -> i32
 /// `WAIT_*`, `0` on timeout, `-EBADF` when closed/unopened, `-ENOSYS` on unsupported targets, or
 /// another negative `-errno` from `wait_ex` (including a sticky resume-replay failure from `std/rt/term_exit/`).
 pub fn WakeChannel.wait_host(ch: WakeChannel, mut h: Host, extra_fd: i32, ns: i64) -> i32 needs { TermWakeCtlSys, std.os.Libc } {
-    if std.os.target_os() >= 2u8 { return -std.os.ENOSYS }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return -std.os.ENOSYS }
     if !std.os.TermWakeHandle.is_valid(ch.handle) { return -std.os.EBADF }
     let fd: i32 = if h.active { h.in_fd } else { -1 }
     let owns: bool = h.entered || h.owns_cleanup
@@ -225,7 +225,7 @@ pub fn WakeChannel.wait_host(ch: WakeChannel, mut h: Host, extra_fd: i32, ns: i6
 /// Closes the wake pipe after waiting for any in-flight `Waker.wake()` calls to finish.
 pub fn WakeChannel.close(move ch: WakeChannel) needs { TermWakeCtlSys, std.os.Libc } {
     let WakeChannel { guard, handle, status: _ } = ch
-    if std.os.target_os() < 2u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         if std.os.TermWakeHandle.is_valid(handle) {
             let _ = std.os.term_wake_close()
         }

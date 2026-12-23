@@ -26,7 +26,7 @@ priv const kt_TEMP_MARKER: str = "tty-graphics-protocol"
 /// Thread-safe: `kitty_transfer.c` guards its 16-slot result table with a `pthread_mutex_t` and
 /// hands back opaque monotonic nonzero tokens so Blood never holds raw pointers.
 pub shareable extern service KittyTransferSys {
-    @target(os = "linux", os = "macos")
+    @target(os = "linux", os = "macos", os = "freebsd")
     priv fn file_take(
         path: [u8],
         offset: u64,
@@ -36,7 +36,7 @@ pub shareable extern service KittyTransferSys {
         mut out_len: u64,
     ) -> i32 = "blood_ui_terminal_kt_file_take"
 
-    @target(os = "linux", os = "macos")
+    @target(os = "linux", os = "macos", os = "freebsd")
     priv fn temp_take(
         dir: [u8],
         rel: [u8],
@@ -47,7 +47,7 @@ pub shareable extern service KittyTransferSys {
         mut out_len: u64,
     ) -> i32 = "blood_ui_terminal_kt_temp_take"
 
-    @target(os = "linux", os = "macos")
+    @target(os = "linux", os = "macos", os = "freebsd")
     priv fn shm_take(
         name: [u8],
         offset: u64,
@@ -57,10 +57,10 @@ pub shareable extern service KittyTransferSys {
         mut out_len: u64,
     ) -> i32 = "blood_ui_terminal_kt_shm_take"
 
-    @target(os = "linux", os = "macos")
+    @target(os = "linux", os = "macos", os = "freebsd")
     priv fn copy(token: u64, mut dst: [u8]) -> i32 = "blood_ui_terminal_kt_copy"
 
-    @target(os = "linux", os = "macos")
+    @target(os = "linux", os = "macos", os = "freebsd")
     priv fn free(token: u64) = "blood_ui_terminal_kt_free"
 }
 
@@ -276,7 +276,7 @@ priv fn kt_finish_take(
     len: u64,
     max_bytes: u64,
 ) -> Result<Vec<u8>, vt.KittyTransferError> needs { KittyTransferSys } {
-    if std.os.target_os() >= 2u8 {
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
         return .Err(.Unsupported)
     }
     defer KittyTransferSys.free(token)
@@ -318,7 +318,7 @@ priv fn kt_load_file(
     if kt_is_blocked_file_path(pb) {
         return .Err(.AccessDenied)
     }
-    if std.os.target_os() >= 2u8 {
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
         return .Err(.Unsupported)
     }
     let token: u64 = 0u64
@@ -351,7 +351,7 @@ priv fn kt_load_temp_file(
     if !kt_valid_temp_suffix(suffix) {
         return .Err(.InvalidPath)
     }
-    if std.os.target_os() >= 2u8 {
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
         return .Err(.Unsupported)
     }
     let root_bytes: [u8] = limits.temp_dirs[dir_idx]
@@ -380,7 +380,7 @@ priv fn kt_load_shm(
     if !kt_valid_shm_name(nb) {
         return .Err(.InvalidPath)
     }
-    if std.os.target_os() >= 2u8 {
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
         return .Err(.Unsupported)
     }
     let token: u64 = 0u64

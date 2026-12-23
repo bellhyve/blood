@@ -150,6 +150,10 @@ pub const ROOT_LOCKDEP_GRAPH_LO: u64 = 20u64;
 pub const ROOT_TRIM_FP: u64 = 24u64;
 /// Windows `QueryPerformanceFrequency` cached ticks-per-second (`u64`, `0` until first read, `std/rt_sys.blood`).
 pub const ROOT_QPF_FREQ: u64 = 32u64;
+/// FreeBSD's descriptor-owned byte-range lock table (`u64`, `0` until first use,
+/// `std/os/range_lock.blood`). It takes the word of the Windows-only [[ROOT_QPF_FREQ]] so
+/// `RtRoot` stays 1024 B; no target reads both.
+pub const ROOT_RANGE_LOCKS: u64 = 32u64;
 /// In-process libLLVM state and target registration bitmask (`u32`, `compiler/emit/libllvm.blood`):
 /// bits 0..2 record initialized targets (X86, AArch64, WebAssembly); bit 28 marks a poisoned load
 /// after a module was opened, bit 29 serializes loading, bit 30 marks
@@ -714,7 +718,7 @@ pub const DET_TLS_TASK_GEN: u64 = 24u64;
 /// Address of the worker's `u32` turn word.
 pub const DET_TLS_TURN_ADDR: u64 = 32u64;
 
-@target(os = "linux", os = "macos", os = "windows")
+@target(os = "linux", os = "macos", os = "windows", os = "freebsd")
 priv shareable extern service DetHookCall { @indirect fn call(fp: u64, op: u64, rt: u64, a0: u64, a1: u64, a2: u64) -> u64; }
 
 /// This thread's [[DetTlsSlot]] address, or `0` when it is not a deterministic worker, under the
@@ -775,7 +779,7 @@ priv const ONCE_COMMIT_TRAP_BIT: u64 = 0x100u64;
 @cold
 @overflow(wrap)
 pub fn rt_once_map_record(out_a: u64, off: u64, bytes: u64, rw: bool) -> u64 {
-    let addr: u64 = if std.os.target_os() < 2u8 {
+    let addr: u64 = if std.os.target() is .Linux | .MacOs | .FreeBsd {
         let prot: i32 = if rw { std.rt.PROT_READ | std.rt.PROT_WRITE } else { std.rt.PROT_NONE };
         provide { std.rt.RtSys } {
             std.rt.RtSys.mmap(
@@ -880,7 +884,7 @@ pub fn rt_once_commit_u32(
             if u_addr != 0u64 && u_addr != std.rt.MAP_FAILED && u_len != 0u64 {
                 rt_store_u64(out_a, off, 0u64);
                 rt_store_u64(out_a, off + 8u64, 0u64);
-                if std.os.target_os() < 2u8 {
+                if std.os.target() is .Linux | .MacOs | .FreeBsd {
                     let _ = provide { std.rt.RtSys } { std.rt.RtSys.munmap(u_addr, u_len) };
                 } else if std.os.target_os() == 2u8 {
                     let wp: Option<std.rt.WinPtr> = Option.Some(std.rt.WinPtr { addr: u_addr });

@@ -112,7 +112,7 @@ test "c_open rejects non-UTF-8 root even when a replacement-character directory 
     let root_cont: std.bytes.Bytes = df_bytes_with(prefix, bad_cont)
     let root_surr: std.bytes.Bytes = df_bytes_with(prefix, bad_surr)
 
-    if std.os.target_os() == 0u8 || std.os.target_os() == 1u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         provide { std.sys.SystemFs } {
             let valid_repl: str = fresh("repl-\u{FFFD}")?
             // A lossy decoder would rewrite 0xFF/0xC3/0x80 to U+FFFD and open `valid_repl`.
@@ -137,7 +137,7 @@ test "c_open rejects non-UTF-8 ignore lines and accepts valid LF and CRLF rules"
     let ign_crlf: [u8; 10] = ['b', 'u', 'i', 'l', 'd', '\r', '\n', 0xC3u8, '\r', '\n']
     let ign_surr: [u8; 3] = [0xEDu8, 0xA0u8, 0x80u8]
 
-    if std.os.target_os() == 0u8 || std.os.target_os() == 1u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         provide { std.sys.SystemFs } {
             let root: str = fresh("ign-utf8")?
             assert c_open(root, 5u32, ign_first) == 0u64
@@ -157,7 +157,7 @@ test "c_open rejects non-UTF-8 ignore lines and accepts valid LF and CRLF rules"
 }
 
 test "c_close retires handle immediately while Watch is checked out and defers close until checkin" {
-    if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.sys.SystemFs, std.sys.Clock.Live } {
         let root: str = fresh("close-while-busy")?
         defer { std.sys.Fs.remove_tree(root) ?? () }
@@ -188,7 +188,7 @@ test "c_close retires handle immediately while Watch is checked out and defers c
 }
 
 test "concurrent c_close while c_next is blocked retires handle before c_next returns" {
-    if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.sys.SystemFs, std.sys.Clock.Live, std.tasks.PoolTasks } {
         if std.tasks.Tasks.width() < 2u64 { return }
         let root: str = fresh("close-concurrent")?

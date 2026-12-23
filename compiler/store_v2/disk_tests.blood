@@ -90,7 +90,7 @@ priv fn symlink_out(path: str, outside: str) -> Vec<u8> needs { std.sys.Fs, Syml
 }
 
 /// POSIX `symlink` and `mkfifo` to build real host fixtures without a subprocess.
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv extern service DiskV2TestPosix {
     fn symlink(target: str, linkpath: str) -> i32 fails { std.os.Errno } = "symlink";
     fn mkfifo(path: str, mode: u32) -> i32 fails { std.os.Errno } = "mkfifo";
@@ -205,7 +205,7 @@ test "initialize_atomic refuses a symlinked store root" {
 /// symlink (even to valid moved store bytes) or writerless FIFO at `objects`,
 /// `HEAD`, `journal`, or `<leaf>.init.lock` fails Corrupt without blocking.
 test "real SystemFs opens regular store files and refuses symlinks and FIFOs without blocking" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let ok: bool = provide { std.os.Libc, std.sys.SystemFs, std.sys.Process.Test, std.sys.SystemEnv } {
         let root: str = std.os.temp_dir("/tmp", "store-v2-link")?
         defer { std.os.remove_all(root) ?? () }
@@ -463,7 +463,7 @@ test "read_owner_info returns None for missing, empty, non-regular, or malformed
 }
 
 test "real SystemFs read_owner_info refuses a POSIX FIFO, symlink, and directory without blocking" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let ok: bool = provide { std.os.Libc, std.sys.SystemFs, std.sys.Process.Test, std.sys.SystemEnv } {
         let root: str = std.os.temp_dir("/tmp", "store-v2-owner")?
         defer { std.os.remove_all(root) ?? () }
@@ -490,7 +490,7 @@ test "real SystemFs read_owner_info refuses a POSIX FIFO, symlink, and directory
 }
 
 test "real SystemFs publish never truncates a hard-linked owner lock" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let ok: bool = provide { std.os.Libc, std.sys.SystemFs, std.sys.Process.Test, std.sys.SystemEnv } {
         let root = std.os.temp_dir(std.sys.temp_dir(), "store-v2-owner-lock-link")?
         defer { std.os.remove_all(root) ?? () }
@@ -516,7 +516,7 @@ test "real SystemFs publish never truncates a hard-linked owner lock" {
 }
 
 test "real SystemFs publish replaces a hard-linked owner sidecar without touching its peer" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let ok: bool = provide { std.os.Libc, std.sys.SystemFs, std.sys.Process.Test, std.sys.SystemEnv } {
         let root = std.os.temp_dir(std.sys.temp_dir(), "store-v2-owner-info-link")?
         defer { std.os.remove_all(root) ?? () }
@@ -541,7 +541,7 @@ test "real SystemFs publish replaces a hard-linked owner sidecar without touchin
 }
 
 test "real SystemFs publish replaces a symlinked owner sidecar and read_owner_info refuses a symlink" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let ok: bool = provide { std.os.Libc, std.sys.SystemFs, std.sys.Process.Test, std.sys.SystemEnv } {
         let root = std.os.temp_dir(std.sys.temp_dir(), "store-v2-owner-info-symlink")?
         defer { std.os.remove_all(root) ?? () }
@@ -571,7 +571,7 @@ test "real SystemFs publish replaces a symlinked owner sidecar and read_owner_in
 }
 
 test "real SystemFs publish stays best-effort when a directory occupies owner.info" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let ok: bool = provide { std.os.Libc, std.sys.SystemFs, std.sys.Process.Test, std.sys.SystemEnv } {
         let root = std.os.temp_dir(std.sys.temp_dir(), "store-v2-owner-info-dir")?
         defer { std.os.remove_all(root) ?? () }

@@ -680,6 +680,8 @@ priv fn spawn_child(mut child: std.sys.Child, cmd: std.sys.Command, stdin_mode: 
 priv fn spawn_in(mut pid: std.sys.SpawnPid, path: str, actions: std.sys.SpawnActions, group: SpawnGroup, argv: Vec<str>, envp: Vec<str>) -> i32 needs { std.sys.ProcSys } {
     if std.os.target() is .Windows { return std.os.ENOSYS };
     if std.os.target() is .Wasm { return std.os.ENOSYS };
+    // FreeBSD posix_spawn has no setsid flag. A new process group alone is not a detached session.
+    if std.os.target() is .FreeBsd && spawn_group_is_detached(group) { return std.os.ENOSYS };
     let acts: Option<std.sys.SpawnActions> = Option.Some(actions);
     let held: std.sys.WatchedSpawn = std.sys.WatchedSpawn.hold();
     defer std.sys.WatchedSpawn.release(move held);
@@ -836,7 +838,7 @@ priv fn stream_action(mut child: std.sys.Child, stream: std.sys.Stream, fd: i32)
 }
 
 /// `F_DUPFD_CLOEXEC`'s number on each POSIX host, for [[lift_above_stdio]]'s relocation.
-priv const F_DUPFD_CLOEXEC: i32 = if std.os.linux() { 1030 } else { 67 };
+priv const F_DUPFD_CLOEXEC: i32 = if std.os.target() is .FreeBsd { 17 } else if std.os.linux() { 1030 } else { 67 };
 
 /// Relocates a pipe descriptor below `3` to `>= 3` with `FD_CLOEXEC` set so `posix_spawn`'s
 /// `dup2(..., 0/1/2)` actions never self-dup (leaving `FD_CLOEXEC` set on Darwin) or clobber
@@ -873,7 +875,7 @@ priv fn pipe_into(mut ends: std.sys.PipeEnds, program: str) needs { std.os.Libc,
     if std.os.target() is .Wasm { fail std.sys.io_of(std.os.ENOSYS, program) };
     let pair: std.sys.PipePair = std.sys.PipePair { read: -1, write: -1 };
     let err: Option<std.os.Errno> = try {
-        if std.os.linux() {
+        if std.os.target() is .Linux | .FreeBsd {
             std.sys.ProcSys.pipe2(mut pair, std.os.O_CLOEXEC)?;
         } else {
             // Darwin only: the lock covers the pipe and both flags, so no child starts between.

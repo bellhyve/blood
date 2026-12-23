@@ -11,6 +11,8 @@ test "ERRNO_ROWS derives every name, code, and per-OS text from ERRNO_SPECS" {
             ERRNO_SPECS[i].windows
         } else if std.os.linux() {
             ERRNO_SPECS[i].linux
+        } else if std.os.freebsd() {
+            ERRNO_SPECS[i].freebsd
         } else {
             ERRNO_SPECS[i].macos
         }

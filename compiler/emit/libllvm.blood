@@ -186,10 +186,10 @@ priv fn libllvm_check_level(level: i32) fails { LlvmFault } {
 /// Whether `triple` targets a non-ELF object format (Windows COFF, Mach-O, or WebAssembly), where
 /// ELF per-symbol section splitting and `.init_array` structor rewrites must NEVER run. Stays pure
 /// (no `std.os.Argv` / env read) so `PoolTasks` workers can call it: a blank triple falls back to
-/// the compile-time host OS (`!std.os.linux()`), a supported triple checks `!pt.is_elf()`, and an
+/// the compile-time host OS, a supported triple checks `!pt.is_elf()`, and an
 /// unsupported non-blank triple fails closed as non-ELF.
 priv fn libllvm_is_non_elf_triple(triple: str) -> bool {
-    if triple.trim().len == 0u64 { return !std.os.linux() }
+    if triple.trim().len == 0u64 { return !(std.os.target() is .Linux | .FreeBsd) }
     match cc_parsed_target(triple) {
         Option.Some(pt) => !pt.is_elf()
         Option.None => true

@@ -225,14 +225,14 @@ test "pool worker_exit(true) flushes rt_buf caches without freeing BufCacheExt o
     assert slab_owned(s, table) && slab_listed(s, b, 0u64)
 }
 
-@target(os = "linux", os = "macos")
+@target(os = "linux", os = "macos", os = "freebsd")
 priv shareable extern service WorkerGuardQuery {
     fn get(attr: ThreadPtr, mut bytes: u64) -> i32 = "pthread_attr_getguardsize";
 }
 
 test "worker stacks request a pthread guard of at least 64 KiB" {
     assert WORKER_GUARD_BYTES >= 65536u64
-    if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     let storage = rt_alloc(THREAD_ATTR_BYTES)
     assert storage != 0u64
     defer rt_free(storage)
@@ -2617,7 +2617,7 @@ test "PoolTasks: a cold-pool fork still runs while the owner parks on a WaitFlag
 /// `u64` written in one aligned relaxed `atomic_store_at<u64>`. The source here ends at a `PROT_NONE`
 /// guard page, so any over-read past `env + pay` faults, and full words past `ceil(pay / 8) * 8` stay untouched.
 test "pool inline packet copy reads exactly pay bytes (1, 3, 5, 7, 13, 39) and nothing past either end" {
-    if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     let span: u64 = 65_536u64
     let base: u64 = provide { std.rt.RtSys } {
         std.rt.RtSys.mmap(0u64, span * 2u64, std.rt.PROT_READ | std.rt.PROT_WRITE,
@@ -2807,7 +2807,7 @@ priv fn pool_slot_rebuild_scenario() -> i32 {
 }
 
 test "pool_slot hint: a pool rebuilt at the same address never answers from the old pool's hint" {
-    if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     provide { A17WaitUnwindChild } {
         let pid: i32 = A17WaitUnwindChild.fork()
         assert pid >= 0
@@ -2944,7 +2944,7 @@ test "pool_slot hint: worker registration scrubs recycled tids so pool_slot and 
     assert std.rt.atomic_load_at<u64>(page + POOL_TIDS_OFF + 16u64, std.sync.Ordering.Acquire) == 0u64
     assert tls_get(TLS_POOL_SLOT_HINT) == 0u64 && tls_get(TLS_POOL_SLOT_PAGE) == 0u64
 
-    if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     provide { A17WaitUnwindChild } {
         let pid: i32 = A17WaitUnwindChild.fork()
         assert pid >= 0
@@ -3100,7 +3100,7 @@ test "OffPoolTasks worker with stale slot-0 tid returns POOL_SLOTS and never tou
     tls_set(TLS_POOL_SLOT_PAGE, saved_page)
     tls_set(TLS_POOL_SLOT_HINT, saved_hint)
 
-    if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     let _ = rt_sanitize_flags()
     let limit: u64 = std.rt.atomic_load_at<u64>(root_at(ROOT_POOL_LIMIT), std.sync.Ordering.Acquire)
     let cpus_w: u64 = cpu_count()
@@ -3217,7 +3217,7 @@ test "pool_scope_unlink unlinks non-LIFO nodes in place without dropping interme
     //   `"blood trap:"` report on stderr);
     // - modes 0, 3, 4, 5, 6, 7 (corrupt or cyclic `STATE_ACTIVE_SCOPE`) abort fatally via
     //   `exit_fatal(101)` (`code == 101`, bypassing `@export` recovery).
-    if std.os.target_os() == 0u8 || std.os.target_os() == 1u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         provide { std.os.Libc, std.r#test.TrapChild } {
             for mode in 0u64..8u64 {
                 let (status, msg): (i32, str) = std.r#test.child_report(|| {
@@ -3322,7 +3322,7 @@ priv fn sync02_fixed_pool(width: u64) -> u64 {
 }
 
 priv fn sync02_run_child(mode: u64) -> i32 needs { std.test.Asserts } fails { std.os.Errno } {
-    if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 { return 0i32 }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return 0i32 }
     assert (tls_get(TLS_FLAGS) & (POOL_WORKER_BIT | BLK_WORKER_BIT)) == 0u64
     provide { A17WaitUnwindChild } {
         let pid: i32 = A17WaitUnwindChild.fork()
@@ -3764,7 +3764,7 @@ priv fn sync02_inject_e2e_scenario() -> i32 needs { std.test.Asserts } {
 /// waiters, and `pool_forward_wake` forwards wakes only when stealable work remains (never waking
 /// slot 0 for foreign-tag jobs).
 test "SYNC-02: pool_wake_parked_mask prefers idle workers and pool_forward_wake respects work and root tags" {
-    if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     assert sync02_run_child(0u64)? == 0
 }
 
@@ -3772,7 +3772,7 @@ test "SYNC-02: pool_wake_parked_mask prefers idle workers and pool_forward_wake 
 /// clear (both `pool_park` and tag-collided `pool_park_ext`) forwards a wake to a parked idle
 /// worker while self-cleared and deep-parked exits do not.
 test "SYNC-02: pool_wait forwards externally cleared wake on exit without waking on self-clear or deep-park" {
-    if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     for mode: u64 in 1u64..5u64 {
         assert sync02_run_child(mode)? == 0
     }
@@ -3782,7 +3782,7 @@ test "SYNC-02: pool_wait forwards externally cleared wake on exit without waking
 /// job completes on a detached worker (never slot 0) both with an idle worker present and when the
 /// lower parked waiter exits `pool_wait` and immediately blocks on `WaitFlag`.
 test "SYNC-02: foreign pool_inject on 3-slot pool wakes idle worker and survives finishing waiter" {
-    if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     assert sync02_run_child(5u64)? == 0
 }
 
@@ -3850,7 +3850,7 @@ priv fn pool_done_unmapped_scenario(live: u64, cell: u64) -> i32 {
 }
 
 priv fn pool_done_unmapped_run_child(live: u64, cell: u64) -> i32 fails { std.os.Errno } {
-    if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 { return 0i32 }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return 0i32 }
     if (tls_get(TLS_FLAGS) & (POOL_WORKER_BIT | BLK_WORKER_BIT)) != 0u64 { return 76i32 }
     provide { A17WaitUnwindChild } {
         let pid: i32 = A17WaitUnwindChild.fork()
@@ -3887,7 +3887,7 @@ test "pool_done reads published pool page without mapping when ROOT_POOL_PAGE is
     std.rt.atomic_store_at<u64>(live, 2u64, std.sync.Ordering.SeqCst)
     pool_done_at(0u64, live)
     let after_zero: u64 = std.rt.atomic_load_at<u64>(live, std.sync.Ordering.SeqCst)
-    let child_rc: i32 = if std.os.target_os() == 0u8 || std.os.target_os() == 1u8 {
+    let child_rc: i32 = if std.os.target() is .Linux | .MacOs | .FreeBsd {
         try {
             pool_done_unmapped_run_child(live, cell)?
         } catch {
@@ -3997,7 +3997,7 @@ test "live_done_trap packs first trap without clobbering waiter tag and unblocks
     pool_wait(live, cell, 1u64)
 
     // Unfinished boxed join, DONE | TRAPPED_MARK boxed join, and unboxed join re-trap (exit 101).
-    if std.os.target_os() == 0u8 || std.os.target_os() == 1u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         std.rt.atomic_store_at<u64>(cell, 0u64, std.sync.Ordering.SeqCst)
         std.rt.atomic_store_at<u64>(live, tag | 1u64 | (TRAP_BOUNDS_CHECK.to_u64() << LIVE_TRAP_SHIFT), std.sync.Ordering.SeqCst)
         let rc_box: i32 = (try { pool_wait_trap_child(live, cell)? } catch { std.os.Errno { .. } => -1i32 })
@@ -4170,7 +4170,7 @@ test "pool_done_trap_at wakes CancelToken.wait on first trap before live reaches
     assert std.rt.atomic_load_at<u64>(mcancel, std.sync.Ordering.Acquire) == 0u64
     scope_meta_finish_at(mpage, mlive)
 
-    if std.os.target_os() >= 2u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     let status: i32 = provide { std.r#test.TrapChild } {
         std.r#test.run_child(|| -> () { pool_cancel_wake_child() })?
     }
@@ -5131,7 +5131,7 @@ priv fn h1_lock_scenario() -> i32 {
 const H1_CARRIERS: u64 = 17
 
 priv fn h1_run_child(mode: u64, width: u64) -> i32 fails { std.os.Errno } {
-    if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 { return 0i32 }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return 0i32 }
     assert (tls_get(TLS_FLAGS) & (POOL_WORKER_BIT | BLK_WORKER_BIT)) == 0u64
     provide { A17WaitUnwindChild } {
         let pid: i32 = A17WaitUnwindChild.fork()
@@ -5377,7 +5377,7 @@ priv fn r5_worker_abort_and_dead_child() {
 }
 
 test "R5 P1-2 & P1-3: pool_worker_abort_cleanup fallback and dead-slot mask inline fallback" {
-    if std.os.target_os() >= 2u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     let status: i32 = provide { std.r#test.TrapChild } {
         std.r#test.run_child(|| -> () { r5_worker_abort_and_dead_child() })?
     }
@@ -5402,7 +5402,7 @@ priv fn r5_scope_meta_parent_of(page: u64, live: u64) -> u64 {
 }
 
 test "R5 P1-4: forkless outer scope preserves same-export cancellation and trap ancestry without crossing export boundaries" {
-    if std.os.target_os() >= 2u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     let saved_depth: u64 = tls_get(std.sync.TLS_EXPORT_DEPTH)
     defer tls_set(std.sync.TLS_EXPORT_DEPTH, saved_depth)
     let page: u64 = pool_page()
@@ -5869,7 +5869,7 @@ priv fn r7_replacement_handshake_child() {
 }
 
 test "R6 P1-1: wake-only block_hint, recover ordering, stranded retire, and 2-job drains" {
-    if std.os.target_os() >= 2u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     let status: i32 = provide { std.r#test.TrapChild } {
         std.r#test.run_child(|| -> () { r6_worker_abort_and_fallback_child() })?
     }
@@ -5877,7 +5877,7 @@ test "R6 P1-1: wake-only block_hint, recover ordering, stranded retire, and 2-jo
 }
 
 test "R7 P1-2: wake-only abort cleanup arms the unused slot or bounded replacement for a 2-way handshake" {
-    if std.os.target_os() >= 2u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     let status: i32 = provide { std.r#test.TrapChild } {
         std.r#test.run_child(|| -> () { r7_replacement_handshake_child() })?
     }
@@ -5927,7 +5927,7 @@ priv fn r6_nest_forkless(rem: u64, page: u64, outer_tok: std.tasks.CancelToken) 
 }
 
 test "R6 P1-2: scope_meta_find_parent_locked links 66 nested forkless same-export ancestors outermost-first" {
-    if std.os.target_os() >= 2u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     let saved_depth: u64 = tls_get(std.sync.TLS_EXPORT_DEPTH)
     defer tls_set(std.sync.TLS_EXPORT_DEPTH, saved_depth)
     let page: u64 = pool_page()
@@ -6287,7 +6287,7 @@ priv fn r8_retirement_quiescence_and_handoff_child() {
 }
 
 test "R8: retiring guard blocks quiescence, serialized claim skips live workers, spilled retire, handoff, and pool_width" {
-    if std.os.target_os() >= 2u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     let status: i32 = provide { std.r#test.TrapChild } {
         std.r#test.run_child(|| -> () { r8_retirement_quiescence_and_handoff_child() })?
     }
@@ -6522,7 +6522,7 @@ priv fn r9_rollback_and_per_job_recovery_child() {
 }
 
 test "R9: rollback lock, competing shrink, repeated rollback trap, per-job recovery, and spawn-free inject/drain" {
-    if std.os.target_os() >= 2u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     let status: i32 = provide { std.r#test.TrapChild } {
         std.r#test.run_child(|| -> () { r9_rollback_and_per_job_recovery_child() })?
     }
@@ -6675,7 +6675,7 @@ priv fn r10_pending_respawn_accounting_child() {
 }
 
 test "R10: pending respawn width commits once on publish and clears on shrink" {
-    if std.os.target_os() >= 2u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     let status: i32 = provide { std.r#test.TrapChild } {
         std.r#test.run_child(|| -> () { r10_pending_respawn_accounting_child() })?
     }
@@ -6713,7 +6713,7 @@ priv fn pr2937_sibling_join_scenario() -> i32 {
 }
 
 test "PR #2937 P0 #3: same-scope sibling join never deadlocks at width 1 (inline and spilled)" {
-    if std.os.target_os() >= 2 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     assert (tls_get(TLS_FLAGS) & (POOL_WORKER_BIT | BLK_WORKER_BIT)) == 0
     provide { A17WaitUnwindChild } {
         let pid: i32 = A17WaitUnwindChild.fork()
@@ -6789,7 +6789,7 @@ priv fn pr2937_sibling_join_saturated_child() -> i32 {
 }
 
 test "PR #2937 P0-1: same-scope sibling join never deadlocks when carriers are full (target 1, cap 2)" {
-    if std.os.target_os() >= 2 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     assert (tls_get(TLS_FLAGS) & (POOL_WORKER_BIT | BLK_WORKER_BIT)) == 0
     provide { A17WaitUnwindChild } {
         let pid: i32 = A17WaitUnwindChild.fork()
@@ -7099,7 +7099,7 @@ priv fn pr2937_exit_blocking_child() -> i32 {
 }
 
 test "PR #2937 P1 #8: exit_blocking enforces ownership, state, generation, and page identity" {
-    if std.os.target_os() >= 2 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     assert (tls_get(TLS_FLAGS) & (POOL_WORKER_BIT | BLK_WORKER_BIT)) == 0
     provide { A17WaitUnwindChild } {
         let pid: i32 = A17WaitUnwindChild.fork()
@@ -7165,7 +7165,7 @@ priv fn pr2937_no_spawn_storm_child() -> i32 {
 }
 
 test "PR #2937 P1 #1: width-1 CPU burst does not spawn-storm carriers" {
-    if std.os.target_os() >= 2 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     assert (tls_get(TLS_FLAGS) & (POOL_WORKER_BIT | BLK_WORKER_BIT)) == 0
     provide { A17WaitUnwindChild } {
         let pid: i32 = A17WaitUnwindChild.fork()
@@ -7333,7 +7333,7 @@ priv fn retakep_run_child(mode: i32) -> i32 needs { A17WaitUnwindChild } {
 }
 
 test "PR #4562 P1: sustained CPU-bound PoolTasks jobs never overshoot pool_width while enter_blocking still hands off P" {
-    if std.os.target_os() >= 2 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     assert (tls_get(TLS_FLAGS) & (POOL_WORKER_BIT | BLK_WORKER_BIT)) == 0
     for mode: i32 in [1i32, 2i32, 3i32] {
         provide { A17WaitUnwindChild } {
@@ -7644,7 +7644,7 @@ priv fn pr2937_meta_lock_child() -> i32 {
 }
 
 test "PR #2937 P0-2: contended scope metadata lock during unwind never spawns a carrier" {
-    if std.os.target_os() >= 2 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     assert (tls_get(TLS_FLAGS) & (POOL_WORKER_BIT | BLK_WORKER_BIT)) == 0
     provide { A17WaitUnwindChild } {
         let pid: i32 = A17WaitUnwindChild.fork()
@@ -7730,7 +7730,7 @@ priv fn pr2937_deferred_blocking_child() -> i32 {
 }
 
 test "PR #2937 P0-6: deferred blocking spawn starts once budget frees" {
-    if std.os.target_os() >= 2 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     assert (tls_get(TLS_FLAGS) & (POOL_WORKER_BIT | BLK_WORKER_BIT)) == 0
     provide { A17WaitUnwindChild } {
         let pid: i32 = A17WaitUnwindChild.fork()
@@ -7809,7 +7809,7 @@ priv fn pr2937_rescue_child() -> i32 {
 }
 
 test "PR #2937 rescue thread completes unwoken queued work and is joined before its budget is released" {
-    if std.os.target_os() >= 2 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     assert (tls_get(TLS_FLAGS) & (POOL_WORKER_BIT | BLK_WORKER_BIT)) == 0
     provide { A17WaitUnwindChild } {
         let pid: i32 = A17WaitUnwindChild.fork()
@@ -7882,7 +7882,7 @@ priv fn pr2937_replace_eagain_child() -> i32 {
 }
 
 test "PR #2937 P1-1: a transiently failed last-worker replacement backs off and is retried" {
-    if std.os.target_os() >= 2 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     assert (tls_get(TLS_FLAGS) & (POOL_WORKER_BIT | BLK_WORKER_BIT)) == 0
     provide { A17WaitUnwindChild } {
         let pid: i32 = A17WaitUnwindChild.fork()
@@ -8033,7 +8033,7 @@ priv fn pr2937_interior_claim_child() -> i32 {
 }
 
 test "PR #2937 P0-1: interior claim of an exact boxed task across own deque, peer deque and injector" {
-    if std.os.target_os() >= 2 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     assert (tls_get(TLS_FLAGS) & (POOL_WORKER_BIT | BLK_WORKER_BIT)) == 0
     provide { A17WaitUnwindChild } {
         let pid: i32 = A17WaitUnwindChild.fork()
@@ -8100,7 +8100,7 @@ priv fn pr2937_nested_abc(started: u64) -> u64 needs { std.tasks.Tasks } {
 }
 
 test "PR #2937 P0-1: nested a, b, c joining b first never deadlocks at cap 2" {
-    if std.os.target_os() >= 2 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     assert (tls_get(TLS_FLAGS) & (POOL_WORKER_BIT | BLK_WORKER_BIT)) == 0
     provide { A17WaitUnwindChild } {
         let pid: i32 = A17WaitUnwindChild.fork()
@@ -8123,7 +8123,7 @@ test "PR #2937 P0-1: nested a, b, c joining b first never deadlocks at cap 2" {
 }
 
 test "PR #2937 R2: dirty unlock, retire gen guard, budget wakes, retry slice, backoff recovery, unwind lock" {
-    if std.os.target_os() >= 2 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     assert (tls_get(TLS_FLAGS) & (POOL_WORKER_BIT | BLK_WORKER_BIT)) == 0
     provide { A17WaitUnwindChild } {
         let pid: i32 = A17WaitUnwindChild.fork()
@@ -8146,7 +8146,7 @@ test "PR #2937 R2: dirty unlock, retire gen guard, budget wakes, retry slice, ba
 }
 
 test "PR #2937 P0 #5: worker recover and abort cleanup release P and wake parked live carriers on wake trap" {
-    if std.os.target_os() >= 2 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     assert (tls_get(TLS_FLAGS) & (POOL_WORKER_BIT | BLK_WORKER_BIT)) == 0
     provide { A17WaitUnwindChild } {
         let pid: i32 = A17WaitUnwindChild.fork()
@@ -8375,7 +8375,7 @@ priv fn pr2937_r4_invariants_child() -> i32 {
 }
 
 test "PR #2937 round 4: stamp mask, deep exact joins, tombstone unwind, wait slices, rescue deadline, budget cap, retired ring" {
-    if std.os.target_os() >= 2 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     assert (tls_get(TLS_FLAGS) & (POOL_WORKER_BIT | BLK_WORKER_BIT)) == 0
     provide { A17WaitUnwindChild } {
         let pid: i32 = A17WaitUnwindChild.fork()
@@ -8436,7 +8436,7 @@ priv fn pr2937_r4_replace_budget_child() -> i32 {
 }
 
 test "PR #2937 round 4 P1-4: a replacement refused for budget is retried once the unit comes back" {
-    if std.os.target_os() >= 2 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     assert (tls_get(TLS_FLAGS) & (POOL_WORKER_BIT | BLK_WORKER_BIT)) == 0
     provide { A17WaitUnwindChild } {
         let pid: i32 = A17WaitUnwindChild.fork()
@@ -8506,7 +8506,7 @@ priv fn pr2937_r4_rescue_child() -> i32 {
 }
 
 test "PR #2937 round 4 P0-3/P0-6: rescue keeps an armed deadline for unwoken work; reaping transfers units" {
-    if std.os.target_os() >= 2 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     assert (tls_get(TLS_FLAGS) & (POOL_WORKER_BIT | BLK_WORKER_BIT)) == 0
     provide { A17WaitUnwindChild } {
         let pid: i32 = A17WaitUnwindChild.fork()
@@ -8674,7 +8674,7 @@ priv fn pr2937_r6_invariants_child() -> i32 {
 }
 
 test "PR #2937 round 6: IoSlot-ready exact joins, capped wait past tombstones, wait slices, replacement epoch, lock-free stranded abort" {
-    if std.os.target_os() >= 2 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     assert (tls_get(TLS_FLAGS) & (POOL_WORKER_BIT | BLK_WORKER_BIT)) == 0
     provide { A17WaitUnwindChild } {
         let pid: i32 = A17WaitUnwindChild.fork()
@@ -8768,7 +8768,7 @@ priv fn pr2937_r6_budget_child(budget: u64) -> i32 {
 }
 
 test "PR #2937 round 6: at budgets 2 and 3 a blocking fork always has an executor" {
-    if std.os.target_os() >= 2 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     assert (tls_get(TLS_FLAGS) & (POOL_WORKER_BIT | BLK_WORKER_BIT)) == 0
     for budget: u64 in 2..4 {
         provide { A17WaitUnwindChild } {
@@ -8968,7 +8968,7 @@ priv fn pr2937_r8_idle_retry_child() -> i32 {
 }
 
 test "PR #2937 round 8: due blocking retries, stale creators, idle-page slices, dead-slot takeover, busy-worker forks, idle-page retry" {
-    if std.os.target_os() >= 2 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     assert (tls_get(TLS_FLAGS) & (POOL_WORKER_BIT | BLK_WORKER_BIT)) == 0
     for mode: u64 in 0..3 {
         provide { A17WaitUnwindChild } {
@@ -9101,7 +9101,7 @@ priv fn pr2937_r9_starting_worker_child() -> i32 {
 }
 
 test "PR #2937 round 9: recycled-slot booting, dead-slot rescue wake, starting-worker slices" {
-    if std.os.target_os() >= 2 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     assert (tls_get(TLS_FLAGS) & (POOL_WORKER_BIT | BLK_WORKER_BIT)) == 0
     for mode: u64 in 0..2 {
         provide { A17WaitUnwindChild } {
@@ -9231,7 +9231,7 @@ priv fn pr2937_r10_timed_park_child() -> i32 {
 }
 
 test "PR #2937 round 10: recycled-slot trap rollback, blocking-only slice snapshot, timed-park deadline" {
-    if std.os.target_os() >= 2 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     assert (tls_get(TLS_FLAGS) & (POOL_WORKER_BIT | BLK_WORKER_BIT)) == 0
     for mode: u64 in 0..3 {
         provide { A17WaitUnwindChild } {
@@ -9265,7 +9265,7 @@ test "PR #2937 round 10: recycled-slot trap rollback, blocking-only slice snapsh
 /// Regression (PR #2937 round 11): an inline blocking job whose node cannot be allocated comes back
 /// `false` from behind the trap firewall with `live` untouched, for the caller to retire once.
 test "PR #2937 round 11: a refused inline blocking node leaves live untouched" {
-    if std.os.target_os() >= 2 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     let live = r5_zero_buf(8)
     std.rt.atomic_store_at<u64>(live, 1, std.sync.Ordering.SeqCst)
     assert !blocking_run_inline(live, 0, 0, 0xFFFF_FFFF_FFFF_FFFF) && pr2937_ld(live) == 1
@@ -9275,7 +9275,7 @@ test "PR #2937 round 11: a refused inline blocking node leaves live untouched" {
 /// admission and comes back `.OutOfMemory` with `live` untouched, for the caller to retire once
 /// (a trap there takes the job off `live` itself before re-raising).
 test "PR #2937 round 12: a refused blocking fork node leaves live untouched" {
-    if std.os.target_os() >= 2 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     let live = r5_zero_buf(8)
     std.rt.atomic_store_at<u64>(live, 1, std.sync.Ordering.SeqCst)
     let oom: bool = match blocking_fork(live, 0, 0, 0xFFFF_FFFF_FFFF_FFFF) {
@@ -9493,7 +9493,7 @@ priv fn pool_fork_trap_case_child(
 /// buffers, and never leave `STAMP_WRITING` dirty (or block `scope_unwind_wait` beside a peer in
 /// `enter_blocking`/`park_point`), while null allocations leave `live` and the slot stamp untouched.
 test "pool_fork and pool_inject_on: trap firewall, spill-before-STAMP_WRITING, and no-hint inject lock" {
-    if std.os.target_os() >= 2u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     assert (tls_get(TLS_FLAGS) & (POOL_WORKER_BIT | BLK_WORKER_BIT)) == 0u64
     let shm_bytes: u64 = POOL_PAGE_BYTES + 16384u64 + 81920u64
     let shm: u64 = provide { std.rt.RtSys } {
@@ -10376,7 +10376,7 @@ priv fn spawn_room_burst_scenario(width: u64) -> i32 {
 }
 
 priv fn spawn_room_burst_run_child(width: u64) -> i32 fails { std.os.Errno } {
-    if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 { return 0i32 }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return 0i32 }
     assert (tls_get(TLS_FLAGS) & (POOL_WORKER_BIT | BLK_WORKER_BIT)) == 0u64
     provide { A17WaitUnwindChild } {
         let pid: i32 = A17WaitUnwindChild.fork()
@@ -10621,7 +10621,7 @@ priv fn r06_nested_rt_try_run_locks_child() {
 }
 
 test "nested rt_try_run preserves outer runtime locks and pool_inject drops INJ_LOCK during ring alloc" {
-    if std.os.target_os() >= 2u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     provide { std.os.Libc, std.r#test.TrapChild } {
         let (status, msg) = std.r#test.child_report(|| { r06_nested_rt_try_run_locks_child() })?
         std.r#test.assert_msg(pool_fork_trap_ok(status), "status=${status} msg=${msg}")
@@ -10642,7 +10642,7 @@ test "pool_win_take_start consumes and frees host-allocated start record" {
 }
 
 test "pool_start_commit_with restores POOL_IDLE and clears slot-0 ring on init trap" {
-    if std.os.target_os() >= 2u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     let shm_bytes: u64 = POOL_PAGE_BYTES + 4096u64
     let shm: u64 = provide { std.rt.RtSys } {
         std.rt.RtSys.mmap(
@@ -10826,7 +10826,7 @@ priv fn spawn_lock_no_hint_child() -> i32 needs { A17WaitUnwindChild } {
 }
 
 test "contended POOL_SPAWN_LOCK and SCOPE_META_LOCK keep waiter P token and do not flag dirty" {
-    if std.os.target_os() >= 2 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     assert (tls_get(TLS_FLAGS) & (POOL_WORKER_BIT | BLK_WORKER_BIT)) == 0
     provide { A17WaitUnwindChild } {
         let pid: i32 = A17WaitUnwindChild.fork()
@@ -10911,7 +10911,7 @@ test "cpu_max_parse, keepalive encoding, and pool_apply_ctl_target clamping" {
     assert pool_rescue_budget_has_room(0u64, 64u64)
     assert !pool_rescue_budget_has_room(4u64, 4u64) && !pool_rescue_budget_has_room(5u64, 5u64)
     assert pool_rescue_budget_has_room(6u64, 4u64) && !pool_rescue_budget_has_room(std.u64.MAX, std.u64.MAX)
-    if std.os.target_os() < 3u8 {
+    if !(std.os.target() is .Wasm) {
         assert pool_initial_want(4u64, 0u64, 1u64, 4u64, pool_cap_for_budget(4u64)) == 4u64
         assert pool_initial_want(4u64, 0u64, 1u64, 5u64, pool_cap_for_budget(5u64)) == 4u64
         assert pool_initial_want(4u64, 0u64, 1u64, 6u64, pool_cap_for_budget(6u64)) == 1u64
@@ -10921,7 +10921,7 @@ test "cpu_max_parse, keepalive encoding, and pool_apply_ctl_target clamping" {
     }
     // pool_start_init_body honors a pre-existing tighter BLK_BUDGET_OFF when deciding quota narrowing.
     let saved_lim: u64 = std.rt.atomic_load_at<u64>(root_at(ROOT_POOL_LIMIT), std.sync.Ordering.Acquire)
-    if saved_lim == 0u64 && std.os.target_os() < 3u8 {
+    if saved_lim == 0u64 && !(std.os.target() is .Wasm) {
         let sp: u64 = r5_zero_buf(POOL_PAGE_BYTES)
         let out_b: u64 = r5_zero_buf(32u64)
         defer {
@@ -10968,7 +10968,7 @@ test "cpu_max_parse, keepalive encoding, and pool_apply_ctl_target clamping" {
 
     // Isolated child: on a host with >= 2 CPUs, starting a pool narrowed to target=1 below
     // base_target=2 lets pool_width() launch the rescue/Clotmon thread without spawning a carrier.
-    if std.os.target_os() < 2u8 && cpu_count() >= 2u64 {
+    if (std.os.target() is .Linux | .MacOs | .FreeBsd) && cpu_count() >= 2u64 {
         provide { std.os.Libc, std.r#test.TrapChild } {
             let (st, _msg) = std.r#test.child_report(|| {
                 let p: u64 = r5_zero_buf(POOL_PAGE_BYTES)
@@ -11113,7 +11113,7 @@ test "b1024 overflow chunks: layout, bitmasks, multi-chunk P-token, and dead-slo
 }
 
 test "b1024 live elastic blocking scales past 64 concurrent blocked carriers" {
-    if std.os.target_os() >= 3u8 { return () }
+    if std.os.target() is .Wasm { return () }
     if pool_carrier_limit() < 97u64 { return () }
     let n: u64 = 96u64
     let arrived = std.sync.Atomic.new<u64>(0u64)
@@ -11150,7 +11150,7 @@ test "b1024 live elastic blocking scales past 64 concurrent blocked carriers" {
 }
 
 test "b1024 unwind_pool_quiesced rejects cross-chunk wake-and-park relay and ABA via wake epoch" {
-    if std.os.target_os() >= 3u8 || std.perf.steps() != 0u64 { return () }
+    if std.os.target() is .Wasm || std.perf.steps() != 0u64 { return () }
     assert POOL_UNWINDING_OFF == POOL_CHUNKS_OFF + POOL_MAX_CHUNKS * 8u64
     assert (POOL_UNWINDING_OFF & 127u64) == 0u64
     assert POOL_WAKE_EPOCH_OFF == POOL_UNWINDING_OFF + 8u64
@@ -11253,7 +11253,7 @@ test "b1024 unwind_pool_quiesced rejects cross-chunk wake-and-park relay and ABA
 }
 
 test "b1024 pool_chunk_map_commit produces page-aligned zeroed chunks and adopts partial publication" {
-    if std.os.target_os() >= 3u8 || std.perf.steps() != 0u64 { return () }
+    if std.os.target() is .Wasm || std.perf.steps() != 0u64 { return () }
     assert !pool_chunk_map_commit(0u64, 1u64)
     let page: u64 = unwind_zero_buf(POOL_PAGE_BYTES)
     defer rt_free(page)
@@ -11330,7 +11330,7 @@ priv fn b2568_pool_hook_child() -> i32 {
 }
 
 test "b2568: POOL_HOOK_OFF layout, pool_page install, pool_start preservation, and zero-hook/straddle no-ops" {
-    if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.perf.steps() != 0u64 { return () }
     assert POOL_HOOK_OFF == 47104u64
     assert (POOL_HOOK_OFF & 127u64) == 0u64
     assert POOL_HOOK_OFF >= POOL_UNWINDING_OFF + 128u64

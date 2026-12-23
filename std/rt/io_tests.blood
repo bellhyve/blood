@@ -94,7 +94,7 @@ test "diag_location treats the null site and a compact odd tag as unlocated with
 
 test "diag_location reads a record's 4-byte fields without touching the byte past its end" {
     // The probe maps two pages and guards the second, so it runs only where `mmap`/    // `mprotect` exist and a stderr write can lose its page.
-    if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let base: u64 = provide { std.rt.RtSys } {
         std.rt.RtSys.mmap(0u64, RT_IO_PROBE_SPAN * 2u64, std.rt.PROT_READ | std.rt.PROT_WRITE,
             std.rt.MAP_PRIVATE | std.rt.MAP_ANON, -1i32, 0u64)

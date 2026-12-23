@@ -1362,11 +1362,11 @@ priv fn tcm_lock_in_mode_error(lock_path: str, retry_denied_on_delete_pending: b
 }
 
 priv extern service TcmPosixCwd {
-    @target(os = "linux", os = "macos") fn chdir(dir: str) -> i32 fails { std.os.Errno } = "chdir";
+    @target(os = "linux", os = "macos", os = "freebsd") fn chdir(dir: str) -> i32 fails { std.os.Errno } = "chdir";
 }
 
 priv extern service TcmFifo {
-    @target(os = "linux", os = "macos") fn mkfifo(path: str, mode: u32) -> i32 fails { std.os.Errno } = "mkfifo";
+    @target(os = "linux", os = "macos", os = "freebsd") fn mkfifo(path: str, mode: u32) -> i32 fails { std.os.Errno } = "mkfifo";
 }
 
 test "tc_ensure_real_dir rejects symlink, dangling symlink, and non-directory paths" {

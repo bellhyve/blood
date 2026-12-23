@@ -8,7 +8,7 @@ fn r12_close(fd: i32) needs { std.os.Libc } {
 }
 
 test "r12 unowned Host.write reports owns_out_fd and fails bounded on sticky resume_err" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let ok: bool = provide { HostSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys } {
         let pf = std.sys.PipePair { read: -1i32, write: -1i32 }
         let other = std.sys.PipePair { read: -1i32, write: -1i32 }
@@ -46,7 +46,7 @@ test "r12 unowned Host.write reports owns_out_fd and fails bounded on sticky res
 }
 
 test "r12 Host.show returns false when inline shrink set_inline_rows fails" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let ok: bool = provide { HostSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys, std.mem.Arena } {
         let pf = std.sys.PipePair { read: -1i32, write: -1i32 }
         if !(try std.sys.ProcSys.pipe(mut pf)).is_ok() {
@@ -71,7 +71,7 @@ test "r12 Host.show returns false when inline shrink set_inline_rows fails" {
 }
 
 test "r12 wait on unrelated pipe does not steal resumed event from owned PTY" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let ok: bool = provide { HostSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys } {
         let pair: Result<(i32, str), std.os.Errno> = try { Result.Ok(tty_open_pty_master_and_path()?) } catch { e => Result.Err(e) }
         match move pair {
@@ -113,7 +113,7 @@ test "r12 wait on unrelated pipe does not steal resumed event from owned PTY" {
 }
 
 test "r12 owned Host.read_from on pipe retains resumed wakeup" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let ok: bool = provide { HostSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys } {
         let pair: Result<(i32, str), std.os.Errno> = try { Result.Ok(tty_open_pty_master_and_path()?) } catch { e => Result.Err(e) }
         match move pair {
@@ -152,7 +152,7 @@ test "r12 owned Host.read_from on pipe retains resumed wakeup" {
 }
 
 test "r12 unowned Host.write exits bounded poll loop when resume fails concurrently" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let ok: bool = provide { HostSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys, std.tasks.Tasks = std.tasks.PoolTasks } {
         // Matches tty_tests.blood:323: avoids deadlocking on a 1-thread executor.
         if std.tasks.Tasks.width() < 2 { return }
@@ -198,7 +198,7 @@ test "r12 unowned Host.write exits bounded poll loop when resume fails concurren
 }
 
 test "r12 borrowed host sharing only owned out_fd does not steal resumed wakeup" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let ok: bool = provide { HostSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys } {
         let pair: Result<(i32, str), std.os.Errno> = try { Result.Ok(tty_open_pty_master_and_path()?) } catch { e => Result.Err(e) }
         match move pair {
@@ -240,7 +240,7 @@ test "r12 borrowed host sharing only owned out_fd does not steal resumed wakeup"
 }
 
 test "r13 split-descriptor owner with pipe output and distinct pipe input receives WAIT_RESUMED" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let ok: bool = provide { HostSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys } {
         let pair: Result<(i32, str), std.os.Errno> = try { Result.Ok(tty_open_pty_master_and_path()?) } catch { e => Result.Err(e) }
         match move pair {

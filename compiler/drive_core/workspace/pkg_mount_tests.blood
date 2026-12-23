@@ -26,7 +26,7 @@ priv fn pm_test_symlink(parent: str, target: str, name: str) needs { std.os.Libc
 
 /// POSIX `mkfifo`, to plant a special-file root a package walk must refuse without blocking.
 priv extern service PkgMountFifo {
-    @target(os: "linux", os: "macos") fn mkfifo(path: str, mode: u32) -> i32 fails { std.os.Errno } = "mkfifo";
+    @target(os: "linux", os: "macos", os: "freebsd") fn mkfifo(path: str, mode: u32) -> i32 fails { std.os.Errno } = "mkfifo";
 }
 
 priv fn pm_test_rejects(path: str, needle: str) -> bool needs { std.os.Libc } {

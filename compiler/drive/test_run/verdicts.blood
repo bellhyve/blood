@@ -249,7 +249,7 @@ fn k2_cc_exec_follow(path: str) -> bool needs { std.os.Libc } {
         (try std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path))).ok()
     } else { return false }
     if !(st.kind is .File) || st.len == 0 || (st.mode & 73u16) == 0u16 { return false }
-    if std.os.target_os() >= 2u8 { return true }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return true }
     let cwd = std.os.DirFd.from_raw(std.os.AT_FDCWD)
     defer { let _: i32 = std.os.DirFd.into_raw(move cwd) }
     let raw = std.bytes.of_str(path)

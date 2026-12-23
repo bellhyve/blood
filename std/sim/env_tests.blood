@@ -614,7 +614,7 @@ test "TapeCtrl.record_sometimes is a no-op outside an open_gen runner" {
 }
 
 test "Env.open_gen refuses Env.seed, TapeCtrl.seed, load, and load_strict while active" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.test.TrapChild } {
         std.test.expect_trap_msg("assertion_failed", || {
             let h = std.gen.open(std.gen.State { tape: std.tape.fresh(0), events: [] })
@@ -660,7 +660,7 @@ test "Env.open_gen refuses Env.seed, TapeCtrl.seed, load, and load_strict while 
 }
 
 test "TapeCtrl traps on seed, load_tape, and pick while a tape is taken" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.test.TrapChild } {
         std.test.expect_trap_msg("assertion_failed", || {
             provide { SimTapeStore } {
@@ -685,7 +685,7 @@ test "TapeCtrl traps on seed, load_tape, and pick while a tape is taken" {
 }
 
 test "TapeCtrl traps on put_tape without take_tape and load_tape while runner_owned" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.test.TrapChild } {
         std.test.expect_trap_msg("assertion_failed", || {
             provide { SimTapeStore } {
@@ -705,7 +705,7 @@ test "TapeCtrl traps on put_tape without take_tape and load_tape while runner_ow
 }
 
 test "Env.close_gen traps when a lease from another SimTapeStore is closed inside a nested store" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.test.TrapChild } {
         // Matching gen_token with a mismatched lease_id: closing lease_a inside store B must trap.
         std.test.expect_trap_msg("assertion_failed", || {
@@ -751,7 +751,7 @@ test "Env.close_gen traps when a lease from another SimTapeStore is closed insid
 }
 
 test "Env.close_gen traps when a lease is returned to a different std.Gen instance" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.test.TrapChild } {
         // Matching lease_id in store B with a mismatched gen_token: closing into Memory(h_a) must trap.
         std.test.expect_trap_msg("assertion_failed", || {
@@ -833,7 +833,7 @@ test "nested SimTapeStore Gen leases close in LIFO order and restore both tapes"
 }
 
 test "Env.close_gen traps when called inside the FromTape provide scope" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.test.TrapChild } {
         std.test.expect_trap_msg("assertion_failed", || {
             let h = std.gen.open(std.gen.State { tape: std.tape.fresh(0), events: [] })

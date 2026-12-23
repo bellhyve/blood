@@ -392,6 +392,17 @@ test "FfiSpec decodes windows link inputs and pkg_native_link selects them only 
         assert mac.libs == ["commonlib"] && mac.frameworks == ["AppKit"] && mac.c_sources.len() == 0
     }
 }
+test "pkg_native_link selects freebsd link inputs only on FreeBSD targets" {
+    provide { std.os.Libc } {
+        let d = mem_files()
+        disk_replace(mut d, "repo/package.blood", std.bytes.of_str("Package {\n  name: \"bsdapp\"\n  ffi: .Some { value: Ffi {\n    symbols: [\"bsd_*\"]\n    common: Link { libs: [\"commonlib\"] }\n    linux: Link { libs: [\"rt\"] }\n    freebsd: Link { c_sources: [\"pty.c\"], libs: [\"util\"] }\n  } }\n}\n"))?
+        disk_replace(mut d, "repo/main.blood", std.bytes.of_str("namespace bsdapp;\nfn main() { () }\n"))?
+        let bsd = pkg_native_link(mut d, "repo", "main.blood", "x86_64-unknown-freebsd")?
+        assert bsd.libs == ["commonlib", "util"] && bsd.c_sources == ["repo/pty.c"]
+        let lin = pkg_native_link(mut d, "repo", "main.blood", "linux-x64")?
+        assert lin.libs == ["commonlib", "rt"] && lin.c_sources.len() == 0
+    }
+}
 
 fn mt_find_compiler_plan(plans: Vec<ManifestPlan>) -> Option<ManifestPlan> {
     let found = for i in 0..plans.len() {

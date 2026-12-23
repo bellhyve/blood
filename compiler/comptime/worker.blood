@@ -32,7 +32,7 @@ priv const WORKER_READY_FD: i32 = 5i32
 priv const WORKER_FIRST_FREE_FD: i32 = 6i32
 /// Bump whenever the positional `bind.Pack` layout of worker frames or `WireTable`/`WireVariant` changes.
 priv const WORKER_PROTOCOL_VERSION: u32 = 7u32
-priv const WORKER_F_DUPFD_CLOEXEC: i32 = if std.os.linux() { 1030i32 } else { 67i32 }
+priv const WORKER_F_DUPFD_CLOEXEC: i32 = if std.os.target() is .FreeBsd { 17i32 } else if std.os.linux() { 1030i32 } else { 67i32 }
 priv const WORKER_READY_BYTE: u8 = 82u8 // 'R'
 priv const WORKER_MAX_ALIGN: u64 = 4096u64
 
@@ -107,7 +107,7 @@ pub const WORKER_RECYCLED: str = "worker recycled"
 /// The private directory holding the worker's endpoints and its `libs` cache: `/tmp/blood-comptime-$uid`
 /// on POSIX, `%TEMP%\blood-comptime` on Windows (`blood.dev.private_worker_dir`).
 priv fn wk_dir() -> str needs { std.os.Libc } fails { WorkerFault } {
-    if std.os.target() is std.os.Os.Wasm { fail WorkerFault.Unsupported("comptime worker requires Linux, macOS or Windows") }
+    if std.os.target() is .Wasm { fail WorkerFault.Unsupported("comptime worker requires a native host") }
     try { blood.dev.private_worker_dir("blood-comptime")? } catch { blood.dev.Fallback { reason } => fail WorkerFault.Io(reason) }
 }
 
@@ -154,7 +154,7 @@ pub fn worker_exe_key(exe: str) -> str needs { std.sys.Fs } fails { WorkerFault 
 /// (`wk_win_endpoint`).
 priv fn wk_endpoint_for_key(short: str) -> str needs { std.os.Libc, std.sys.Fs } fails { WorkerFault } {
     if std.os.target() == std.os.Os.Windows { return wk_win_endpoint(short)? }
-    if std.os.target() is std.os.Os.Windows | std.os.Os.Wasm { fail WorkerFault.Unsupported("comptime worker requires Linux, macOS or Windows") }
+    if std.os.target() is .Wasm { fail WorkerFault.Unsupported("comptime worker requires a native host") }
     let dir = wk_dir()?
     let path = "$dir/$short"
     if path.len() > std.os.UNIX_PATH_MAX { fail WorkerFault.Invalid("worker socket path exceeds UNIX_PATH_MAX") }
@@ -365,7 +365,7 @@ pub fn worker_main(args: Vec<str>) -> u8 {
 
 priv fn wk_unix_addr(path: str) -> (WkUnixAddr, u32) {
     let addr = WkUnixAddr { bytes: [0u8; 110] }
-    if std.os.target() == std.os.Os.MacOs {
+    if std.os.target() is .MacOs | .FreeBsd {
         addr.bytes[0] = (3u64 + path.len()).to_u8()
         addr.bytes[1] = std.os.AF_UNIX.to_u8()
     } else {
@@ -378,12 +378,12 @@ priv fn wk_unix_addr(path: str) -> (WkUnixAddr, u32) {
 
 priv fn wk_connect_retryable(endpoint: str, code: i32) -> bool needs { std.os.Libc, std.sys.Fs } {
     code == std.os.EAGAIN
-        || (std.os.target() == std.os.Os.MacOs && code == std.os.ECONNREFUSED && wk_is_alive(endpoint, true, false))
+        || ((std.os.target() is .MacOs | .FreeBsd) && code == std.os.ECONNREFUSED && wk_is_alive(endpoint, true, false))
 }
 
 /// Nonblocking AF_UNIX stream connect bounded by `deadline_ns`. Sets `FD_CLOEXEC`, `O_NONBLOCK`,
 /// and (on Darwin) `SO_NOSIGPIPE` before calling `connect(2)`. Retries `EAGAIN` (Linux full
-/// backlog), `EINPROGRESS` (via `POLLOUT` + `SO_ERROR`), and Darwin `ECONNREFUSED` while the
+/// backlog), `EINPROGRESS` (via `POLLOUT` + `SO_ERROR`), and BSD `ECONNREFUSED` while the
 /// supervisor lifetime lock is held (`sonewconn` full backlog).
 priv fn wk_connect_nb(endpoint: str, deadline_ns: u64) -> i32 needs { std.os.Libc, std.sys.Fs } fails { WorkerFault } {
     if std.os.target() is std.os.Os.Windows | std.os.Os.Wasm { fail WorkerFault.Unsupported("comptime worker requires POSIX") }
@@ -413,7 +413,7 @@ priv fn wk_connect_nb(endpoint: str, deadline_ns: u64) -> i32 needs { std.os.Lib
                     std.os.Errno { code } => fail WorkerFault.Io("socket(AF_UNIX) failed: $code"),
                 }
             }
-            let setup_ok = if std.os.target() == std.os.Os.Linux {
+            let setup_ok = if std.os.target() is .Linux | .FreeBsd {
                 true
             } else {
                 (try std.os.fcntl_nonblocking(fd, true)).is_ok()
@@ -490,7 +490,7 @@ priv fn wk_decode_reply_frame(body: [u8]) -> WorkerResp fails { WorkerFault } {
 /// shared absolute deadline covering connect, write, and read phases (`wk_win_call` on Windows).
 pub fn worker_call_at(endpoint: str, msg: WorkerMsg, timeout_ms: i32) -> WorkerResp needs { std.os.Libc, std.sys.Fs } fails { WorkerFault } {
     if std.os.target() == std.os.Os.Windows { return wk_win_call(endpoint, msg, timeout_ms)? }
-    if std.os.target() is std.os.Os.Windows | std.os.Os.Wasm { fail WorkerFault.Unsupported("comptime worker requires Linux, macOS or Windows") }
+    if std.os.target() is .Wasm { fail WorkerFault.Unsupported("comptime worker requires a native host") }
     if timeout_ms <= 0i32 { fail WorkerFault.Invalid("timeout_ms must be positive") }
     if endpoint.len() == 0u64 || endpoint.len() > std.os.UNIX_PATH_MAX || endpoint.contains("\0") {
         fail WorkerFault.Invalid("invalid worker socket path")
@@ -596,7 +596,7 @@ priv fn wk_host_exe() -> str needs { std.os.Libc, std.sys.Fs } fails { WorkerFau
 /// Windows starts its job-owned named-pipe worker instead (`wk_win_ensure_started`).
 pub fn worker_ensure_started() -> str needs { std.os.Libc, std.sys.Fs } fails { WorkerFault } {
     if std.os.target() == std.os.Os.Windows { return wk_win_ensure_started()? }
-    if std.os.target() is std.os.Os.Windows | std.os.Os.Wasm { fail WorkerFault.Unsupported("comptime worker requires Linux, macOS or Windows") }
+    if std.os.target() is .Wasm { fail WorkerFault.Unsupported("comptime worker requires a native host") }
     let endpoint = wk_own_endpoint()?
     if wk_is_alive(endpoint, false, true) { return endpoint }
     let exe = wk_host_exe()?

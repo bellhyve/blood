@@ -98,7 +98,7 @@ test "a @c_fn signal_safe flag round-trips in the export option byte and stays o
     }
     assert try { encode(bare)?; false } catch { Malformed { .. } => true, Unsupported { .. } => false }
     let wide = sb.clone()
-    wide[wide.len() - 1] = EXPORT_SIGNAL_SAFE | 16u8
+    wide[wide.len() - 1] = EXPORT_SIGNAL_SAFE | 32u8
     assert try { let _ = decode(wide.view_of())?; false } catch { Malformed { .. } => true, Unsupported { .. } => false }
 }
 

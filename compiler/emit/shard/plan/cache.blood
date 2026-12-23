@@ -31,11 +31,11 @@ priv const EMIT_PLAN_STAMPS_RECORD_COST: u64 = 21u64
 priv enum PlanKeyRead { Ok { key: [u8; 32] }, Missing, Invalid }
 
 /// Whether opened `plan.key` metadata describes a 32-byte regular file with private POSIX mode
-/// (no `0o077` group/other bits) and matching effective UID on Linux/macOS.
+/// (no `0o077` group/other bits) and matching effective UID on native POSIX hosts.
 priv fn emit_plan_key_stat_ok(os: std.os.Os, kind: std.sys.FileKind, len: u64, mode: u16, uid: u32, euid: Option<u32>) -> bool {
     if !(kind is std.sys.FileKind.File) || len != 32u64 { return false }
     if !(os is .Windows) && (mode & 63u16) != 0u16 { return false } // 0o077
-    if os is .Linux | .MacOs {
+    if os is .Linux | .MacOs | .FreeBsd {
         return match euid {
             Option.Some { value } => uid == value
             Option.None => false

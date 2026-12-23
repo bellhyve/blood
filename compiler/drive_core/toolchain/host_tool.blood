@@ -8,6 +8,7 @@ pub const HOST_LLVM_MAX_MAJOR: u64 = 23u64
 
 /// Descending LLVM major versions probed in standard Linux directories.
 const HOST_LINUX_LLVM_VERSIONS: [u64; 5] = [23u64, 22u64, 21u64, 20u64, 19u64]
+priv const HOST_FREEBSD_LLVM_VERSIONS: [u64; 5] = [23u64, 22u64, 21u64, 20u64, 19u64]
 
 /// How `find_host_tool` searches for an external tool.
 @derive(std.Eq, std.Show, Copy)
@@ -117,6 +118,9 @@ pub fn host_tool_default_llvm_dirs(target_os: u8, proc_arch: str, userprofile: s
     }
     if target_os == 2u8 {
         return windows_llvm_dirs_with(proc_arch, userprofile)
+    }
+    if target_os == 4u8 {
+        return ["/usr/local/llvm$ver/bin" for ver in HOST_FREEBSD_LLVM_VERSIONS]
     }
     []
 }
@@ -369,7 +373,8 @@ fn host_find_linux_tools_perf(root: str) -> Option<str> needs { std.os.Libc } {
 /// 3. Sibling directory of resolved `cc_path` (`<base>-<major>`, then `<base>`) for LLVM tools.
 /// 4. `PATH` (for LLVM tools: highest `<base>-NN` for `NN` in `23..=16`, else plain `<base>`).
 /// 5. Platform keg/standard directories (macOS Homebrew kegs then `xcrun --find`; Linux
-///    `/usr/lib/llvm-{23..19}/bin` and `/usr/bin/<base>-{23..19}`; Windows LLVM install dirs).
+///    `/usr/lib/llvm-{23..19}/bin` and `/usr/bin/<base>-{23..19}`; Windows LLVM install dirs;
+///    FreeBSD `/usr/local/llvm{23..19}/bin`).
 /// 6. For `ToolKind.LinuxPerf` on Linux: newest `/usr/lib/linux-tools-*/perf`.
 pub fn find_host_tool_with(base: str, kind: ToolKind, probe: HostToolProbe) -> Option<str> needs { std.os.Libc } {
     if !host_tool_name_valid(base) { return .None }
@@ -517,6 +522,12 @@ pub fn host_tool_install_hint_for(target_os: u8, base: str) -> str {
             return "install with `winget install LLVM.LLVM` (or `scoop install llvm`) or set BLOOD_LLVM_BIN"
         }
         if base == "samply" { return "install with `cargo install samply`" }
+        return "install `$base` and ensure it is on PATH"
+    }
+    if target_os == 4u8 {
+        if base.starts_with("llvm-") || base == "ld.lld" {
+            return "install with `pkg install llvm21` or set BLOOD_LLVM_BIN"
+        }
         return "install `$base` and ensure it is on PATH"
     }
     "tool `$base` is unavailable on this host target"

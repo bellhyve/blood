@@ -47,7 +47,7 @@ pub fn main() -> u8 {
                 },
                 .None => (),
             }
-            if broken_pipe && (std.os.linux() || std.os.macos()) {
+            if broken_pipe && (std.os.target() is .Linux | .MacOs | .FreeBsd) {
                 std.sys.Stdio.eprintln("bsort: write error: Broken pipe")
                 return main_EXIT_FAULT
             }
@@ -56,9 +56,9 @@ pub fn main() -> u8 {
     }
 }
 
-/// Sends `sig` to the current process on Linux and macOS, ignoring delivery errors.
+/// Sends `sig` to the current process on Linux, macOS and FreeBSD, ignoring delivery errors.
 priv fn main_reraise_signal(sig: i32) needs { std.sys.Process } {
-    if std.os.linux() || std.os.macos() {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         let _ = try { std.sys.Process.kill(std.sys.Process.pid().to_u64(), sig)?; true } catch {
             std.os.Errno { .. } => false,
         }

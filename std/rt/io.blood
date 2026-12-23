@@ -20,7 +20,7 @@ namespace std.rt;
 /// The buffer is a `[u8]` slice, not a `(ptr: u64, len: u64)` pair, so this declaration is the one
 /// `declare i64 @write(i32, ptr, i64)` the trap prelude and `std.os.FdAtSys.write` already emit:
 /// a second `@write` shape in one shard is a `conflicting shard record: @write` refusal.
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv shareable extern service RtDiag {
     fn write(fd: i32, buf: [u8]) -> i64 = "write";
 }
@@ -37,7 +37,7 @@ priv fn diag_slice(own: DiagBytes, addr: u64, len: u64) -> [u8] = @intrinsic("rt
 
 /// Raw POSIX `write(fd, ptr, len)` sharing [[RtDiag]]'s single `@write` declaration.
 pub fn std.rt.rt_write_fd(fd: i32, ptr: u64, len: u64) -> i64 {
-    if std.os.target_os() >= 2u8 || len == 0u64 || ptr == 0u64 { return 0i64 }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || len == 0u64 || ptr == 0u64 { return 0i64 }
     let bytes: [u8] = diag_slice(DiagBytes { addr: ptr, bytes: len }, ptr, len)
     provide { RtDiag } { RtDiag.write(fd, bytes) }
 }

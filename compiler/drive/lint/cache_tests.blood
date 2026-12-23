@@ -6,8 +6,8 @@ namespace blood.drive;
 
 /// The POSIX calls these tests need to plant a link, a FIFO or a read-only tree.
 pub extern service LcPosix {
-    @target(os: "linux", os: "macos") fn symlink(target: str, linkpath: str) -> i32 fails { std.os.Errno } = "symlink";
-    @target(os: "linux", os: "macos") fn mkfifo(path: str, mode: u32) -> i32 fails { std.os.Errno } = "mkfifo";
+    @target(os: "linux", os: "macos", os: "freebsd") fn symlink(target: str, linkpath: str) -> i32 fails { std.os.Errno } = "symlink";
+    @target(os: "linux", os: "macos", os: "freebsd") fn mkfifo(path: str, mode: u32) -> i32 fails { std.os.Errno } = "mkfifo";
 }
 
 const LC_SRC: str = "namespace app;\nenum Boom { Oops }\nfn load() -> u64 fails { Boom } { fail Boom.Oops }\nfn caller() -> u64 { try { load()? } catch { _ => 7 } }\n"

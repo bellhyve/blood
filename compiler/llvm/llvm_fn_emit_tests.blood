@@ -2913,7 +2913,7 @@ test "emit_solved_op drops redundant retain on static StrConst Fill and Replace"
 test "B7: MakeStackFn by-value >23B heap str capture runs with 0 UAF and 0 leaks under clang-23 -O3 and BLOOD_RT_SCRUB=1" {
     provide { Arena, std.os.Libc } {
         let cc = ir_judge_cc(); assert cc != ""
-        let host_triple: str = if std.os.linux() { "x86_64-unknown-linux-gnu" } else { "aarch64-apple-darwin" }
+        let host_triple: str = if std.os.linux() { "x86_64-unknown-linux-gnu" } else if std.os.freebsd() { "x86_64-unknown-freebsd" } else { "aarch64-apple-darwin" }
         let no_rc = RcFlags { borrowed: false, needs_zero: false }
         let eo = InstOwnership { dead_uses: [], single_use_dead: [], unused_def: Option<u32>.None, changes: [] }
 
@@ -3203,7 +3203,7 @@ test "B7: MakeStackFn by-value >23B heap str capture runs with 0 UAF and 0 leaks
 test "P1 #1 & P2 #3: ByValPlain aligns 16/32/64B task packets via memcpy, loop task-packet str retains until return, fallback allocas init" {
     provide { Arena, std.os.Libc } {
         let cc = ir_judge_cc(); assert cc != ""
-        let host_triple: str = if std.os.linux() { "x86_64-unknown-linux-gnu" } else { "aarch64-apple-darwin" }
+        let host_triple: str = if std.os.linux() { "x86_64-unknown-linux-gnu" } else if std.os.freebsd() { "x86_64-unknown-freebsd" } else { "aarch64-apple-darwin" }
         // 1. P2 #3: AllocaInit.ZeroBool and NullPtr render explicit initializers
         let fe_chk = plain_frame()
         c_push_entry_alloca_init(mut fe_chk, "%fb_b", "i1", 1u64, AllocaInit.ZeroBool)

@@ -45,7 +45,7 @@ test "connection holds file rights between calls; close aborts a pending transac
         defer std.r#test.TempDir.close_quiet(move tmp)
         let dir = std.r#test.TempDir.path(tmp)
         let path = "$dir/db"
-        let exclusive = std.os.target_os() == 2u8
+        let exclusive = !shared_wal_supported()
         {
             let db = Database.open_writer(path, dir)?
             defer Database.close(move db)

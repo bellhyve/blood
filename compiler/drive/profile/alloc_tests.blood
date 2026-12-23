@@ -119,13 +119,13 @@ test "profile_alloc: static relocs include buf_alloc/buf_regrow, render honors l
     assert tty.text.contains("elem=8B") && tty.text.contains("<overflow>")
 }
 
-@target(os = "linux", os = "macos")
+@target(os = "linux", os = "macos", os = "freebsd")
 priv extern service PaPosix {
     fn symlink(target: str, linkpath: str) -> i32 fails { std.os.Errno } = "symlink";
 }
 
 priv fn pa_symlink(target: str, linkpath: str) needs { std.os.Libc } fails { std.os.Errno } {
-    if std.os.target_os() < 2u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         let _ = provide { PaPosix } { PaPosix.symlink(target, linkpath)? }
     }
 }
@@ -146,7 +146,7 @@ priv fn pa_copy_tree(src: str, dst: str) needs { std.sys.Fs } fails { std.sys.Io
 }
 
 test "profile_alloc: POSIX fd capture rejects symlinks, oversize files, and fake stdout" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let dir = blood.drive_core.scratch_work_dir("prof-alloc-fd")?
         defer { let _ = try { std.os.remove_all(dir.clone())?; true } catch { std.os.Errno { .. } => false } }
@@ -410,7 +410,7 @@ priv fn pa_has_u64_site(sites: Vec<ProfileRuntimeAllocSite>, min_count: u64, min
 }
 
 test "profile_alloc: e2e 4-thread program ignores fake stdout and reports cross-thread totals + sites" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let disk = blood.drive_core.system_disk()
         let repo = pa_repo_root(mut disk)
@@ -439,7 +439,7 @@ test "profile_alloc: e2e 4-thread program ignores fake stdout and reports cross-
         // real `std` once instead of running 12 full `b2b_profile` builds/disassemblies in one test.
         let dispatch_src = std.text.join([
             "namespace app;",
-            "@target(os = \"linux\", os = \"macos\")",
+            "@target(os = \"linux\", os = \"macos\", os = \"freebsd\")",
             "priv extern service ForkSys {",
             "    fn fork() -> i32 = \"fork\";",
             "    fn waitpid(pid: i32, mut status: std.sys.SpawnStatus, opts: i32) -> i32 fails { std.os.Errno } = \"waitpid\";",
@@ -560,7 +560,7 @@ test "profile_alloc: e2e 4-thread program ignores fake stdout and reports cross-
             "        // Trigger profiling init before fork() so ROOT_PROF_CTL and owner PID are latched.",
             "        let pv = Vec.with_capacity<u64>(8u64)",
             "        pv.push(1u64)",
-            "        if std.os.target_os() < 2u8 {",
+            "        if std.os.target_os() < 2u8 || std.os.freebsd() {",
             "            let pid: i32 = provide { ForkSys } { ForkSys.fork() }",
             "            if pid < 0i32 { provide { std.os.Libc } { std.os.exit(2u8) } }",
             "            if pid == 0i32 {",
@@ -719,7 +719,7 @@ priv fn pa_run_b2b_profile(root: str, db: str, req: ProfileRequest, id: blood.em
 }
 
 test "profile_alloc: b2b_profile wires stats fd into JSON, validates env, ignores fake stdout, and covers plain/zero/incomplete" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let dir = blood.drive_core.scratch_work_dir("prof-alloc-b2b")?
         defer { let _ = try { std.os.remove_all(dir.clone())?; true } catch { std.os.Errno { .. } => false } }
@@ -733,7 +733,7 @@ test "profile_alloc: b2b_profile wires stats fd into JSON, validates env, ignore
             "priv fn load_u8(base: u64, off: u64) -> u8 = @intrinsic(\"rt_load_u8\")",
             "priv fn u8_to_i64(x: u8) -> i64 = @intrinsic(\"cast\")",
             "priv fn i32_to_i64(x: i32) -> i64 = @intrinsic(\"cast\")",
-            "@target(os = \"linux\", os = \"macos\")",
+            "@target(os = \"linux\", os = \"macos\", os = \"freebsd\")",
             "priv extern service PaIo {",
             "    fn putchar(ch: i32) -> i32 = \"putchar\";",
             "    fn dup(oldfd: i32) -> i32 = \"dup\";",
@@ -976,7 +976,7 @@ test "render_profile renders HEAP LIVE section in text and round-trips JSON" {
 }
 
 test "prof_run_alloc_stats passes BLOOD_PROFILE_HEAP_LIVE=1 iff want_live" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let dir = blood.drive_core.scratch_work_dir("prof-heap-live-fd")?
         defer { let _ = try { std.os.remove_all(dir.clone())?; true } catch { std.os.Errno { .. } => false } }

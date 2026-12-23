@@ -343,6 +343,7 @@ test "pager memo aliasing, cache_size eviction shrink, lock page, and gen satura
 }
 
 test "pager concurrent parked reader, WAL commit, VACUUM shrink, and fast_paths 1/0 parity" {
+    if !shared_wal_supported() { return }
     provide { std.sys.SystemEnv, std.sys.SystemFs } {
     let tmp = std.r#test.TempDir.with_prefix("w8-sql")?
     defer std.r#test.TempDir.close_quiet(move tmp)

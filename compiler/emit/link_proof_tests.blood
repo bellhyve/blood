@@ -119,7 +119,7 @@ priv fn lpt_write(path: str, text: str) needs { std.os.Libc } fails { std.os.Err
 }
 
 priv extern service LptPosixMode {
-    @target(os: "linux", os: "macos") fn chmod(path: str, mode: u32) -> i32 fails { std.os.Errno } = "chmod";
+    @target(os: "linux", os: "macos", os: "freebsd") fn chmod(path: str, mode: u32) -> i32 fails { std.os.Errno } = "chmod";
 }
 
 priv fn lpt_chmod(path: str, mode: u32) needs { std.os.Libc } fails { std.os.Errno } {
@@ -131,7 +131,7 @@ priv fn lpt_chmod(path: str, mode: u32) needs { std.os.Libc } fails { std.os.Err
 /// Set POSIX permission bits on `path` by path (`chmod(2)`), so a `0o000` directory can be locked
 /// and restored without opening it.
 priv fn lpt_chmod_path(path: str, mode: u32) -> bool {
-    if std.os.target_os() >= 2u8 { return false }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return false }
     try {
         provide { LptPosixMode } { let _ = LptPosixMode.chmod(path, mode)?; true }
     } catch {
@@ -2102,7 +2102,7 @@ test "lp_plan_output_companions Staged ok:false continues populating sidecars" {
 }
 
 test "link_package_with_proof wires win_ld_flags_has_pdb to External Windows PDB mode" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemEnv, std.sys.SystemProcess } {
         let prev_keep = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_KEEP_SYMS") }
         defer {

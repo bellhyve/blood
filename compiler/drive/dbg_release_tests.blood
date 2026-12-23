@@ -15,7 +15,7 @@ priv fn dbg_rel_capture_run(mut lib: QueryStd, id: blood.emit.BinaryIdentity, db
 test "dbg_in_release: strips dbg output in release, keeps side effects and return values, warns and replays on warm and second-chance hits" {
     assert BUILD_PRODUCT_TAG == "b2.drive.artifact.v14"
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
-        if !(std.os.target() is .Linux | .MacOs) { return }
+        if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
         let dir = std.os.temp_dir(sse_tmp(), "b2-dbg-rel")?
         defer { std.os.remove_all(dir) ?? () }
         let saved = bp_quiet()
@@ -76,7 +76,7 @@ test "dbg_in_release: strips dbg output in release, keeps side effects and retur
 
 test "dbg_in_release: clean release build emits no warning and user-defined dbg is untouched" {
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
-        if !(std.os.target() is .Linux | .MacOs) { return }
+        if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
         let dir = std.os.temp_dir(sse_tmp(), "b2-dbg-rel-clean")?
         defer { std.os.remove_all(dir) ?? () }
         let saved = bp_quiet()

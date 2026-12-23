@@ -676,7 +676,7 @@ priv fn query_v2_capture_with_ops(mut disk: blood.drive_core.Disk, root: str, pr
     // Only open a pinned root/parent DirFd when reuse can actually hit the stat cache; cold or
     // non-reusing captures skip pre-read `stat_v3_parents` walks and would otherwise pay extra
     // `openat`/`close` syscalls.
-    let use_dirfd = has_saved && n != 0 && disk.is_system() && (std.os.target() is .Linux | .MacOs)
+    let use_dirfd = has_saved && n != 0 && disk.is_system() && (std.os.target() is .Linux | .MacOs | .FreeBsd)
     let probe = capture_dir_probe_open(root, use_dirfd)
     defer capture_dir_probe_close(move probe)
     for path in program.unnameable { faults.push(qv2_fault_code(path, blood.Code.Syntax, "source name is not UTF-8")) }

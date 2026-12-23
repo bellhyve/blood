@@ -13,11 +13,11 @@ fn kf_open_std(mut disk: blood.drive_core.Disk, dir: str, id: blood.emit.BinaryI
 }
 
 priv extern service KfSymlinkSys {
-    @target(os = "linux", os = "macos") fn symlink(target: str, linkpath: str) -> i32 fails { std.os.Errno } = "symlink";
+    @target(os = "linux", os = "macos", os = "freebsd") fn symlink(target: str, linkpath: str) -> i32 fails { std.os.Errno } = "symlink";
 }
 
 fn kf_make_symlink(target: str, linkpath: str) needs { std.os.Libc } fails { std.os.Errno } {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { KfSymlinkSys } { let _ = KfSymlinkSys.symlink(target, linkpath)? }
 }
 
@@ -225,7 +225,7 @@ test "K2 fast reach: subdirectory cwd, outside-root anchored operands, and symli
         //    `.alias/../foo_tests.blood` from `cwd = root` MUST resolve parent via realpath to `sub/foo_tests.blood`
         //    (failing `app.sub_foo`, never lexically collapsing `.alias/..` to passing `root/foo_tests.blood`),
         //    and `.escape/foo_tests.blood` MUST refuse.
-        if std.os.target_os() < 2u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             kf_make_symlink("sub/deeper", "$root/.alias")?
             kf_make_symlink(repo_b, "$root/.escape")?
             let req_sym = TestRequest { targets: [".alias/../foo_tests.blood"] }

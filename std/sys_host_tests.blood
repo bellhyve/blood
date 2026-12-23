@@ -11,7 +11,7 @@ test "env reads a set variable, refuses a NUL name and reads no argument past th
     }
 }
 
-@target(os = "linux", os = "macos")
+@target(os = "linux", os = "macos", os = "freebsd")
 priv extern service SnapshotEnvTestSys {
     fn setenv(name: str, value: str, overwrite: i32) -> i32 = "setenv";
     fn unsetenv(name: str) -> i32 = "unsetenv";
@@ -153,9 +153,9 @@ test "tty answers ENOTTY for a descriptor that is no terminal" {
             std.sys.IoError { kind, .. } => kind,
         }
         std.sys.Fs.close(move f)?
-        let size_code: i32 = if std.os.target_os() == 2u8 { std.os.ENOSYS } else if std.os.linux() { 25 } else { 19 }
+        let size_code: i32 = if std.os.target_os() == 2u8 { std.os.ENOSYS } else if std.os.target() is .Linux | .FreeBsd { 25 } else { 19 }
         assert size_kind.eq(std.sys.IoKind.Other { code: size_code })
-        let raw_code: i32 = if std.os.target_os() == 2u8 || std.os.linux() { std.os.ENOTTY } else { 19 }
+        let raw_code: i32 = if std.os.target() is .Windows | .Linux | .FreeBsd { std.os.ENOTTY } else { 19 }
         assert raw_kind.eq(std.sys.IoKind.Other { code: raw_code })
     }
 }
@@ -1521,7 +1521,7 @@ priv layer TtyTestRawErrStdio: std.sys.Stdio, RawErrFdControl {
     fn write_err_bytes_no_sigpipe(bytes: [u8]) fails { std.sys.IoError } {
         if !(std.os.target() is .Linux) { fail std.sys.io_of(std.os.ENOSYS, "<stderr>") }
         let fd: i32 = std.sync.Shared.with_mutex<RawErrFdState, i32>(state, |mut st: RawErrFdState| -> i32 { st.fd })
-        linux_write_fd_no_sigpipe(fd, bytes)?
+        posix_write_fd_no_sigpipe(fd, bytes)?
     }
     fn eprintln(_s: str) { () }
     fn is_tty(_fd: i32) -> bool { true }
@@ -1663,7 +1663,7 @@ priv fn check_no_sigpipe_non_system_layers() -> bool fails { std.sys.IoError, st
 /// Checks `write_err_bytes_no_sigpipe` while real fd `2` is closed inside an isolated child,
 /// returning `0` on success or a distinct exit code identifying the failing check.
 priv fn child_check_no_sigpipe_closed_fd2() -> i32 {
-    if std.os.target_os() >= 2u8 { return 0i32 }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return 0i32 }
     provide { std.os.Libc } {
         std.os.close_quiet(move std.os.from_raw(2i32))
     }
@@ -1691,7 +1691,7 @@ test "Stdio.write_err_bytes_no_sigpipe and tty_write_err_no_sigpipe bypass fd 2 
     assert check_no_sigpipe_non_system_layers()?
     // On POSIX (including macOS where SystemStdio runs fcntl(2, F_SETNOSIGPIPE)), close real fd 2
     // inside a forked child so concurrent tests in the parent never race on descriptor 2.
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.r#test.TrapChild } {
         let (status, out): (i32, str) = std.r#test.child_report(|| {
             let code: i32 = child_check_no_sigpipe_closed_fd2()
@@ -1708,7 +1708,7 @@ test "Stdio.write_err_bytes_no_sigpipe and tty_write_err_no_sigpipe bypass fd 2 
 /// verifying `SystemStdio.write_err_bytes_no_sigpipe` and `tty_write_err_no_sigpipe` return
 /// `BrokenPipe` without dying of `SIGPIPE` and restore the platform guard afterwards.
 priv fn child_check_system_stdio_broken_pipe() -> i32 {
-    if std.os.target_os() >= 2u8 { return 0i32 }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return 0i32 }
     provide { std.os.Libc, std.sys.ProcSys, std.r#test.TrapChild } {
         let fds: std.sys.PipePair = std.sys.PipePair { read: -1i32, write: -1i32 }
         if !(try std.r#test.TrapChild.pipe(mut fds)).is_ok() { return 21i32 }
@@ -1787,7 +1787,7 @@ priv fn child_check_system_stdio_broken_pipe() -> i32 {
 }
 
 test "SystemStdio.write_err_bytes_no_sigpipe survives closed stderr pipe under SIG_DFL and restores guard" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.r#test.TrapChild } {
         let (status, out): (i32, str) = std.r#test.child_report(|| {
             let code: i32 = child_check_system_stdio_broken_pipe()
@@ -2043,7 +2043,7 @@ test "Stdio.read_in_max caps Capture, returns zero on empty layers, defaults ENO
 }
 
 test "Stdio.read_in_max and read_all_bytes cap reads on a POSIX pipe without overreading" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, TtyTestPipeSys } {
         let fds: std.sys.PipePair = std.sys.PipePair { read: -1, write: -1 }
         let _ = TtyTestPipeSys.pipe(mut fds)?

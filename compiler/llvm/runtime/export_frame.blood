@@ -227,6 +227,7 @@ priv fn write_scope_unwind(mut out: str, link: str, target: LlvmTarget) {
 /// Each includes the trailing `"\n"` from [[base_c_decl_line]].
 priv const DECL_FUTEX_SYSCALL_LINE: str = base_c_decl_line("syscall", PtrWidth.B64)
 priv const DECL_FUTEX_ULOCK_WAKE_LINE: str = base_c_decl_line("__ulock_wake", PtrWidth.B64)
+priv const DECL_FUTEX_UMTX_OP_LINE: str = base_c_decl_line("_umtx_op", PtrWidth.B64)
 priv const DECL_FUTEX_WAKE_BY_ADDRESS_ALL_LINE: str = base_c_decl_line("WakeByAddressAll", PtrWidth.B64)
 
 /// `@__blood_futex_wake_all`'s Linux/Android `SYS_futex` declaration and helper. `nr` is the
@@ -269,6 +270,10 @@ priv fn write_mutex_unwind(mut out: str, link: str, target: LlvmTarget) {
         }
         LlvmTarget.Aarch64Linux | LlvmTarget.Aarch64Android => push_futex_syscall_wake_all(mut out, "98")
         LlvmTarget.X86_64Linux => push_futex_syscall_wake_all(mut out, "202")
+        LlvmTarget.X86_64FreeBsd => {
+            out.push(DECL_FUTEX_UMTX_OP_LINE)
+            out.push("\ndefine internal void @__blood_futex_wake_all(i64 %a) cold noinline #0 {\nentry:\n  %p = inttoptr i64 %a to ptr\n  %r = call i32 @_umtx_op(ptr %p, i32 16, i64 2147483647, ptr null, ptr null)\n  ret void\n}\n\n")
+        }
     }
     let head_w = std.sync.TLS_HELD_MUTEX / 8u64
     let depth_w = std.sync.TLS_EXPORT_DEPTH / 8u64

@@ -9,14 +9,15 @@ namespace std;
 
 pub fn std.os.linux() -> bool = @intrinsic("target_linux");
 
-/// The operating system this build targets. Variant tag order (`0..=3`) matches
-/// `@target(os = ...)` mask bits (`0..=3`) and `std.os.target_os()`.
+/// The operating system this build targets. Variant tag order (`0..=4`) matches
+/// `@target(os = ...)` mask bits (`0..=4`) and `std.os.target_os()`.
 @derive(std.Eq, std.Ord, std.Hash, std.Show, bind.Pack, Copy)
 pub enum std.os.Os {
     Linux,
     MacOs,
     Windows,
     Wasm,
+    FreeBsd,
 }
 
 /// Which OS this build targets as a typed `std.os.Os`. Lowered directly to `BirOp.TargetOs`
@@ -24,18 +25,19 @@ pub enum std.os.Os {
 /// and `std.os.target() == .Windows` before `@target(os = ...)` reachability checks.
 pub fn std.os.target() -> std.os.Os = @intrinsic("target_os_enum");
 
-/// Which OS this build targets as a raw tag: `0` Linux, `1` macOS, `2` Windows, `3` WASM.
+/// Which OS this build targets as a raw tag: `0` Linux, `1` macOS, `2` Windows, `3` WASM, `4` FreeBSD.
 /// Prefer `std.os.target()` for typed checks; lowered directly to `BirOp.TargetOs` so `Emit`'s
 /// `prune_target_blocks` also folds `std.os.target_os() == 1u8` (and `!= 1u8`) before
 /// `@target(os: ...)` reachability checks.
 pub fn std.os.target_os() -> u8 = @intrinsic("target_os");
 
-/// Maps a raw `std.os.target_os()` tag (`0` Linux, `1` macOS, `2` Windows, else WASM) to `std.os.Os`.
+/// Maps a raw `std.os.target_os()` tag (`0` Linux, `1` macOS, `2` Windows, `4` FreeBSD, else WASM) to `std.os.Os`.
 priv fn os_from_tag(tag: u8) -> std.os.Os {
     match tag {
         0u8 => std.os.Os.Linux,
         1u8 => std.os.Os.MacOs,
         2u8 => std.os.Os.Windows,
+        4u8 => std.os.Os.FreeBsd,
         _ => std.os.Os.Wasm,
     }
 }
@@ -54,6 +56,10 @@ pub fn std.os.macos() -> bool { std.os.target() is .MacOs }
 @inline
 pub fn std.os.windows() -> bool { std.os.target() is .Windows }
 
+/// Whether this build targets FreeBSD (`std.os.target() is .FreeBsd`).
+@inline
+pub fn std.os.freebsd() -> bool { std.os.target() is .FreeBsd }
+
 /// Executable, test-binary, and dynamic-library filename affixes plus the null device for one
 /// target OS.
 pub struct std.os.OsNames {
@@ -67,7 +73,7 @@ pub struct std.os.OsNames {
 /// The one target-specific filename and null-device mapping for `os`.
 pub fn std.os.os_names(os: std.os.Os) -> std.os.OsNames {
     match os {
-        .Linux => std.os.OsNames {
+        .Linux | .FreeBsd => std.os.OsNames {
             exe_suffix: "", test_bin_suffix: ".bin", dll_prefix: "lib", dll_suffix: ".so", null_device: "/dev/null",
         },
         .MacOs => std.os.OsNames {
@@ -250,6 +256,19 @@ pub struct std.os.Kevent64 {
     ext: [u64; 2] = [0; 2],
 }
 
+/// FreeBSD's `struct kevent` (64 bytes, 8-aligned), passed to plain `kevent`.
+@derive(Copy)
+@repr(C)
+pub struct std.os.KeventFreeBsd {
+    ident: u64,
+    filter: i16,
+    flags: u16,
+    fflags: u32 = 0,
+    data: i64 = 0,
+    udata: u64,
+    ext: [u64; 4] = [0; 4],
+}
+
 /// Low-level POSIX calls into `libc`: `[u8]` / `mut [u8]` cross as `(ptr, size_t)`, `[[u8]]`
 /// crosses in place as `(const struct iovec *, int)`, read `str` crosses as a NUL-checked
 /// `const char *`, flat structs (`SockAddrIn`, `SockLen`, `SockOpt`, `SockValue`, `PollBatch`)
@@ -266,24 +285,27 @@ pub struct std.os.Kevent64 {
 pub shareable extern service std.os.Libc {
     fn open(path: str, flags: i32, ...mode: u32) -> i32 fails { std.os.Errno } = "open";
     fn open_cstr(path: std.ffi.CStr, flags: i32, ...mode: u32) -> i32 fails { std.os.Errno } = "open";
-    @target(os: "linux", os: "macos", os: "wasm")
+    /// Opens a pseudo-terminal master; FreeBSD has no `/dev/ptmx` unless `pty(4)` is loaded.
+    @target(os: "freebsd")
+    fn posix_openpt(flags: i32) -> i32 fails { std.os.Errno } = "posix_openpt";
+    @target(os: "linux", os: "macos", os: "wasm", os: "freebsd")
     fn fcntl(fd: i32, cmd: i32, ...arg: i32) -> i32 fails { std.os.Errno } = "fcntl";
     /// `fcntl` with a pointer argument (`F_GETPATH` fills a `PATH_MAX` buffer with the kernel's
     /// path): the variadic declaration above is `i32`-shaped, and a buffer address is not. C's
     /// `int fcntl(int, int, ...)` is variadic on every target, so this one is too: Darwin arm64
     /// passes variadic arguments on the stack, so both bindings must mark the argument variadic.
-    @target(os: "linux", os: "macos", os: "wasm")
+    @target(os: "linux", os: "macos", os: "wasm", os: "freebsd")
     fn fcntl_ptr(fd: i32, cmd: i32, ...arg: u64) -> i32 fails { std.os.Errno } = "fcntl";
     fn read(fd: i32, mut buf: [u8]) -> i64 fails { std.os.Errno } = "read";
     fn pread(fd: i32, mut buf: [u8], offset: i64) -> i64 fails { std.os.Errno } = "pread";
     fn write(fd: i32, buf: [u8]) -> i64 fails { std.os.Errno } = "write";
     fn writev(fd: i32, iov: [[u8]]) -> i64 fails { std.os.Errno } = "writev";
-    @target(os: "linux", os: "macos", os: "wasm")
+    @target(os: "linux", os: "macos", os: "wasm", os: "freebsd")
     fn fstat(fd: i32, mut st: std.sys.CStat) -> i32 fails { std.os.Errno } = "fstat";
     fn fsync(fd: i32) -> i32 fails { std.os.Errno } = "fsync";
     /// Takes the advisory lock `operation` (`LOCK_*`) on the file open as `fd`, holding it
     /// until the unlock, the descriptor's close or the process's exit.
-    @target(os: "linux", os: "macos", os: "wasm")
+    @target(os: "linux", os: "macos", os: "wasm", os: "freebsd")
     fn flock(fd: i32, operation: i32) -> i32 fails { std.os.Errno } = "flock";
     /// Flushes the data blocks of the file open as `fd`, without the metadata `fsync` lands
     /// too.
@@ -292,31 +314,31 @@ pub shareable extern service std.os.Libc {
     fn unlink_cstr(path: std.ffi.CStr) -> i32 fails { std.os.Errno } = "unlink";
     fn rename(from: str, to: str) -> i32 fails { std.os.Errno } = "rename";
     fn rename_cstr(from: std.ffi.CStr, to: std.ffi.CStr) -> i32 fails { std.os.Errno } = "rename";
-    @target(os: "linux", os: "macos", os: "wasm")
+    @target(os: "linux", os: "macos", os: "wasm", os: "freebsd")
     fn socket(domain: i32, ty: i32, proto: i32) -> i32 fails { std.os.Errno } = "socket";
-    @target(os: "linux", os: "macos", os: "wasm")
+    @target(os: "linux", os: "macos", os: "wasm", os: "freebsd")
     fn connect(fd: i32, addr: std.os.SockAddrIn, len: u32) -> i32 fails { std.os.Errno } = "connect";
-    @target(os: "linux", os: "macos", os: "wasm")
+    @target(os: "linux", os: "macos", os: "wasm", os: "freebsd")
     fn setsockopt(fd: i32, level: i32, name: i32, value: std.os.SockOpt, len: u32) -> i32 fails { std.os.Errno } = "setsockopt";
-    @target(os: "linux", os: "macos", os: "wasm")
+    @target(os: "linux", os: "macos", os: "wasm", os: "freebsd")
     fn getsockopt(fd: i32, level: i32, name: i32, mut value: std.os.SockValue, mut len: std.os.SockLen) -> i32 fails { std.os.Errno } = "getsockopt";
-    @target(os: "linux", os: "macos", os: "wasm")
+    @target(os: "linux", os: "macos", os: "wasm", os: "freebsd")
     fn ioctl(fd: i32, request: u64, ...mut value: std.os.SockValue) -> i32 fails { std.os.Errno } = "ioctl";
-    @target(os: "linux", os: "macos", os: "wasm")
+    @target(os: "linux", os: "macos", os: "wasm", os: "freebsd")
     fn poll(mut fds: std.os.PollBatch, nfds: std.ffi.CNfds, timeout_ms: i32) -> i32 fails { std.os.Errno } = "poll";
-    @target(os: "linux", os: "macos", os: "wasm")
+    @target(os: "linux", os: "macos", os: "wasm", os: "freebsd")
     fn bind(fd: i32, addr: std.os.SockAddrIn, len: u32) -> i32 fails { std.os.Errno } = "bind";
-    @target(os: "linux", os: "macos", os: "wasm")
+    @target(os: "linux", os: "macos", os: "wasm", os: "freebsd")
     fn listen(fd: i32, backlog: i32) -> i32 fails { std.os.Errno } = "listen";
-    @target(os: "linux", os: "macos", os: "wasm")
+    @target(os: "linux", os: "macos", os: "wasm", os: "freebsd")
     fn accept(fd: i32, mut addr: std.os.SockAddrIn, mut len: std.os.SockLen) -> i32 fails { std.os.Errno } = "accept";
     /// Ends our side of stream socket `fd` (`how` 1, `std.os.SHUT_WR`): the peer reads what is
     /// queued, then a clean end of file.
-    @target(os: "linux", os: "macos", os: "wasm")
+    @target(os: "linux", os: "macos", os: "wasm", os: "freebsd")
     fn shutdown(fd: i32, how: i32) -> i32 fails { std.os.Errno } = "shutdown";
-    @target(os: "linux", os: "macos", os: "wasm")
+    @target(os: "linux", os: "macos", os: "wasm", os: "freebsd")
     fn getsockname(fd: i32, mut addr: std.os.SockAddrIn, mut len: std.os.SockLen) -> i32 fails { std.os.Errno } = "getsockname";
-    @target(os: "linux", os: "macos", os: "wasm")
+    @target(os: "linux", os: "macos", os: "wasm", os: "freebsd")
     fn getpeername(fd: i32, mut addr: std.os.SockAddrIn, mut len: std.os.SockLen) -> i32 fails { std.os.Errno } = "getpeername";
 }
 
@@ -325,6 +347,8 @@ pub fn std.os.close(move fd: std.os.Fd) needs { std.os.Libc } fails { std.os.Err
         std.os.Fd { raw } => {
             if std.os.target() is .Windows {
                 win_fd_close(raw)?
+            } else if std.os.target() is .FreeBsd {
+                freebsd_close(raw)?
             } else {
                 provide { std.os.FdAtSys } { std.os.FdAtSys.close(raw)? };
                 ()
@@ -422,7 +446,7 @@ priv struct EnvKeyPtr {
 
 /// Raw process-global `getenv` returning an unvalidated C string pointer so invalid UTF-8 values
 /// never trap at the FFI boundary. Not `shareable`, matching `std.sys.EnvSys`.
-@target(os: "linux", os: "macos", os: "wasm")
+@target(os: "linux", os: "macos", os: "wasm", os: "freebsd")
 priv extern service EnvRawSys {
     fn getenv_raw(name: EnvKeyPtr) -> Option<std.ffi.CStr> = "getenv";
 }
@@ -618,7 +642,7 @@ pub fn std.os.environ_bytes() -> Vec<std.bytes.Bytes> needs { std.sys.Env } {
 /// One process-exit action (per interpreter run). The runtime owns a copy of the bytes
 /// and descriptors. A refused replacement leaves the previous registration intact.
 pub extern service std.os.ExitCleanup {
-    @target(os: "linux", os: "macos")
+    @target(os: "linux", os: "macos", os: "freebsd")
     priv fn _marker() -> i32 = "getpid";
 }
 

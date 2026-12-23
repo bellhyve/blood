@@ -480,7 +480,7 @@ priv fn hc_test_mode(parent: std.os.DirFd, name: str) -> u32 needs { std.os.Libc
 }
 
 test "hc_restore_dir_modes: per-dir rollback, writable root, inode check, symlinks, and no-search parent" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let root = hc_test_temp("b2-hc-mode-restore")?
         defer {
@@ -1049,7 +1049,7 @@ test "hc_is_prune_trash_name: grammar matches only .prune-trash-<digits>-<digits
 }
 
 test "k2-std prune holds locks across retire/remove, rolls back on partial busy, and sweeps orphan trash" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let root = hc_test_temp("b2-hc-hold-locks")?
         defer {
@@ -1443,7 +1443,7 @@ test "host_cache_pkg: entry allowlists, root resolution, Windows paths, and unsa
 }
 
 test "host_cache_pkg: LRU pruning of sealed pkgs, receipts, flock-guarded pkgs/git, symlinks, plan.key, dry-run, frozen" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let root = hc_test_temp("hc-pkg-prune")?
         defer {
@@ -1860,7 +1860,7 @@ test "host_cache_pkg: LRU pruning of sealed pkgs, receipts, flock-guarded pkgs/g
 }
 
 test "host_cache_pkg: excluded BLOOD_PKG_CACHE and physical alias overlap keep k2-std retired" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         if blood.drive_core.dir_cache_euid() == 0u32 { return }
         let root = hc_test_temp("hc-pkg-overlap")?
@@ -1990,7 +1990,7 @@ test "host_cache_pkg: excluded BLOOD_PKG_CACHE and physical alias overlap keep k
 }
 
 test "host_cache_pkg: physically aliased roots merge once without bypassing k2-std locks" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let root = hc_test_temp("hc-pkg-alias-lock")?
         defer { std.os.remove_all(root) ?? () }
@@ -2149,6 +2149,7 @@ test "host_cache: Windows FileId validity, excluded pkg override, and physical o
     assert hc_allow_trash_for_target(std.os.Os.Linux, pure_thin, false, false)
     assert !hc_allow_trash_for_target(std.os.Os.Windows, pure_objs, true, false)
     assert hc_allow_trash_for_target(std.os.Os.Linux, pure_k2, false, false)
+    assert hc_allow_trash_for_target(std.os.Os.FreeBsd, pure_k2, false, false)
     assert !hc_allow_trash_for_target(std.os.Os.Wasm, pure_pkgs, true, false)
     let win_env = HostCacheEnv { flavor: std.path.PathFlavor.Windows }
     let .Some(win_norm) = hc_normalize_pkg_override("c:/cache/k2-std", win_env) else {
@@ -2237,7 +2238,7 @@ test "rejects Windows trailing dot or space forbidden cache root segments" {
 }
 
 priv extern service HcPosixCwd {
-    @target(os = "linux", os = "macos") fn chdir(dir: str) -> i32 fails { std.os.Errno } = "chdir";
+    @target(os = "linux", os = "macos", os = "freebsd") fn chdir(dir: str) -> i32 fails { std.os.Errno } = "chdir";
 }
 
 test "host_cache project store: metadata, receipt, and presentation entry grammars" {
@@ -2335,7 +2336,7 @@ test "host_cache project store: metadata, receipt, and presentation entry gramma
 }
 
 test "cache prune project store: full whitelist dry-run and prune leaves protected entries" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let root = hc_test_temp("hc-proj-full")?
         defer { std.os.remove_all(root) ?? () }
@@ -2463,7 +2464,7 @@ test "cache prune project store: full whitelist dry-run and prune leaves protect
 }
 
 test "cache prune project store: prunes k2-cache/build/presentations-v2 stale pages and preserves build siblings" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let root = hc_test_temp("hc-proj-build-pres")?
         defer { std.os.remove_all(root) ?? () }
@@ -2563,7 +2564,7 @@ test "cache prune project store: prunes k2-cache/build/presentations-v2 stale pa
 }
 
 test "cache prune project store: missing, foreign, frozen, relative db, and symlink safety" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let root = hc_test_temp("hc-proj-safe")?
         defer { std.os.remove_all(root) ?? () }
@@ -2732,7 +2733,7 @@ test "cache prune project store: missing, foreign, frozen, relative db, and syml
 }
 
 test "cache prune project store: combined LRU eviction and physical root dedup" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let root = hc_test_temp("hc-proj-lru")?
         defer { std.os.remove_all(root) ?? () }
@@ -2841,7 +2842,7 @@ test "cache prune project store: combined LRU eviction and physical root dedup" 
 }
 
 test "cache prune project store: verified /tmp POSIX alias opens while arbitrary symlink fails closed" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let raw = std.os.temp_dir("/tmp", "hc-proj-alias")?
         let real_root = std.sys.Fs.resolve(raw)?
@@ -2900,7 +2901,7 @@ test "cache prune project store: verified /tmp POSIX alias opens while arbitrary
 }
 
 test "cache prune project store: aliased and hard-linked prune locks never self-deadlock" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let root = hc_test_temp("hc-proj-locks")?
         defer { std.os.remove_all(root) ?? () }
@@ -2979,7 +2980,7 @@ test "cache prune project store: aliased and hard-linked prune locks never self-
 }
 
 test "cache prune project store: physically merged pkgs and presentations root classifies by entry kind" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let root = hc_test_temp("hc-merged-root")?
         defer { std.os.remove_all(root) ?? () }
@@ -3006,7 +3007,7 @@ test "cache prune project store: physically merged pkgs and presentations root c
 }
 
 test "cache prune project store: k2-only store creates no project .prune.lock" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let root = hc_test_temp("hc-k2-only")?
         defer { std.os.remove_all(root) ?? () }
@@ -3045,7 +3046,7 @@ test "cache prune project store: k2-only store creates no project .prune.lock" {
 }
 
 test "cache prune project store: nested store under BLOOD_PKG_CACHE 64-hex dir is protected" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let root = hc_test_temp("hc-pkgs-nested")?
         defer { std.os.remove_all(root) ?? () }
@@ -3160,7 +3161,7 @@ test "hc_project_db_alias_path: rewrites only verified leading alias without fol
 }
 
 test "cache prune project store: dot-dot past symlink or missing dir never folds to store" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let raw = std.os.temp_dir("/tmp", "hc-proj-dotdot")?
         let real_root = std.sys.Fs.resolve(raw)?
@@ -3208,7 +3209,7 @@ test "cache prune project store: dot-dot past symlink or missing dir never folds
 }
 
 test "cache prune project store: .prune-trash enclosing active store is kept on dry-run and live prune" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let root = hc_test_temp("hc-trash-enc")?
         defer { std.os.remove_all(root) ?? () }
@@ -3259,7 +3260,7 @@ test "cache prune project store: .prune-trash enclosing active store is kept on 
 }
 
 test "cache prune project store: deep nested .prune-trash enclosing active store beyond 128 hops is kept" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let root = hc_test_temp("hc-deep-trash")?
         defer { std.os.remove_all(root) ?? () }
@@ -3302,7 +3303,7 @@ test "cache prune project store: deep nested .prune-trash enclosing active store
 }
 
 test "cache prune project store: plain 64-hex --db without k2 is pruned from BLOOD_PKG_CACHE" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let root = hc_test_temp("hc-foreign-db")?
         defer { std.os.remove_all(root) ?? () }
@@ -3347,7 +3348,7 @@ test "cache prune project store: plain 64-hex --db without k2 is pruned from BLO
 }
 
 test "hc_prune_roots_unlocked: Incomplete ancestor guard skips recursive pkgs and trash but prunes objs" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let root = hc_test_temp("hc-guard-inc")?
         defer { std.os.remove_all(root) ?? () }
@@ -3380,7 +3381,7 @@ test "hc_prune_roots_unlocked: Incomplete ancestor guard skips recursive pkgs an
 }
 
 test "hc_collect_db_ancestor_ids_with_limit: exhausted hop limit and missing identity fail closed" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let root = hc_test_temp("hc-guard-limit")?
         defer { std.os.remove_all(root) ?? () }
@@ -3522,7 +3523,7 @@ test "hc_item_order: ObjReceipts tie-breaks before Objs at equal last_ns" {
 }
 
 test "hc_remove_thinlto_partition: per-form locks, shared flock skips, unlock removes leaving locks, symlink refused" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let root = hc_test_temp("hc-thinlto-remove")?
         defer {
@@ -3616,7 +3617,7 @@ test "hc_remove_item_in: merged k2-std+thinlto root locks sibling <16hex>.lock" 
     assert host_cache_k2_std_entry_ok("8001800180018001") && host_cache_thinlto_entry_ok("8001800180018001")
     let merged = HostCacheRoot { path: "/merged", allow_k2_std: true, allow_thinlto: true }
     assert hc_classify_entry_name_kind(merged, "8001800180018001", true) is Option.Some(HostCacheEntryKind.K2Std)
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let root = hc_test_temp("hc-merged-k2-thin")?
         defer {
@@ -3694,7 +3695,7 @@ test "hc_excluded_thinlto_root: unset, disabled, default alias, dot-dot, and Win
 }
 
 test "cache prune project store: k2-objects/thinlto partitions guard sibling locks, absent skips, symlink fails closed" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let root = hc_test_temp("hc-proj-thinlto")?
         defer { std.os.remove_all(root) ?? () }
@@ -3776,7 +3777,7 @@ test "cache prune project store: k2-objects/thinlto partitions guard sibling loc
 }
 
 test "host_cache: excluded BLOOD_OBJ_CACHE thinlto alias overlap keeps k2-std entry behind sibling lock" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let root = hc_test_temp("hc-thin-overlap")?
         defer { std.os.remove_all(root) ?? () }

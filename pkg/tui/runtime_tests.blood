@@ -901,7 +901,7 @@ test "r2 TermVersion BCE & custom palette, hover/focus sync redraw, inline cap, 
     assert rt12.inline_rows == terminal.MAX_TERM_ROWS.to_u16()
 
     // #9 & #14: pipe-backed flush (DECSCUSR once + CSI 0 q teardown), poll_host (short scratch + deadline), run_with_host.
-    if std.os.target_os() < 2u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         let ok: bool = provide { terminal.HostSys, terminal.TermWakeCtlSys, terminal.TermWakeSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys } {
             let inp: std.sys.PipePair = std.sys.PipePair { read: -1i32, write: -1i32 }
             let outp: std.sys.PipePair = std.sys.PipePair { read: -1i32, write: -1i32 }
@@ -1780,7 +1780,7 @@ priv fn find_substr(hay: [u8], needle: str) -> u64 {
 }
 
 priv fn check_progress_exit(mode: u8) -> bool needs { terminal.HostSys, terminal.TermWakeCtlSys, terminal.TermWakeSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys } {
-    if std.os.target_os() >= 2u8 { return true }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return true }
     {
         let inp: std.sys.PipePair = std.sys.PipePair { read: -1i32, write: -1i32 }
         let outp: std.sys.PipePair = std.sys.PipePair { read: -1i32, write: -1i32 }
@@ -2315,7 +2315,7 @@ test "r16 anonymous hover owner id, key_tab modifier guard, misplaced on_backdro
     assert rto.route_event(mouse_ev(terminal.MOUSE_PRESS, 0u8, 0u32, 0u32)) is Option.None
 
     // Runtime.flush is idempotent and skips already-consumed cursor-shape prefix on retry.
-    if std.os.target_os() < 2u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         let ok: bool = provide { terminal.HostSys, terminal.TermWakeCtlSys, terminal.TermWakeSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys } {
             let inp: std.sys.PipePair = std.sys.PipePair { read: -1i32, write: -1i32 }
             let outp: std.sys.PipePair = std.sys.PipePair { read: -1i32, write: -1i32 }
@@ -2513,7 +2513,7 @@ test "r21 chained focus-then-hover settles label/msg, oscillating layout stays d
     assert deadline_due(0i32, 100u64, 50u64)
 
     // End-to-end run_with_host: compacted lone ESC with expired deadline flushes on WAIT_WAKE.
-    if std.os.target_os() < 2u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         let ok: bool = provide { terminal.HostSys, terminal.TermWakeCtlSys, terminal.TermWakeSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys } {
             let inp: std.sys.PipePair = std.sys.PipePair { read: -1i32, write: -1i32 }
             let outp: std.sys.PipePair = std.sys.PipePair { read: -1i32, write: -1i32 }
@@ -2625,7 +2625,7 @@ test "r22 ctrl-c key/us_key, commit preserves dirty, and live loop retries unset
     let _ = rtp.render(2u64, |mut v| { five_pass_draw(mut papp, mut v); })
     assert !rtp.is_dirty() && papp.saw_d_focused
 
-    if std.os.target_os() < 2u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         let ok: bool = provide { terminal.HostSys, terminal.TermWakeCtlSys, terminal.TermWakeSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys, std.sys.Clock.Live, std.tasks.Tasks = std.tasks.PoolTasks } {
             let inp: std.sys.PipePair = std.sys.PipePair { read: -1i32, write: -1i32 }
             let outp: std.sys.PipePair = std.sys.PipePair { read: -1i32, write: -1i32 }

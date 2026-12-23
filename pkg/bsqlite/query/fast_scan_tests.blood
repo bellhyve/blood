@@ -1164,6 +1164,7 @@ test "fast_agg propagates pager-originated ResourceLimit without retrying" {
     }
 }
 test "WITHOUT ROWID FastPoint matches full scan across ASC, DESC, interior pages, coercion and collations" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs, std.sys.Clock.Live } {
         let db = Database.open_writer("/wr_fp", "")?
         defer Database.close(move db)

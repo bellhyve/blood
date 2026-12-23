@@ -195,7 +195,7 @@ priv fn std_archive_pack_a(
     }
     std.os.unlink_quiet(tmp_a_path)
     let cmd = match target {
-        compiler.LlvmTarget.X86_64Linux | compiler.LlvmTarget.Aarch64Linux => {
+        compiler.LlvmTarget.X86_64Linux | compiler.LlvmTarget.Aarch64Linux | compiler.LlvmTarget.X86_64FreeBsd => {
             let ar_prog = blood.drive_core.find_host_tool_for_cc("llvm-ar", blood.drive_core.ToolKind.Llvm, cc_path)
                 ?? (blood.drive_core.find_host_tool("ar", blood.drive_core.ToolKind.Plain) ?? "ar")
             let c = std.sys.command(ar_prog)

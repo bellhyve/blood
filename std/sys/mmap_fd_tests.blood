@@ -302,8 +302,8 @@ test "SimFs mmap_ro_fd and mmap_shm_ro_fd snapshot the open descriptor and rejec
     }
 }
 
-/// Whether this target maps shared read-write files (Linux and macOS).
-priv fn rw_mapping_target() -> bool { std.os.target_os() == 0u8 || std.os.target_os() == 1u8 }
+/// Whether this target maps shared read-write files (Linux, macOS and FreeBSD).
+priv fn rw_mapping_target() -> bool { std.os.target() is .Linux | .MacOs | .FreeBsd }
 
 /// A pin of `h`, failing `EINVAL` once its map is closed.
 priv fn pin_of(h: std.SharedRwHandle) -> std.SharedRwPin fails { std.os.Errno } {

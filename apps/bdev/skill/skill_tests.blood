@@ -352,7 +352,7 @@ priv layer SkillUnsetEnv: std.sys.Env {
 
 test "check-examples preserves nested symlinks (including dangling and cyclic) and excludes them from examples_list" {
     provide { std.sys.SystemFs, std.sys.SystemEnv, std.os.Libc } {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let d: std.r#test.TempDir = std.r#test.TempDir.with_prefix("bdevcopy")?
     defer std.r#test.TempDir.close_quiet(move d)
     let root: str = std.r#test.TempDir.path(d)
@@ -617,7 +617,7 @@ priv fn skill_tests_repo_root() -> Result<str, str> needs { std.sys.Fs } {
 
 test "check-examples expected list matches disk and shell wrapper" {
     provide { std.sys.SystemFs } {
-        if std.os.target_os() >= 2u8 { return }
+        if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
         let root: str = match skill_tests_repo_root() {
             .Ok(r) => r,
             .Err(_) => "",

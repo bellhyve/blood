@@ -3437,6 +3437,8 @@ test "Bytes and Vec read_from_borrowed_fd and read_from_borrowed_fd_upto bound r
                 assert pb.read_from_borrowed_fd(rbfd, 32u64)? == 7u64;
                 assert pb.to_str()? == "<<012349abcdef";
 
+                // FreeBSD pipes carry data both ways, so reading the write end waits instead of failing.
+                if std.os.freebsd() { return () };
                 let pw: std.os.BorrowedFd = wfd.borrow();
                 let pe_b: i32 = try { let _ = pb.read_from_borrowed_fd_upto(pw, 8u64)?; 0i32 } catch { std.os.Errno { code } => code };
                 assert pe_b == std.os.EBADF && pb.len() == 14u64;

@@ -8,12 +8,12 @@ namespace std.os.unix_tests;
 priv const F_GETFD: i32 = 1;
 
 priv fn fd_is_cloexec(raw: i32) -> bool needs { std.os.Libc } fails { std.os.Errno } {
-    if std.os.target_os() >= 2u8 { return false }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return false }
     (std.os.Libc.fcntl(raw, F_GETFD, 0)? & std.os.FD_CLOEXEC) != 0
 }
 
 priv fn fd_is_nonblocking(raw: i32) -> bool needs { std.os.Libc } fails { std.os.Errno } {
-    if std.os.target_os() >= 2u8 { return false }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return false }
     (std.os.Libc.fcntl(raw, std.os.F_GETFL, 0)? & std.os.O_NONBLOCK) != 0
 }
 
@@ -56,7 +56,7 @@ priv fn listen_code(path: str, backlog: i32) -> i32 needs { std.os.Libc } {
 }
 
 test "unix-stream listen, connect and accept round-trip bytes, peer identity and close-on-exec" {
-    if std.os.target_os() >= 2 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let root: str = std.os.temp_dir("/tmp", "b2_unix_rt")?
         defer { let _ = (try std.os.remove_all(root)).ok() }
@@ -95,7 +95,7 @@ test "unix-stream listen, connect and accept round-trip bytes, peer identity and
 }
 
 test "unix_peer fails ENOTCONN on an unconnected listening socket" {
-    if std.os.target_os() >= 2 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let root: str = std.os.temp_dir("/tmp", "b2_unix_peer")?
         defer { let _ = (try std.os.remove_all(root)).ok() }
@@ -113,7 +113,7 @@ test "unix_peer fails ENOTCONN on an unconnected listening socket" {
 }
 
 test "unix-stream rejects invalid paths and existing entries without unlinking them" {
-    if std.os.target_os() >= 2 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         assert connect_code("") == std.os.EINVAL
         assert listen_code("", 4) == std.os.EINVAL
@@ -151,7 +151,7 @@ test "unix-stream rejects invalid paths and existing entries without unlinking t
 }
 
 test "closing a unix listener leaves its path for explicit unlink and stale dials fail" {
-    if std.os.target_os() >= 2 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let root: str = std.os.temp_dir("/tmp", "b2_unix_close")?
         defer { let _ = (try std.os.remove_all(root)).ok() }
@@ -168,7 +168,7 @@ test "closing a unix listener leaves its path for explicit unlink and stale dial
 }
 
 test "unix-stream binds and connects at UNIX_PATH_MAX" {
-    if std.os.target_os() >= 2 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let root: str = std.os.temp_dir("/tmp", "b2_unix_max")?
         defer { let _ = (try std.os.remove_all(root)).ok() }
@@ -200,7 +200,7 @@ priv fn recv_empty_code(fd: std.os.Fd) -> Option<i32> needs { std.os.Libc } {
 }
 
 test "unix_pair and unix_pair_nonblocking set flags, round-trip, report peer and fail EPIPE on closed peer" {
-    if std.os.target_os() >= 2 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         for nonblocking in [false, true] {
             let (a, b): (std.os.Fd, std.os.Fd) = if nonblocking {
@@ -261,7 +261,7 @@ test "unix_pair and unix_pair_nonblocking set flags, round-trip, report peer and
 }
 
 test "unix-stream operations fail ENOSYS and credentials return None on windows and wasm" {
-    if std.os.target_os() < 2 { return }
+    if std.os.target() is .Linux | .MacOs | .FreeBsd { return }
     assert std.os.current_euid() is .None
     assert std.os.current_egid() is .None
     provide { std.os.Libc } {
@@ -278,14 +278,14 @@ namespace std.os;
 /// path bytes), `sun_family` at 1, then the path at 2; Linux writes little-endian `sa_family` at 0
 /// and the path at 2; both terminate the path with NUL and pass `path.len + 3` as the length.
 test "unix sockaddr_un layout carries the terminated path at the target offset" {
-    if std.os.target_os() >= 2 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let path = "/tmp/blood-unix/abc"
     let addr: UnixAddress = unix_address_of(path)
     assert unix_addr_len(path.len) == (path.len + 3).to_u32()
     assert addr.bytes[2] == path.byte(0)
     for i in 0..path.len { assert addr.bytes[2 + i] == path.byte(i) }
     assert addr.bytes[2 + path.len] == 0
-    if std.os.macos() {
+    if std.os.target() is .MacOs | .FreeBsd {
         assert addr.bytes[0].to_u64() == 3 + path.len
         assert addr.bytes[1] == std.os.AF_UNIX.to_u8()
     } else {
@@ -296,7 +296,7 @@ test "unix sockaddr_un layout carries the terminated path at the target offset" 
 /// A fresh `AF_UNIX` socket that neither listened nor connected reports no peer: Linux's zeroed
 /// `SO_PEERCRED` `ucred` hits the fallback guard and Darwin's `getpeereid` fails `ENOTCONN`.
 test "unix_peer fails ENOTCONN on a fresh unconnected socket" {
-    if std.os.target_os() >= 2 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let fd: std.os.Fd = unix_socket()?
         defer std.os.close_quiet(move fd)
@@ -322,7 +322,7 @@ test "UnixPeer accessors return each distinct field alongside field reads in std
 namespace unix_peer_caller_tests;
 
 test "UnixPeer pid/uid/gid accessors work outside std.os and match socketpair peer credentials" {
-    if std.os.target_os() >= 2 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let (a, b): (std.os.Fd, std.os.Fd) = std.os.unix_pair()?
         defer std.os.close_quiet(move a)

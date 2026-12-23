@@ -187,7 +187,7 @@ pub fn SpawnOptions.new(size: WinSize) -> SpawnOptions {
 /// with `EnvPolicy.Clear` never reads `environ`; `Inherit` and `Overlay` read `environ` and must
 /// not race a concurrent foreign `setenv`.
 pub shareable extern service PtySys {
-    @target(os = "linux", os = "macos")
+    @target(os = "linux", os = "macos", os = "freebsd")
     priv fn spawn(
         argv: [u8],
         cwd: [u8],
@@ -198,11 +198,11 @@ pub shareable extern service PtySys {
         mut out_fd: i32,
         mut out_pid: i32,
     ) -> i32 = "blood_pty_spawn";
-    @target(os = "linux", os = "macos")
+    @target(os = "linux", os = "macos", os = "freebsd")
     priv fn resize(fd: i32, size_cells: u32, size_pixels: u32) -> i32 = "blood_pty_resize";
-    @target(os = "linux", os = "macos")
+    @target(os = "linux", os = "macos", os = "freebsd")
     priv fn line_mode(fd: i32) -> i32 = "blood_pty_line_mode";
-    @target(os = "linux", os = "macos")
+    @target(os = "linux", os = "macos", os = "freebsd")
     priv fn signal(
         pid: i32,
         sig_tag: i32,
@@ -210,11 +210,11 @@ pub shareable extern service PtySys {
         mut out_kind: i32,
         mut out_val: u32,
     ) -> i32 = "blood_pty_signal";
-    @target(os = "linux", os = "macos")
+    @target(os = "linux", os = "macos", os = "freebsd")
     priv fn try_wait(pid: i32, mut out_kind: i32, mut out_val: u32) -> i32 = "blood_pty_try_wait";
-    @target(os = "linux", os = "macos")
+    @target(os = "linux", os = "macos", os = "freebsd")
     priv fn reap(pid: i32, force: i32, grace_ms: i32, mut out_kind: i32, mut out_val: u32) -> i32 = "blood_pty_reap";
-    @target(os = "linux", os = "macos")
+    @target(os = "linux", os = "macos", os = "freebsd")
     priv fn test_pgrp_set_probe() -> i32 = "blood_pty_test_pgrp_set_probe";
 
     // Windows ConPTY ops (`kernel32.dll`), infallible (`GetLastError` translates on failure).
@@ -478,7 +478,7 @@ priv fn sys_spawn(
     mut out_fd: i32,
     mut out_pid: i32,
 ) -> i32 needs { PtySys } {
-    if std.os.target_os() >= 2u8 {
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
         return std.os.ENOSYS
     }
     if !std.os.linux() {
@@ -552,7 +552,7 @@ pub fn Pty.spawn(
     args: [str],
     options: SpawnOptions,
 ) -> Pty needs { PtySys } fails { std.sys.IoError } {
-    if std.os.target_os() > 2u8 {
+    if std.os.target() is .Wasm {
         fail std.sys.io_of(std.os.ENOSYS, program)
     }
     if program.len == 0u64 {
@@ -628,7 +628,7 @@ pub fn Pty.read_some(mut p: Pty, mut into: std.bytes.Bytes) -> u64 needs { PtySy
     let eof_flag: bool = false
     let n: u64 = match p.backend {
         .Posix { fd, .. } => {
-            if std.os.target_os() >= 2u8 {
+            if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
                 fail std.sys.io_of(std.os.ENOSYS, p.program)
             }
             posix_read_some(fd, p.program, mut into, mut eof_flag)?
@@ -654,7 +654,7 @@ pub fn Pty.read_within(mut p: Pty, mut into: std.bytes.Bytes, timeout: std.time.
     let timeout_ns: u64 = duration_to_ns(timeout)
     match p.backend {
         .Posix { fd, .. } => {
-            if std.os.target_os() >= 2u8 {
+            if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
                 fail std.sys.io_of(std.os.ENOSYS, p.program)
             }
             if fd < 0i32 {
@@ -678,7 +678,7 @@ pub fn Pty.read_within(mut p: Pty, mut into: std.bytes.Bytes, timeout: std.time.
 }
 
 priv fn posix_write_some(raw_fd: i32, program: str, bytes: [u8]) -> u64 needs { std.os.Libc } fails { std.sys.IoError } {
-    if std.os.target_os() >= 2u8 {
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
         fail std.sys.io_of(std.os.ENOSYS, program)
     }
     if raw_fd < 0i32 {
@@ -718,7 +718,7 @@ priv fn posix_write_some(raw_fd: i32, program: str, bytes: [u8]) -> u64 needs { 
 pub fn Pty.write_some(mut p: Pty, bytes: [u8]) -> u64 needs { PtySys, std.os.Libc } fails { std.sys.IoError } {
     match p.backend {
         .Posix { fd, .. } => {
-            if std.os.target_os() >= 2u8 {
+            if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
                 fail std.sys.io_of(std.os.ENOSYS, p.program)
             }
             posix_write_some(fd, p.program, bytes)?
@@ -744,7 +744,7 @@ pub fn Pty.write_some(mut p: Pty, bytes: [u8]) -> u64 needs { PtySys, std.os.Lib
 pub fn Pty.write_all(mut p: Pty, bytes: [u8]) needs { PtySys, std.os.Libc } fails { std.sys.IoError } {
     match p.backend {
         .Posix { fd, .. } => {
-            if std.os.target_os() >= 2u8 {
+            if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
                 fail std.sys.io_of(std.os.ENOSYS, p.program)
             }
             if fd < 0i32 {
@@ -773,7 +773,7 @@ pub fn Pty.write_all(mut p: Pty, bytes: [u8]) needs { PtySys, std.os.Libc } fail
 pub fn Pty.resize(p: Pty, size: WinSize) needs { PtySys } fails { std.sys.IoError } {
     match p.backend {
         .Posix { fd, .. } => {
-            if std.os.target_os() >= 2u8 {
+            if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
                 fail std.sys.io_of(std.os.ENOSYS, p.program)
             }
             if fd < 0i32 {
@@ -805,7 +805,7 @@ pub fn Pty.signal(mut p: Pty, sig: Signal) needs { PtySys } fails { std.sys.IoEr
     }
     match p.backend {
         .Posix { child_pid, .. } => {
-            if std.os.target_os() >= 2u8 {
+            if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
                 fail std.sys.io_of(std.os.ENOSYS, p.program)
             }
             let exited: i32 = 0i32
@@ -845,7 +845,7 @@ pub fn Pty.try_wait(mut p: Pty) -> Option<ExitStatus> needs { PtySys } {
     }
     let observed: Option<ExitStatus> = match p.backend {
         .Posix { child_pid, .. } => {
-            if std.os.target_os() >= 2u8 {
+            if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
                 .None
             } else {
                 let kind: i32 = 0i32
@@ -887,7 +887,7 @@ pub fn Pty.line_mode(p: Pty) -> LineMode needs { PtySys } {
     }
     match p.backend {
         .Posix { fd, .. } => {
-            if std.os.target_os() >= 2u8 || fd < 0i32 {
+            if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || fd < 0i32 {
                 .Unknown
             } else {
                 match PtySys.line_mode(fd) {
@@ -935,7 +935,7 @@ pub fn Pty.process_id(p: Pty) -> ProcessId {
 }
 
 priv fn posix_reap(child_pid: i32, mode: CloseMode) -> ExitStatus needs { PtySys } {
-    if std.os.target_os() >= 2u8 || child_pid <= 1i32 {
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || child_pid <= 1i32 {
         return .Unknown
     }
     let kind: i32 = 3i32
@@ -958,7 +958,7 @@ priv fn close_and_reap(move p: Pty, mode: CloseMode) -> ExitStatus needs { PtySy
             PtyGuard.close(move guard)
             match backend {
                 .Posix { fd, child_pid } => {
-                    if std.os.target_os() >= 2u8 {
+                    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
                         reaped ?? .Unknown
                     } else if reaped is .Some(status) {
                         if fd >= 0i32 {

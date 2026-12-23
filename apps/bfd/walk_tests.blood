@@ -199,7 +199,7 @@ pub fn span_as(flavor: std.path.PathFlavor, p: Pattern, text: str) -> Option<Spa
 
 /// `mkfifo`/`mknod` for the special-file kinds `-t` must name: no `std.sys.Fs` op creates either,
 /// and a test that cannot make one cannot prove the filter reads `st_mode` at all.
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv extern service SpecialFileSys {
     fn mkfifo(path: std.ffi.CStr, mode: u32) -> i32 fails { std.os.Errno } = "mkfifo";
     fn mknod(path: std.ffi.CStr, mode: u32, dev: u64) -> i32 fails { std.os.Errno } = "mknod";

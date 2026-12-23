@@ -547,7 +547,10 @@ priv fn read_proc_stat_cpu() -> Option<ProcStatCpu> needs { std.sys.Fs } {
 priv fn unix_detect_host_info() -> HostInfo needs { std.sys.Fs, std.os.Libc } {
     if std.os.target_os() == 2u8 { return HostInfo { os: "", kernel: "", arch: "", cpu: "", cores: 1 } }
     let uts: std.os.UtsName = std.os.UtsName { bytes: [0; 1536] }
-    let rc: i32 = provide { std.os.UnameSys } { std.os.UnameSys.uname(mut uts) }
+    let rc: i32 = provide { std.os.UnameSys } {
+        if std.os.target() is .FreeBsd { std.os.UnameSys.xuname(256, mut uts) }
+        else { std.os.UnameSys.uname(mut uts) }
+    }
     let os_raw: str = if rc == 0 { uts_field_str(uts, 0) } else { "" }
     let kernel_raw: str = if rc == 0 { uts_field_str(uts, 2) } else { "" }
     let arch_raw: str = if rc == 0 { uts_field_str(uts, 4) } else { "" }
@@ -556,6 +559,8 @@ priv fn unix_detect_host_info() -> HostInfo needs { std.sys.Fs, std.os.Libc } {
         os_raw
     } else if std.os.linux() {
         "Linux"
+    } else if std.os.target() is .FreeBsd {
+        "FreeBSD"
     } else {
         "Darwin"
     }
@@ -572,6 +577,8 @@ priv fn unix_detect_host_info() -> HostInfo needs { std.sys.Fs, std.os.Libc } {
         let info: str = std.sys.Fs.read_text("/proc/cpuinfo") ?? ""
         let parsed: str = parse_linux_cpu_model(info)
         if parsed.len > 0 { parsed } else { "Linux $arch_name" }
+    } else if std.os.target() is .FreeBsd {
+        "FreeBSD $arch_name"
     } else {
         match std.os.host_cpu() {
             .Aarch64 => "Apple Silicon (arm64)",
@@ -612,7 +619,7 @@ priv fn open_cloexec_pipe() -> Result<std.sys.PipePair, i32> needs { std.os.Libc
         return .Err(std.os.ENOSYS)
     }
     let fds: std.sys.PipePair = std.sys.PipePair { read: -1, write: -1 }
-    if std.os.linux() {
+    if std.os.target() is .Linux | .FreeBsd {
         return try {
             let _ = std.sys.ProcSys.pipe2(mut fds, std.os.O_CLOEXEC)?
             .Ok(fds)

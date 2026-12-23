@@ -2,13 +2,13 @@
 /// registered under the caller's own `Token`, and the ready events written into a list the caller
 /// owns, so a warm wait allocates nothing and the layer holds no state.
 ///
-/// The kernel keeps the registrations and returns each event's original token. Darwin also
+/// The kernel keeps the registrations and returns each event's original token. The BSD backend
 /// remembers a filter per fd to distinguish duplicate adds from fd reuse. Linux is `epoll` (`epoll_create1`,
 /// `epoll_ctl`, nanosecond `epoll_pwait2` with transparent `epoll_wait` fallback on kernels
 /// without `SYS_epoll_pwait2`), whose entry is 12 packed bytes on x86_64 and 16 with `data` at
-/// the third word on arm64; Darwin is `kqueue` (`kqueue`, 64-event `kevent64` with `EVFILT_READ`
-/// and `EVFILT_WRITE`). Cross-thread wakes go through [[std.sys.Waker]] (`eventfd` with
-/// `EFD_NONBLOCK | EFD_CLOEXEC` on Linux, `EVFILT_USER` + `NOTE_TRIGGER` on Darwin, and an atomic
+/// the third word on arm64; Darwin uses `kevent64` and FreeBSD uses `kevent`, both with a 64-event
+/// batch and `EVFILT_READ` and `EVFILT_WRITE`. Cross-thread wakes go through [[std.sys.Waker]]
+/// (`eventfd` with `EFD_NONBLOCK | EFD_CLOEXEC` on Linux, `EVFILT_USER` + `NOTE_TRIGGER` on BSD, and an atomic
 /// flag on [[std.sys.Poll.Test]]), with 1-bit coalescing and an in-flight
 /// close barrier so a concurrent `Poll.close` never races an FD reuse.
 ///
@@ -594,8 +594,8 @@ priv fn wake_attach(mut p: std.sys.Poller, token: std.sys.Token) -> u64 fails { 
     } else if std.os.linux() {
         let efd: i32 = linux_open_eventfd(p.fd, p.shape, std.sys.WAKE_CHANNEL_TOKEN)?;
         wake_cell_new(WAKE_KIND_EVENTFD, efd, token.raw)
-    } else if std.os.target() is .MacOs {
-        darwin_register_wake(p.fd, token)?;
+    } else if std.os.target() is .MacOs | .FreeBsd {
+        kqueue_register_wake(p.fd, token)?;
         wake_cell_new(WAKE_KIND_KQUEUE, p.fd, token.raw)
     } else if std.os.target() is .Windows {
         let (rd, wr): (u64, u64) = win_waker_open_pair()?;
@@ -656,8 +656,8 @@ priv fn wake_trigger(cell: u64, kind: u32) {
             linux_trigger_eventfd(wake_cell_fd(cell));
         }
     } else if kind == WAKE_KIND_KQUEUE {
-        if std.os.target() is .MacOs {
-            darwin_trigger_wake(wake_cell_fd(cell), std.sys.Token { raw: wake_cell_token(cell) });
+        if std.os.target() is .MacOs | .FreeBsd {
+            kqueue_trigger_wake(wake_cell_fd(cell), std.sys.Token { raw: wake_cell_token(cell) });
         }
     } else if kind == WAKE_KIND_WINSOCK {
         if std.os.target() is .Windows {

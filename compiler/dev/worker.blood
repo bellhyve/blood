@@ -18,7 +18,7 @@ pub const PRIVATE_DIR_MODE: u32 = 0x41c0u32
 pub const PRIVATE_DIR_CREATE_MODE: u32 = 448u32
 pub const WORKER_I32_MAX_U64: u64 = 2_147_483_647u64
 
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv extern service PosixDevWorkerSys {
     fn fork_child() -> i32 fails { std.os.Errno } = "fork";
     fn setpgid(pid: i32, pgid: i32) -> i32 = "setpgid";
@@ -28,7 +28,7 @@ priv extern service PosixDevWorkerSys {
 @repr(transparent)
 priv struct WorkerStdioPtr { priv addr: u64 }
 
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv extern service WorkerStdioSys {
     fn flush_all(stream: Option<WorkerStdioPtr>) -> i32 = "fflush";
 }
@@ -36,13 +36,37 @@ priv extern service WorkerStdioSys {
 /// Flush every buffered C stdio stream (`fflush(NULL)`) before `fork()` so a child does not
 /// duplicate unflushed parent output. No-op off POSIX.
 pub fn flush_stdio() needs { std.os.Libc } {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { WorkerStdioSys } { let _ = WorkerStdioSys.flush_all(.None) }
 }
 
 @target(os: "macos")
 priv extern service MacDevWorkerSys {
     fn threaded() -> i32 = "pthread_is_threaded_np";
+}
+
+/// FreeBSD 15.1 amd64 `struct kinfo_proc` (1088 bytes, `ki_numthreads` at offset 596).
+@derive(Copy)
+@repr(C)
+priv struct WorkerKinfoProc {
+    priv prefix: [u8; 596],
+    priv numthreads: i32,
+    priv suffix: [u8; 488],
+}
+
+@derive(Copy)
+@repr(C)
+priv struct WorkerProcMib { priv oid: [i32; 4] }
+
+@target(os: "freebsd")
+priv shareable extern service FreeBsdDevSpawnSys {
+    fn close_from(mut actions: std.sys.SpawnActions, lowfd: i32) -> i32 = "posix_spawn_file_actions_addclosefrom_np";
+}
+
+@target(os: "freebsd")
+priv extern service FreeBsdDevWorkerSys {
+    fn pid() -> i32 = "getpid";
+    fn proc_info(mut mib: WorkerProcMib, count: u32, mut info: WorkerKinfoProc, mut len: u64, newp: u64, newlen: u64) -> i32 = "sysctl";
 }
 
 /// `shareable`: `spawn_isolated_worker` runs inside a query's `PoolTasks` workers (the native
@@ -80,7 +104,7 @@ pub fn parse_worker_idle_ms(raw: str) -> i32 {
 }
 
 pub fn worker_idle_ms(env_var: str) -> i32 {
-    if std.os.target_os() > 1u8 { return WORKER_DEFAULT_IDLE_MS }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return WORKER_DEFAULT_IDLE_MS }
     parse_worker_idle_ms(provide { std.sys.SystemEnv } { std.sys.Env.var(env_var) } ?? "")
 }
 
@@ -107,7 +131,7 @@ pub fn ensure_private_dir(dir: str) -> str needs { std.os.Libc } fails { Fallbac
         if !win_path_private(dir, true) { fail Fallback { reason: "expected a private worker directory (owner and DACL)" } }
         return dir.clone()
     }
-    if std.os.target_os() > 1u8 { fail Fallback { reason: "POSIX worker directory required" } }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { fail Fallback { reason: "POSIX worker directory required" } }
     let uid = checked_worker_uid()?
     std.os.mkdir(dir, PRIVATE_DIR_CREATE_MODE) ?? ()
     let st = std.os.lstat(dir) ?? fail Fallback { reason: "stat worker directory failed" }
@@ -121,7 +145,7 @@ pub fn ensure_private_dir(dir: str) -> str needs { std.os.Libc } fails { Fallbac
 /// (`windows_worker_dir` on Windows).
 pub fn private_worker_dir(prefix: str) -> str needs { std.os.Libc } fails { Fallback } {
     if std.os.target_os() == 2u8 { return windows_worker_dir(prefix)? }
-    if std.os.target_os() > 1u8 { fail Fallback { reason: "POSIX worker directory required" } }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { fail Fallback { reason: "POSIX worker directory required" } }
     let uid = checked_worker_uid()?
     ensure_private_dir("/tmp/$prefix-$uid")?
 }
@@ -135,7 +159,7 @@ pub fn strip_trailing_slashes(path: str) -> str {
 
 /// Verify an already-opened directory descriptor is a real `0700` directory owned by this user.
 pub fn verify_private_dir_fd(dir: std.os.DirFd) needs { std.os.Libc } fails { Fallback } {
-    if std.os.target_os() > 1u8 { fail Fallback { reason: "POSIX provider cache required" } }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { fail Fallback { reason: "POSIX provider cache required" } }
     let st = dir.borrow().fstat() ?? fail Fallback { reason: "stat provider directory failed" }
     if std.sys.stat_mode(st).to_u32() != PRIVATE_DIR_MODE || std.sys.stat_uid(st) != checked_worker_uid()? {
         fail Fallback { reason: "expected private 0700 provider directory" }
@@ -144,7 +168,7 @@ pub fn verify_private_dir_fd(dir: std.os.DirFd) needs { std.os.Libc } fails { Fa
 
 /// Open `path` without creating it or following a trailing symlink, then verify `0700` + owner UID.
 pub fn open_private_dir(path: str) -> std.os.DirFd needs { std.os.Libc } fails { Fallback } {
-    if std.os.target_os() > 1u8 { fail Fallback { reason: "POSIX provider cache required" } }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { fail Fallback { reason: "POSIX provider cache required" } }
     let leaf = strip_trailing_slashes(path)
     let dir: std.os.DirFd = std.os.DirFd.open_dir_nofollow(leaf) ?? fail Fallback { reason: "open private 0700 provider directory" }
     errdefer std.os.DirFd.close_quiet(move dir)
@@ -155,7 +179,7 @@ pub fn open_private_dir(path: str) -> std.os.DirFd needs { std.os.Libc } fails {
 /// Clear group/other write and special bits on a freshly staged regular file without following
 /// symlinks or widening restrictive bits (`raw_mode & mode`); no-op off POSIX.
 pub fn tighten_staged_regular(path: str, mode: u32) needs { std.os.Libc } fails { Fallback } {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let flags = std.os.O_RDONLY | std.os.o_nofollow() | std.os.O_NONBLOCK
     let fd: std.os.Fd = std.os.open(path, flags, 0u32) ?? fail Fallback { reason: "open staged output $path" }
     defer std.os.close_quiet(move fd)
@@ -706,7 +730,7 @@ pub fn accept_error_is_transient(code: i32, mut einval_streak: u64) -> bool {
 
 /// Return the connected Unix-socket peer iff its kernel-reported UID matches the current UID.
 pub fn same_uid_peer(fd: i32) -> Option<std.os.UnixPeer> needs { std.os.Libc } {
-    if std.os.target_os() > 1u8 { return .None }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return .None }
     let socket: std.os.Fd = std.os.from_raw(fd)
     defer { let _ = std.os.into_raw(move socket) }
     let peer: std.os.UnixPeer = std.os.unix_peer(socket) ?? return .None
@@ -718,7 +742,7 @@ pub fn same_uid_peer(fd: i32) -> Option<std.os.UnixPeer> needs { std.os.Libc } {
 /// Unlink `path` iff `lstat(path)` currently has inode `expected_ino`. Returns `true` only when
 /// the inode matched and `unlink(2)` succeeded.
 pub fn unlink_if_inode(path: str, expected_ino: u64) -> bool needs { std.os.Libc } {
-    if std.os.target_os() > 1u8 { return false }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return false }
     if (try std.os.lstat(path)) is .Ok(now) && std.sys.stat_ino(now) == expected_ino {
         return (try std.os.Libc.unlink(path)).is_ok()
     }
@@ -738,6 +762,15 @@ pub fn single_threaded() -> bool needs { std.sys.Fs } {
         return match (try std.sys.Fs.list("/proc/self/task")) {
             .Ok(tasks) => tasks.len() == 1u64
             .Err(_) => false
+        }
+    }
+    if std.os.target() is .FreeBsd {
+        return provide { FreeBsdDevWorkerSys } {
+            let mib = WorkerProcMib { oid: [1i32, 14i32, 1i32, FreeBsdDevWorkerSys.pid()] }
+            let info = WorkerKinfoProc { prefix: [0u8; 596], numthreads: 0i32, suffix: [0u8; 488] }
+            let len = 1088u64
+            FreeBsdDevWorkerSys.proc_info(mut mib, 4u32, mut info, mut len, 0u64, 0u64) == 0i32
+                && len == 1088u64 && info.numthreads == 1i32
         }
     }
     false
@@ -797,7 +830,7 @@ pub fn reply_send_ms(phases: u64) -> u64 {
 /// Wait for `pid` under a blocking handoff, retrying `EINTR`. Returns `.Some(raw_status)` only
 /// when `waitpid` returned `pid`.
 pub fn reap_pid(pid: i32) -> Option<i32> needs { std.sys.ProcSys } {
-    if std.os.target_os() > 1u8 || pid <= 0i32 { return .None }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || pid <= 0i32 { return .None }
     let tok = std.rt.enter_blocking(std.rt.BlockKind.Syscall)
     defer std.rt.exit_blocking(tok)
     let st = std.sys.SpawnStatus { value: 0i32 }
@@ -816,7 +849,7 @@ pub fn reap_pid(pid: i32) -> Option<i32> needs { std.sys.ProcSys } {
 /// kernel sleep cannot be terminated by `SIGKILL` under POSIX). Returns `.Some(raw_status)` only
 /// when `waitpid` returned `pid`.
 pub fn reap_pid_bounded(pid: i32, timeout_ms: u64) -> Option<i32> needs { std.sys.ProcSys } {
-    if std.os.target_os() > 1u8 || pid <= 0i32 { return .None }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || pid <= 0i32 { return .None }
     let st = std.sys.SpawnStatus { value: 0i32 }
     let deadline = deadline_after_ms(timeout_ms)
     loop {
@@ -844,13 +877,13 @@ pub fn reap_pid_bounded(pid: i32, timeout_ms: u64) -> Option<i32> needs { std.sy
     }
 }
 
-/// Create a close-on-exec pipe. Linux uses atomic `pipe2(O_CLOEXEC)`; Darwin holds
+/// Create a close-on-exec pipe. Linux and FreeBSD use atomic `pipe2(O_CLOEXEC)`; Darwin holds
 /// `std.sys.WatchedSpawn` across `pipe()` and both `FD_CLOEXEC` calls so no concurrent spawn
 /// observes either end while still inheritable.
 pub fn open_cloexec_pipe() -> std.sys.PipePair needs { std.os.Libc, std.sys.ProcSys } fails { Fallback } {
-    if std.os.target_os() > 1u8 { fail Fallback { reason: "POSIX pipe required" } }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { fail Fallback { reason: "POSIX pipe required" } }
     let pair = std.sys.PipePair { read: -1i32, write: -1i32 }
-    if std.os.target_os() == 0u8 {
+    if std.os.target() is .Linux | .FreeBsd {
         try { let _ = std.sys.ProcSys.pipe2(mut pair, std.os.O_CLOEXEC)?; () } catch {
             std.os.Errno { code } => fail Fallback { reason: "pipe2(O_CLOEXEC) failed (errno $code)" }
         }
@@ -880,7 +913,7 @@ pub fn worker_spawn_flags(darwin: bool) -> i16 {
 /// Configure `attrs` for a resident worker that outlives its first client (fresh pgrp, empty
 /// signal mask, all dispositions reset to `SIG_DFL`, and `CLOEXEC_DEFAULT` on Darwin).
 pub fn configure_worker_spawn_attrs(mut attrs: std.sys.SpawnAttrs) -> bool needs { std.sys.ProcSys } {
-    if std.os.target_os() > 1u8 { return false }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return false }
     let none = std.sys.SigSet { words: [0; 16] }
     let defaults = std.sys.SigSet { words: [std.u64.MAX; 16] }
     let flags = worker_spawn_flags(std.os.target_os() == 1u8)
@@ -891,8 +924,8 @@ pub fn configure_worker_spawn_attrs(mut attrs: std.sys.SpawnAttrs) -> bool needs
 }
 
 /// Spawn `exe` with stdio redirected to `/dev/null`, each `(src, dst)` in `pass_fds` duplicated
-/// into the child, all descriptors `>= close_from_fd` closed (Linux `addclosefrom_np`, Darwin
-/// `POSIX_SPAWN_CLOEXEC_DEFAULT`), and clean signal/pgrp attributes. Holds `WatchedSpawn` strictly
+/// into the child, all descriptors `>= close_from_fd` closed (Linux/FreeBSD `addclosefrom_np`,
+/// Darwin `POSIX_SPAWN_CLOEXEC_DEFAULT`), and clean signal/pgrp attributes. Holds `WatchedSpawn` strictly
 /// across attribute setup and `posix_spawn`, releasing it before returning the spawned PID.
 pub fn spawn_isolated_worker(
     exe: str,
@@ -901,7 +934,7 @@ pub fn spawn_isolated_worker(
     pass_fds: Vec<(i32, i32)>,
     close_from_fd: i32,
 ) -> i32 needs { std.sys.ProcSys } fails { Fallback } {
-    if std.os.target_os() > 1u8 { fail Fallback { reason: "POSIX worker required" } }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { fail Fallback { reason: "POSIX worker required" } }
     if close_from_fd < 3i32 { fail Fallback { reason: "invalid close_from_fd" } }
     for i in 0u64..pass_fds.len() {
         let pair = pass_fds[i]
@@ -924,6 +957,10 @@ pub fn spawn_isolated_worker(
     if std.os.target_os() == 0u8 {
         let rc_cf = provide { LinuxDevWorkerSys } { linux_close_from(mut actions, close_from_fd) }
         if rc_cf != 0i32 { fail Fallback { reason: "worker spawn addclosefrom failed" } }
+    }
+    if std.os.target() is .FreeBsd {
+        let rc = provide { FreeBsdDevSpawnSys } { FreeBsdDevSpawnSys.close_from(mut actions, close_from_fd) }
+        if rc != 0i32 { fail Fallback { reason: "worker spawn addclosefrom failed" } }
     }
     for fd in 0u64..3u64 {
         if std.sys.ProcSys.actions_open(mut actions, fd.to_i32(), "/dev/null", std.os.O_RDWR, 0u16) != 0i32 {
@@ -948,7 +985,7 @@ pub fn spawn_isolated_worker(
 /// The intermediate parent sets the child's pgrp and calls `_exit(0)`; the child calls
 /// `setpgid(0, 0)` and returns `true` on success (or `false` if `fork`/`setpgid` fails).
 pub fn detach_worker_process() -> bool needs { std.sys.ProcSys } {
-    if std.os.target_os() > 1u8 { return false }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return false }
     provide { std.os.Libc, PosixDevWorkerSys } {
         flush_stdio()
         let child = PosixDevWorkerSys.fork_child() ?? return false

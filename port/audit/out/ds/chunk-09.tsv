@@ -1,0 +1,149 @@
+S2374	OFF	ok	medium	Linux arm64 -march tuning; FreeBSD amd64 target skips to generic, unaffected.
+S2375	POSIX	ok	high	Windows/Wasm branch; FreeBSD falls through to shared POSIX atomic write path.
+S2376	OFF	ok	high	macOS xcrun /usr/bin/clang shim skipped on FreeBSD; returns path unchanged.
+S2377	POSIX	ok	high	Windows-only early return; FreeBSD continues shared POSIX object cleanup.
+S2378	POSIX	ok	high	Non-Windows ino/ctime generation check; FreeBSD POSIX CStat provides both.
+S2379	POSIX	ok	high	Non-Wasm target uses shared parallel tool hash path; FreeBSD proceeds.
+S2380	POSIX	ok	high	Non-Wasm target uses parallel version/target probe; FreeBSD joins POSIX path.
+S2381	POSIX	ok	high	macOS-only case folding; FreeBSD false like Linux, case-sensitive POSIX paths.
+S2382	POSIX	ok	high	Wasm-only false; FreeBSD continues shared non-Wasm validation path.
+S2383	POSIX	ok	high	Windows/Wasm-only true; FreeBSD takes shared POSIX/GNU path.
+S2384	POSIX	ok	high	macOS-only case-insensitive compare; FreeBSD false like Linux, POSIX exact path.
+S2385	POSIX	ok	high	Wasm-only false; FreeBSD continues shared non-Wasm validation.
+S2386	POSIX	ok	high	Windows-only branch skipped; FreeBSD takes shared POSIX replace path.
+S2387	POSIX	ok	high	macOS-only case folding; FreeBSD false like Linux, case-sensitive POSIX paths.
+S2388	POSIX	ok	high	Wasm/invalid-input guard; FreeBSD continues shared POSIX cache prepare path.
+S2389	POSIX	ok	high	macOS-only case folding; FreeBSD false like Linux, case-sensitive POSIX paths.
+S2390	POSIX	ok	high	Windows/Wasm/Android excluded; FreeBSD continues shared POSIX digest path.
+S2391	DARWIN	ok	medium	Non-Linux returns false like macOS: libLLVM in-process opt-in only; FreeBSD policy decision.
+S2392	POSIX	ok	high	Windows-only exclusion skipped; FreeBSD continues shared POSIX release path.
+S2393	POSIX	ok	high	Windows returns None; FreeBSD proceeds to shared POSIX nlink/sole-link check.
+S2394	LINUX	ok	medium	Default target X86_64Linux, overwritten by explicit target in production; LP64 matches FreeBSD amd64.
+S2395	OFF	ok	high	macOS arm64-only dev image; FreeBSD skips and returns None.
+S2396	POSIX	ok	high	Non-Windows ino/ctime freshness check; FreeBSD POSIX stat supplies both.
+S2397	POSIX	ok	high	Non-Windows stat probe; FreeBSD uses dev_probe_stat, Windows None branch skipped.
+S2398	POSIX	ok	high	Non-Windows memo eligibility; FreeBSD joins POSIX stat memo path.
+S2399	OFF	ok	medium	Linux-only x64 dev backend gating; FreeBSD feature disabled; non-Linux branch not reached.
+S2400	POSIX	wrong	medium	Guard excludes FreeBSD, skipping X64 hot-cache private-dir check; add FreeBSD to Linux/MacOs guard.
+S2401	OFF	ok	high	Linux-only x64 dev readlink helper; FreeBSD returns None fallback.
+S2402	OFF	ok	high	Linux-only x64 driver-tool memo key; FreeBSD returns None and uses uncached probe path.
+S2403	DARWIN	ok	high	Non-Linux arm directly probes driver tool without cache; works on FreeBSD.
+S2404	DARWIN	ok	high	Non-Linux arm probes driver tool without cache; works on FreeBSD.
+S2405	POSIX	ok	high	Non-Windows error path fails EmitFault.Io; FreeBSD shares POSIX behavior.
+S2406	POSIX	ok	high	Passes std.os.target(); FreeBSD propagates its own OS tag to publish receipt.
+S2407	POSIX	ok	high	Non-Windows rename receipt sets renamed=true; FreeBSD shares POSIX semantics.
+S2408	POSIX	ok	high	Non-Windows fast receipt path; FreeBSD joins POSIX branch.
+S2409	POSIX	ok	high	Windows branch skipped; FreeBSD uses shared POSIX libLLVM load path.
+S2410	POSIX	ok	high	Windows branch skipped; FreeBSD uses shared POSIX libLLVM load path.
+S2411	NONE	ok	high	Windows-only arch selection call inside Windows branch; FreeBSD never executes.
+S2412	POSIX	ok	high	Passes std.os.target() and host CPU; FreeBSD uses generic non-Windows arch probe.
+S2413	POSIX	ok	high	Windows branch skipped; FreeBSD uses shared POSIX load path.
+S2414	POSIX	ok	high	Windows-only attempt branch skipped; FreeBSD takes shared POSIX attempt.
+S2415	POSIX	ok	high	Non-Windows absolute path test; FreeBSD POSIX path starts with '/'.
+S2416	POSIX	ok	high	Non-Windows POSIX path normalization; FreeBSD shares branch.
+S2417	POSIX	ok	high	Windows branch skipped; FreeBSD takes shared POSIX file-key path.
+S2418	POSIX	ok	high	Non-Windows return branch; FreeBSD shares POSIX file-key result.
+S2419	POSIX	ok	high	Passes std.os.target(); FreeBSD supplies its own OS to file-key matcher.
+S2420	POSIX	ok	high	Non-Windows absolute path check; FreeBSD uses POSIX '/' rule.
+S2421	POSIX	ok	high	Passes std.os.target() to POSIX path key; FreeBSD propagates OS tag.
+S2422	POSIX	ok	high	Passes std.os.target() to file-key processing; FreeBSD propagates OS tag.
+S2423	POSIX	ok	high	Windows branch skipped; FreeBSD uses shared POSIX search path.
+S2424	OWN	wrong	high	!linux picks macOS .dylib list; FreeBSD needs /usr/local/lib/libLLVM.so and /usr/local/llvm*/lib; include/paths.h _PATH_LOCALBASE=/usr/local.
+S2425	POSIX	error	high	FreeBSD dlopen/dlsym/dlclose/dladdr exist with same signatures and Dl_info; include/dlfcn.h; add freebsd to @target(os).
+S2426	OFF	ok	high	Linux-only LibllvmLinuxOs dlinfo/dup3/proc ops; absent on FreeBSD, no caller needed.
+S2427	NONE	ok	high	Windows-only LibllvmWindowsOs interface; FreeBSD never references it.
+S2428	DARWIN	ok	high	FreeBSD RTLD_DEFAULT=(void*)-2=0xFFFF_FFFF_FFFF_FFFE; include/dlfcn.h matches non-Linux arm.
+S2429	LINUX	wrong	high	FreeBSD RTLD_GLOBAL=0x100 (256), include/dlfcn.h; matches Linux arm, untouched picks macOS 8.
+S2430	OWN	wrong	high	FreeBSD RTLD_NOLOAD=0x2000 (8192), include/dlfcn.h; matches neither Linux 4 nor macOS 16; add FreeBSD arm.
+S2431	POSIX	ok	high	Windows branch skipped; FreeBSD uses shared POSIX dlsym/dlopen path.
+S2432	POSIX	ok	high	Windows branch skipped; FreeBSD uses shared POSIX dladdr path.
+S2433	POSIX	ok	high	Windows branch skipped; FreeBSD uses shared POSIX dlopen path.
+S2434	POSIX	ok	high	Windows branch skipped; FreeBSD uses shared POSIX dlsym/dlclose path.
+S2435	POSIX	ok	high	Windows branch skipped; FreeBSD uses shared POSIX dlopen verification.
+S2436	POSIX	ok	high	Windows branch skipped; FreeBSD uses shared POSIX dlsym/dladdr path.
+S2437	POSIX	ok	high	Non-Windows dlsym/dladdr branch; FreeBSD shares POSIX dlfcn semantics.
+S2438	OFF	ok	high	Linux-only dlinfo/link_map handle-base helper; FreeBSD returns None fallback.
+S2439	OFF	ok	high	Linux-only link_map ownership check; FreeBSD returns false fallback.
+S2440	OFF	ok	high	Linux-only /proc/self/fd dup3 dlopen helper; FreeBSD has no /proc, keep absent.
+S2441	OFF	ok	high	Linux-only /proc/self/fd handle verification; FreeBSD skips and returns None.
+S2442	OFF	ok	high	Linux-only link_map defining-image check; FreeBSD returns None fallback.
+S2443	POSIX	ok	high	Non-Windows descriptor-bound dlopen path; FreeBSD shares POSIX open/flags.
+S2444	POSIX	ok	high	Non-Windows open-first libLLVM load; FreeBSD shares POSIX path.
+S2445	POSIX	ok	high	Windows failure branch skipped; FreeBSD uses shared POSIX open path.
+S2446	OFF	ok	high	Linux /proc/self/fd probe disabled on FreeBSD (no /proc); keep absent.
+S2447	DARWIN	ok	medium	Non-Linux LAZY/NOLOAD dlopen arm works for FreeBSD once RTLD_NOLOAD (S2430) is fixed.
+S2448	DARWIN	ok	high	Non-Linux file-key ownership arm uses POSIX stat identity; works on FreeBSD.
+S2449	DARWIN	ok	medium	FreeBSD RTLD_LAZY=1 matches macOS arm; include/dlfcn.h; RTLD_GLOBAL fix (S2429) required.
+S2450	OFF	ok	high	Linux-only /proc/link_map verification skipped on FreeBSD; no /proc; keep absent.
+S2451	LINUX	wrong	high	Blank triple returns !linux=true, treating FreeBSD ELF host as non-ELF; must return false like Linux.
+S2452	POSIX	ok	high	Non-Windows host path separator ':'; FreeBSD POSIX path list.
+S2453	NONE	ok	high	Windows .lib matching arm skipped; FreeBSD ELF uses NativeLibOs.Elf.
+S2454	OFF	ok	high	Darwin toolchain hashing path only called for Apple targets; FreeBSD ELF never enters.
+S2455	POSIX	ok	high	Non-Apple/non-Windows target maps to NativeLibOs.Elf; correct for FreeBSD ELF.
+S2456	OFF	ok	high	Darwin toolchain hashing gated to macOS host; FreeBSD returns None fallback.
+S2457	OFF	ok	high	Linux-only direct lld/mold path; FreeBSD skips and uses normal link proof.
+S2458	NONE	ok	high	Windows CRT .lib lookup inside Windows-only helper; FreeBSD uses ELF path.
+S2459	POSIX	ok	high	Non-Windows receipt compares mode/dev/ino; FreeBSD POSIX stat identity works.
+S2460	POSIX	ok	high	Non-Windows mode is mode&0xfff; FreeBSD shares POSIX mode handling.
+S2461	OFF	ok	high	macOS arm64-only direct host backend; FreeBSD amd64 returns None/LLVM.
+S2462	POSIX	ok	high	Passes std.os.target() to direct-host check; FreeBSD gets appropriate none.
+S2463	POSIX	ok	high	Non-Windows host path preserves case; FreeBSD POSIX path semantics.
+S2464	POSIX	ok	high	Non-Windows prefix preserves case; FreeBSD POSIX path semantics.
+S2465	POSIX	ok	high	Passes std.os.windows()=false; FreeBSD uses POSIX system-header roots.
+S2466	POSIX	ok	high	Passes windows=false/macos=false; FreeBSD uses sys_roots/sys_files POSIX deps.
+S2467	OFF	ok	high	macOS /usr/bin/clang xcrun shim skipped; FreeBSD returns found path.
+S2468	POSIX	ok	high	Windows PATH lookup skipped; FreeBSD uses shared POSIX PATH search.
+S2469	POSIX	ok	high	Windows prefix skip length skipped; FreeBSD starts at 0 POSIX path.
+S2470	POSIX	ok	high	Windows dependency path check skipped; FreeBSD uses POSIX path rules.
+S2471	POSIX	ok	high	Non-Windows path key preserves case; FreeBSD case-sensitive POSIX paths.
+S2472	POSIX	ok	high	Windows sysroot list skipped; FreeBSD uses shared non-Windows /usr/include roots.
+S2473	OFF	ok	high	macOS SDK/Frameworks roots skipped on FreeBSD; only POSIX roots added.
+S2474	OFF	ok	high	macOS SDK settings skipped on FreeBSD; only .sdk-suffixed sysroot triggers Apple files.
+S2475	POSIX	ok	high	Non-Windows null device '/dev/null'; FreeBSD has /dev/null.
+S2476	POSIX	ok	high	Passes std.os.windows()=false; FreeBSD uses POSIX system-header predicate.
+S2477	NONE	ok	high	Windows .lib candidate arm skipped; FreeBSD uses NativeLibOs.Elf .so/.a.
+S2478	LINUX	ok	high	Linux profile dylib_ext() returns .so; FreeBSD ELF shared libs also .so.
+S2479	OFF	ok	high	macOS SDK lookup returns None off macOS; FreeBSD skips Apple SDK discovery.
+S2480	POSIX	ok	high	Non-Windows mode 0o077 check; FreeBSD joins POSIX cache mode guard.
+S2481	POSIX	wrong	high	Linux/MacOs guard excludes FreeBSD, skipping uid==euid ownership check; add FreeBSD.
+S2482	POSIX	ok	medium	Passes std.os.target(); fixed for FreeBSD when emit_plan_key_stat_ok guard includes it.
+S2483	POSIX	ok	high	Windows identity-cache branch skipped; FreeBSD uses XDG/HOME POSIX path.
+S2484	POSIX	ok	high	Windows-only LOCALAPPDATA read skipped; FreeBSD gets empty string.
+S2485	POSIX	ok	high	Windows-only USERPROFILE read skipped; FreeBSD gets empty string.
+S2486	POSIX	ok	high	Passes std.os.target(); FreeBSD uses xdg/HOME POSIX identity cache.
+S2487	OFF	ok	high	Sealed std archives only Linux/aarch64/macOS; FreeBSD unsupported, k2_std_archive_at_fd returns Unclosed and falls back.
+S2488	OFF	ok	high	Linux llvm-ar arm; FreeBSD unsupported hits wildcard InvalidTarget; archive feature off via supported_target.
+S2489	OFF	ok	high	Supported-target predicate lists only Linux and Aarch64MacOs; FreeBSD returns false and uses fallback.
+S2490	POSIX	ok	high	Non-Windows generation reuse check; FreeBSD POSIX stat ino/ctime works.
+S2491	OFF	ok	high	macOS /tmp,/var -> /private rewrite skipped on FreeBSD; real /tmp and /var used.
+S2492	OFF	ok	high	Private archive cache open is Linux/MacOs only; FreeBSD returns None fallback.
+S2493	OFF	ok	high	Archive cache lookup returns MissFallback on FreeBSD; stage-copy path still works.
+S2494	OFF	ok	high	Archive cache retrieval skipped on FreeBSD; existing stage-copy fallback used.
+S2495	LINUX	ok	medium	Default X86_64Linux; production sets FnEmitter target from c.target; default SysV64 matches FreeBSD amd64.
+S2496	OWN	wrong	high	New X86_64FreeBsd missing from x86 check; is_x64 false skips bswap/x86 AES target path; add variant.
+S2497	OWN	wrong	high	X86_64FreeBsd not in x86 is-chain; falls scalar 'none' instead of CPUID AES-NI path; add variant.
+S2498	OWN	wrong	high	X86_64FreeBsd not in x86 is-chain; falls scalar 'none' instead of CPUID PCLMUL GHASH; add variant.
+S2499	OWN	wrong	high	X86_64FreeBsd hits _=>Shift128 instead of X86Pshufb; add variant to x86 arm (wildcard hides omission).
+S2500	OWN	wrong	high	X86_64FreeBsd hits _=>software CRC only, skipping x86 PCLMUL/pshufb dispatch; add variant to x86 arm.
+S2501	OWN	wrong	high	X86_64FreeBsd missing from sha1 x86 check; sha1_mode falls Off instead of ProbeX86.
+S2502	OWN	error	high	Exhaustive LlvmTarget match; adding X86_64FreeBsd fails compile; add to x86 SHA-256 dispatch arm.
+S2503	OWN	wrong	high	X86_64FreeBsd falls _=>Software not X86Pclmul; add new variant to x86 clmul arm.
+S2504	OWN	wrong	high	FreeBSD x86_64 datalayout needs e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128 (clang x86_64-unknown-freebsd); _=>empty.
+S2505	LINUX	ok	medium	Target-unaware wrapper hardcodes X86_64Linux; FreeBSD ELF TLS word matches Linux; production passes real target.
+S2506	LINUX	ok	medium	Target-unaware wrapper hardcodes X86_64Linux; FreeBSD ELF TLS word matches Linux; production passes real target.
+S2507	OWN	error	high	Exhaustive; add X86_64FreeBsd. FreeBSD SIGBUS=10, SIG_UNBLOCK=2, sa_size=32 flags@8=0x45, si_addr@24, fp/sp/pc=88/200/176; sys/sys/signal.h, sys/x86/include/ucontext.h
+S2508	OWN	error	high	Exhaustive match; add X86_64FreeBsd. FreeBSD no futex: SYS__umtx_op=454 (sys/sys/syscall.h), UMTX_OP_WAKE=3/PRIVATE=16 (sys/sys/umtx.h).
+S2509	LINUX	ok	medium	Target-unaware wrapper hardcodes X86_64Linux; FreeBSD ELF TLS word matches Linux; target-aware callers pass real target.
+S2510	POSIX	ok	high	FreeBSD takes target-aware runtime_decls_at with real target; Linux fast path not needed.
+S2511	LINUX	ok	medium	Target-unaware wrapper hardcodes X86_64Linux; FreeBSD ELF TLS word matches Linux; production passes real target.
+S2512	OWN	error	high	Exhaustive LlvmTarget match; adding X86_64FreeBsd fails compile; add to x86 false arm (amd64 not NEON).
+S2513	OWN	wrong	medium	target_os_mask_text scans bits 0..3 only; FreeBSD mask bit 16 omitted from @target(os=...) BodyGap diagnostic (DESIGN tag 4).
+S2514	POSIX	ok	high	Windows prefix-completeness check skipped; FreeBSD Posix source root path passes.
+S2515	POSIX	ok	high	target_os tag 4 (FreeBSD) maps to Posix flavor; only tag 2 is Windows.
+S2516	POSIX	ok	high	target_os tag 4 maps to Posix path flavor; only tag 2 is Windows.
+S2517	NONE	ok	high	Windows case-insensitive env matching arm skipped; FreeBSD uses exact Posix match.
+S2518	POSIX	ok	high	Windows removes empty branch var; FreeBSD Posix emits NAME= as documented.
+S2519	POSIX	ok	high	Non-Windows target maps to ChildEnvOs.Posix; correct FreeBSD child env family.
+S2520	NONE	ok	high	Windows child-env arm skipped; FreeBSD takes Posix scrubbed env arm.
+S2521	OWN	wrong	high	x86_64-unknown-freebsd falls to Aarch64MacOs/Darwin tag; add FreeBSD arm returning X86_64FreeBsd (tag 4).
+S2522	POSIX	ok	high	Windows=false leaf validation; FreeBSD uses POSIX filename/PATH_MAX rules.

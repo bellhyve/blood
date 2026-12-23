@@ -166,6 +166,8 @@ priv fn sdc_assert_attrs(info: str, ws_root: str) needs { std.os.Libc } fails { 
     let names = sdc_attr_values(info, "DW_AT_name")
     assert dirs.len() > 0u64
     for d in dirs {
+        // FreeBSD ships crt1.o and its siblings with debug info of their own.
+        if std.os.target() is .FreeBsd && d.starts_with("/usr/obj/") { continue }
         assert d == ws_root
         assert std.os.exists("$d/app/main.blood")?
         assert std.os.exists("$d/app/util.blood")?

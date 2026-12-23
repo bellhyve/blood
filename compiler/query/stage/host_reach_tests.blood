@@ -1692,7 +1692,7 @@ pub extern service Libc {
     fn ping(x: u64) -> u64 = "hr_ping";
 }
 pub shareable extern service PosixSys {
-    @target(os: "linux", os: "macos", os: "wasm") fn open_raw(x: u64) -> u64 = "hr_posix_open";
+    @target(os: "linux", os: "macos", os: "wasm", os: "freebsd") fn open_raw(x: u64) -> u64 = "hr_posix_open";
 }
 @target(os: "windows")
 priv shareable extern service WinDirect {
@@ -1703,7 +1703,7 @@ priv shareable extern service WinIndirect {
     @indirect fn call_raw(fp: u64) -> u64;
 }
 pub shareable extern service MixedSys {
-    @target(os: "linux", os: "macos") fn direct_op(x: u64) -> u64 = "hr_mix_direct";
+    @target(os: "linux", os: "macos", os: "freebsd") fn direct_op(x: u64) -> u64 = "hr_mix_direct";
     @target(os: "windows") @indirect fn indirect_op(fp: u64) -> u64;
 }
 pub fn pure_fn(x: u64) -> u64 { x }

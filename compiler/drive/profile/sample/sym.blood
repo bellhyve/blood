@@ -619,13 +619,13 @@ pub fn prof_symbolize_addrs(
         return ("atos", resolved, warn)
     }
 
-    if host_os == 0u8 {
+    if host_os == 0u8 || host_os == 4u8 {
         let (tool_name, tool_path, is_llvm): (str, str, bool) = match blood.drive_core.find_host_tool_for_cc("llvm-symbolizer", blood.drive_core.ToolKind.Llvm, cc_path) {
             .Some(p) => ("llvm-symbolizer", p, true)
             .None => match blood.drive_core.find_host_tool("addr2line", blood.drive_core.ToolKind.Plain) {
                 .Some(p) => ("addr2line", p, false)
                 .None => {
-                    let hint = blood.drive_core.host_tool_install_hint_for(0u8, "llvm-symbolizer")
+                    let hint = blood.drive_core.host_tool_install_hint_for(host_os, "llvm-symbolizer")
                     return ("none", resolved, Option.Some("no symbolizer found (llvm-symbolizer/addr2line): $hint"))
                 }
             }

@@ -59,7 +59,7 @@ test "tcp_listen_reuseport binds two independent listeners to the same loopback 
     }
 }
 
-test "sockaddr_in_for writes Darwin (16, 2) and Linux/Windows 2-byte LE AF_INET (2, 0)" {
+test "sockaddr_in_for writes BSD (16, 2) and Linux/Windows 2-byte LE AF_INET (2, 0)" {
     let port_be: u16 = std.os.htons(8080u16)
     let addr_be: u32 = std.os.htonl(0x7f00_0001u32)
 
@@ -70,6 +70,9 @@ test "sockaddr_in_for writes Darwin (16, 2) and Linux/Windows 2-byte LE AF_INET 
     let darwin_sa: std.os.SockAddrIn = std.os.sockaddr_in_for(1u8, port_be, addr_be)
     assert darwin_sa.len == 16u8 && darwin_sa.family == 2u8
     assert darwin_sa.port == port_be && darwin_sa.addr == addr_be
+    let freebsd_sa: std.os.SockAddrIn = std.os.sockaddr_in_for(4u8, port_be, addr_be)
+    assert freebsd_sa.len == 16u8 && freebsd_sa.family == 2u8
+    assert freebsd_sa.port == port_be && freebsd_sa.addr == addr_be
 
     let win_sa: std.os.SockAddrIn = std.os.sockaddr_in_for(2u8, port_be, addr_be)
     assert win_sa.len == 2u8 && win_sa.family == 0u8
@@ -341,6 +344,13 @@ test "recv_from_into clamps max u64.MAX without overflow and leaves Bytes unchan
     }
 }
 
+/// Waits up to 5 s for a datagram: loopback delivery is asynchronous on FreeBSD, where a
+/// zero-length `recvfrom` answers at once with no peer.
+priv fn wait_datagram(fd: std.os.Fd) needs { std.os.Libc } fails { std.os.Errno } {
+    let fds = std.os.poll_batch(fd.borrow().raw_fd(), std.os.POLLIN)
+    let _ = std.os.Libc.poll(mut fds, std.ffi.CNfds.from_u64(1), 5000i32)?
+}
+
 test "recv_from_slice clamps slices above INT32_MAX without Darwin EINVAL, handles empty slices, and guards unsupported OS before reserving" {
     assert std.os.IO_MAX <= 0x7FFF_FFFFu64
     assert std.os.io_end(0u64, 0u64) == 0u64
@@ -401,6 +411,7 @@ test "recv_from_slice clamps slices above INT32_MAX without Darwin EINVAL, handl
                 defer std.sys.Net.close_quiet(move zsrv)
                 let zport: u16 = std.sys.Net.local_port(zsrv)?
                 let _ = std.sys.Net.send_to(cli, std.sys.SocketAddr.v4(std.sys.Ipv4Addr.from_bits(UDP_LOOPBACK), zport), b"")?
+                wait_datagram(zsrv)?
                 let info_zero: std.sys.DatagramInfo = {
                     let empty_dst: [u8] = guard_buf.slice_u8_mut(0u64, 0u64)
                     std.os.recv_from_slice(zsrv, mut empty_dst)?
@@ -413,6 +424,7 @@ test "recv_from_slice clamps slices above INT32_MAX without Darwin EINVAL, handl
 
                 let _ = std.sys.Net.send_to(cli, std.sys.SocketAddr.v4(std.sys.Ipv4Addr.from_bits(UDP_LOOPBACK), zport), b"")?
                 let zero_rx: std.bytes.Bytes = std.bytes.Bytes.new()
+                wait_datagram(zsrv)?
                 let info_zero_fd: std.sys.DatagramInfo = zero_rx.recv_from_fd(zsrv, 0u64)?
                 assert info_zero_fd.len == 0u64
                 if std.os.linux() {
@@ -767,7 +779,8 @@ test "shared set_cloexec and net_consts_for_os cover typed Os variants and EBADF
     assert net_consts_for_os(std.os.Os.MacOs).af_inet6 == 30
     assert net_consts_for_os(std.os.Os.Windows).af_inet6 == 23
     assert net_consts_for_os(std.os.Os.Wasm).af_inet6 == 30
-    if std.os.target() is .Linux | .MacOs {
+    assert net_consts_for_os(std.os.Os.FreeBsd).af_inet6 == 28
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         provide { std.os.Libc } {
             let bad: i32 = try {
                 set_cloexec(-1)?
@@ -879,7 +892,7 @@ priv fn sf_test_linux_sigpipe_blocked() -> bool {
 }
 
 test "sendfile to a closed socket returns EPIPE without killing under SIG_IGN and SIG_DFL" {
-    if !(std.os.target() is .Linux | .MacOs) { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.ProcSys } {
         let dir: str = std.os.temp_dir("/tmp", "b2_sendfile_epipe_disp")?
         defer { let _ = (try std.os.remove_all(dir)).ok() }
@@ -913,6 +926,23 @@ test "sendfile to a closed socket returns EPIPE without killing under SIG_IGN an
                 assert code == std.os.EPIPE
                 assert !sf_test_linux_sigpipe_blocked()
                 assert !net_sigpipe_pending()?
+            }
+        } else if std.os.target() is .FreeBsd {
+            let orig_sa: std.sys.FreeBsdSigaction = std.sys.FreeBsdSigaction { handler: 0u64, flags: 0i32, mask: [0u32; 4] }
+            let _ = std.sys.ProcSys.freebsd_sigaction(std.os.SIGPIPE, .None, mut orig_sa)?
+            defer {
+                let dummy: std.sys.FreeBsdSigaction = std.sys.FreeBsdSigaction { handler: 0u64, flags: 0i32, mask: [0u32; 4] }
+                let _ = try std.sys.ProcSys.freebsd_sigaction(std.os.SIGPIPE, .Some(orig_sa), mut dummy)
+            }
+            for handler in [std.os.SIG_IGN, std.os.SIG_DFL] {
+                let act: std.sys.FreeBsdSigaction = std.sys.FreeBsdSigaction { handler, flags: 0i32, mask: [0u32; 4] }
+                let prev: std.sys.FreeBsdSigaction = std.sys.FreeBsdSigaction { handler: 0u64, flags: 0i32, mask: [0u32; 4] }
+                let _ = std.sys.ProcSys.freebsd_sigaction(std.os.SIGPIPE, .Some(act), mut prev)?
+                let (client, server) = sf_test_pair()?
+                defer std.os.close_quiet(move client)
+                std.os.close_quiet(move server)
+                let code: i32 = sf_test_closed_peer_code(client, file, false)
+                assert code == std.os.EPIPE || code == std.os.ECONNRESET || code == std.os.ENOTCONN
             }
         } else {
             let orig_sa: std.os.DarwinSigaction = std.os.DarwinSigaction { handler: 0u64, mask: 0u32, flags: 0i32 }
@@ -994,7 +1024,7 @@ test "sendfile preserves pre-existing pending SIGPIPE and drains fresh SIGPIPE w
 }
 
 test "sendfile multi-chunk transfers exact bytes across offsets, partial tail, and EOF" {
-    if !(std.os.target() is .Linux | .MacOs) { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let dir: str = std.os.temp_dir("/tmp", "b2_sendfile_chunks")?
         defer { let _ = (try std.os.remove_all(dir)).ok() }
@@ -1070,7 +1100,7 @@ test "sockaddr_encode and sockaddr_decode_for round-trip and reject short or cro
 }
 
 test "peer_addr rejects non-IPv4 sockets while recv_from_slice decodes IPv6" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc } {
         let (ua, ub) = std.os.unix_pair()?
         defer std.os.close_quiet(move ua)

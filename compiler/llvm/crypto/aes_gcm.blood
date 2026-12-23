@@ -441,7 +441,7 @@ priv fn push_ghash_arm_helpers(attrs: TargetCpuAttrs, mut traps: TrapSiteTable) 
 /// Emits shared `c_decls` for `CryptoAesCtrXor` / `CryptoGhashBlocks` (`llvm.bswap.i32`,
 /// `getauxval`, `IsProcessorFeaturePresent`) so they deduplicate with `push_sha256_decls`.
 pub fn push_aes_gcm_decls(target: LlvmTarget, isa: SimdIsa, need_bswap: bool, mut set: Vec<EmitRow>) {
-    let is_x64 = target is LlvmTarget.X86_64Linux || target is LlvmTarget.X86_64MacOs || target is LlvmTarget.X86_64Windows
+    let is_x64 = target is LlvmTarget.X86_64Linux || target is LlvmTarget.X86_64MacOs || target is LlvmTarget.X86_64Windows || target is LlvmTarget.X86_64FreeBsd
     let is_arm = target_is_apple_arm64(target) || target is LlvmTarget.Aarch64Linux || target is LlvmTarget.Aarch64Android || target is LlvmTarget.Aarch64Windows
     let apple_off = target_is_apple_arm64(target) && !(isa is SimdIsa.NeonCrypto)
     if need_bswap && (is_x64 || (is_arm && !apple_off)) {
@@ -474,7 +474,7 @@ pub fn emit_crypto_aes_ctr_xor(mut out: str, mut fe: FnEmitter, c: FnCtx, m: Bir
         "none"
     } else if target_is_apple_arm64(c.target) {
         if c.simd_isa is SimdIsa.NeonCrypto { push_aes_arm_helpers(c.target_attrs, mut fe.traps); "direct:@__blood_aes_ctr_arm" } else { "none" }
-    } else if c.target is LlvmTarget.X86_64Linux || c.target is LlvmTarget.X86_64MacOs || c.target is LlvmTarget.X86_64Windows {
+    } else if c.target is LlvmTarget.X86_64Linux || c.target is LlvmTarget.X86_64MacOs || c.target is LlvmTarget.X86_64Windows || c.target is LlvmTarget.X86_64FreeBsd {
         fe.traps.sites.push(c_decl("llvm.x86.aesni.aesenc", "declare <2 x i64> @llvm.x86.aesni.aesenc(<2 x i64>, <2 x i64>) nounwind readnone"))
         fe.traps.sites.push(c_decl("llvm.x86.aesni.aesenclast", "declare <2 x i64> @llvm.x86.aesni.aesenclast(<2 x i64>, <2 x i64>) nounwind readnone"))
         fe.traps.sites.push(target_feature_attr_row("#4", "+aes", c.target_attrs))
@@ -530,7 +530,7 @@ pub fn emit_crypto_ghash_blocks(mut out: str, mut fe: FnEmitter, c: FnCtx, m: Bi
         "none"
     } else if target_is_apple_arm64(c.target) {
         if c.simd_isa is SimdIsa.NeonCrypto { push_ghash_arm_helpers(c.target_attrs, mut fe.traps); "direct:@__blood_ghash_arm" } else { "none" }
-    } else if c.target is LlvmTarget.X86_64Linux || c.target is LlvmTarget.X86_64MacOs || c.target is LlvmTarget.X86_64Windows {
+    } else if c.target is LlvmTarget.X86_64Linux || c.target is LlvmTarget.X86_64MacOs || c.target is LlvmTarget.X86_64Windows || c.target is LlvmTarget.X86_64FreeBsd {
         fe.traps.sites.push(c_decl("llvm.x86.pclmulqdq", "declare <2 x i64> @llvm.x86.pclmulqdq(<2 x i64>, <2 x i64>, i8 immarg) nounwind readnone"))
         fe.traps.sites.push(target_feature_attr_row("#3", "+pclmul", c.target_attrs))
         fe.traps.sites.push(global_row("@__blood_cpuid_pclmul", "@__blood_cpuid_pclmul = internal global i8 0, align 1\n", true))

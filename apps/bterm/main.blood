@@ -1395,7 +1395,7 @@ priv fn dm_run_single(parsed: DmArgs) -> u8
         buf: if trace_on { std.bytes.Bytes.with_capacity(256u64) } else { std.bytes.Bytes.new() },
     }
 
-    if std.os.target_os() < 2u8 && sh.host_handle() != 0u64 && std.tasks.Tasks.width() > 1u64 {
+    if (std.os.target() is .Linux | .MacOs | .FreeBsd) && sh.host_handle() != 0u64 && std.tasks.Tasks.width() > 1u64 {
         match move transport {
             .Local(local) => {
                 let pty_fd: i32 = match local.wait_handle().as_raw_fd() {
@@ -6042,7 +6042,7 @@ priv fn bt_run_app(parsed: DmArgs) -> u8
         ),
         rx_buf: std.bytes.Bytes.with_capacity(dm_LOCAL_RX_CAP),
     }
-    if !is_demo && !is_headless && std.os.target_os() < 2u8 && std.tasks.Tasks.width() > 1u64 {
+    if !is_demo && !is_headless && (std.os.target() is .Linux | .MacOs | .FreeBsd) && std.tasks.Tasks.width() > 1u64 {
         let setup: Option<(std.sys.Poller, std.sys.Waker)> = try {
             let poller: std.sys.Poller = std.sys.Poll.open()?
             let waker_res: Result<std.sys.Waker, std.sys.IoError> = try {

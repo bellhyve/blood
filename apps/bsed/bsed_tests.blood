@@ -3890,7 +3890,7 @@ test "InPlaceTarget.begin forwards mode 0000 for st.mode 0o100000 and skips st.m
 }
 
 test "SystemSedHost.chmod_temp preserves mode 0000 on a POSIX temp descriptor (b2047)" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.sys.SystemFs, std.sys.SystemEnv, std.sys.Stdio.Capture, std.os.Libc } {
         let td = std.r#test.TempDir.with_prefix("bsed-chmod0")?
         defer std.r#test.TempDir.close_quiet(move td)

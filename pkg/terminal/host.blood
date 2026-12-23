@@ -356,7 +356,7 @@ pub fn Host.sync_input_deadline(mut h: Host, due: u64) {
 /// and `Host.close` only flushes that matching slot without touching other descriptors or a live
 /// `SIGWINCH` watcher.
 pub fn Host.from_fds(in_fd: i32, out_fd: i32) -> Host {
-    if std.os.target_os() >= 2u8 {
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
         Host { guard: HostGuard.open(), in_fd: -1, out_fd: -1, active: false, status: std.os.ENOSYS, opts: HostOptions {} }
     } else {
         Host { guard: HostGuard.open(), in_fd, out_fd, active: true, status: 0, opts: HostOptions {} }
@@ -378,7 +378,7 @@ pub fn host_open_fds(input: i32, output: i32, opts: HostOptions) -> Host needs {
     let st = win_console_empty()
     let status = if std.os.target_os() == 2u8 {
         win_host_enter(mut st)
-    } else if std.os.target_os() < 2u8 {
+    } else if std.os.target() is .Linux | .MacOs | .FreeBsd {
         provide { TermExitBridgeLive } { std.os.term_enter(input, output) }
     } else {
         -std.os.ENOSYS
@@ -402,7 +402,7 @@ priv fn host_step(mut h: Host, on: [u8], off: [u8]) needs { HostSys, std.os.Libc
     if std.os.target_os() == 2u8 {
         if !h.entered && !h.owns_cleanup { fail std.os.Errno { code: std.os.EINVAL } }
         if !win_host_step(mut h.win, on, off) { fail std.os.Errno { code: std.os.EIO } }
-    } else if std.os.target_os() < 2u8 {
+    } else if std.os.target() is .Linux | .MacOs | .FreeBsd {
         let allow_raw: i32 = if h.entered { 1i32 } else { 0i32 }
         let code = std.os.term_exit_step_for(h.out_fd, allow_raw, on, off)
         if code != 0 { fail std.os.Errno { code } }
@@ -440,7 +440,7 @@ priv fn host_abort(mut h: Host, err: i32) needs { HostSys, std.os.Libc, std.os.E
     if h.entered || h.owns_cleanup {
         if std.os.target_os() == 2u8 {
             let _ = win_host_leave(mut h.win)
-        } else if std.os.target_os() < 2u8 {
+        } else if std.os.target() is .Linux | .MacOs | .FreeBsd {
             if h.entered {
                 let _ = provide { TermExitBridgeLive } { std.os.term_abort() }
             } else {
@@ -459,7 +459,7 @@ priv fn host_abort(mut h: Host, err: i32) needs { HostSys, std.os.Libc, std.os.E
 /// restored afterward) so neither a concurrent writer nor `SIGTSTP` can clear `O_NONBLOCK` and
 /// hang entry, returning `0` or a positive errno (`ETIMEDOUT` on blocked output).
 priv fn host_write_bounded(fd: i32, frame: [u8], budget_ms: u64) -> i32 needs { std.os.Libc } {
-    if std.os.target_os() >= 2u8 { return std.os.ENOSYS }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return std.os.ENOSYS }
     if frame.len == 0u64 { return 0i32 }
     if fd < 0i32 { return std.os.EBADF }
     std.os.term_exit_write_bounded(fd, frame, budget_ms)
@@ -473,7 +473,7 @@ priv fn host_ask(mut h: Host) needs { HostSys, std.os.Libc, std.os.ExitCleanup }
         write_caps_probe_options(mut probe, h.opts);
         let err: i32 = if std.os.target_os() == 2u8 {
             win_host_write_all_errno(h.win.out_handle, probe.view_of())
-        } else if std.os.target_os() < 2u8 {
+        } else if std.os.target() is .Linux | .MacOs | .FreeBsd {
             let budget_ms: u64 = if probe.len() > 256u64 { HOST_ENTRY_WRITE_LONG_MS } else { HOST_ENTRY_WRITE_SHORT_MS };
             host_write_bounded(h.out_fd, probe.view_of(), budget_ms)
         } else {
@@ -513,7 +513,7 @@ priv fn host_inline_apply(mut h: Host, on: [u8], off: [u8]) -> i32 needs { HostS
     if !h.entered && !h.owns_cleanup { return std.os.EINVAL }
     if std.os.target_os() == 2u8 {
         if win_host_set_inline(mut h.win, on, off) { 0i32 } else { std.os.EIO }
-    } else if std.os.target_os() < 2u8 {
+    } else if std.os.target() is .Linux | .MacOs | .FreeBsd {
         let allow_raw: i32 = if h.entered { 1i32 } else { 0i32 };
         let rc: i32 = std.os.term_exit_set_prop_for(h.out_fd, CLEANUP_PROP_INLINE, allow_raw, on, off);
         if rc == 0i32 {
@@ -619,7 +619,7 @@ priv fn host_normalize_cells(cols: u16, rows: u16) -> Winsize {
 pub fn Host.size(h: Host) -> Winsize needs { HostSys, std.os.Libc } {
     if std.os.target_os() == 2u8 {
         win_host_size(h.win.out_handle)
-    } else if std.os.target_os() < 2u8 {
+    } else if std.os.target() is .Linux | .MacOs | .FreeBsd {
         try {
             let raw: std.sys.Winsize = std.os.term_winsize(h.out_fd)?
             let ws: Winsize = host_normalize_cells(raw.cols, raw.rows)
@@ -643,7 +643,7 @@ priv fn host_stop(mut h: Host, status: i32) needs { HostSys, std.os.Libc, std.os
             0
         } else if std.os.target_os() == 2u8 {
             win_host_leave(mut h.win)
-        } else if std.os.target_os() < 2u8 {
+        } else if std.os.target() is .Linux | .MacOs | .FreeBsd {
             let allow_raw: i32 = if h.entered { 1i32 } else { 0i32 };
             if h.entered { let _ = std.os.term_leave(h.in_fd); }
             std.os.term_exit_finish_for(h.out_fd, allow_raw)
@@ -705,7 +705,7 @@ priv fn host_wait_timeout_ns(now: u64, deadline: u64) -> i64 {
 /// Bit 1 for input, bit 2 for a new size, 0 at the deadline, negative for an error. The time
 /// left goes to the wait in nanoseconds, not rounded up to a millisecond.
 priv fn host_wait(h: Host, fd: i32, deadline: u64) -> i32 needs { HostSys, std.os.Libc } {
-    if std.os.target_os() >= 2u8 {
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
         return -std.os.ENOSYS
     };
     let check_resume: bool = h.entered || h.owns_cleanup;
@@ -780,7 +780,7 @@ priv fn host_emit_pending_resize(mut h: Host, mut dest: [u8]) -> i64 needs { Hos
 }
 
 priv fn host_poll_input_now(fd: i32) -> i32 needs { HostSys, std.os.Libc } {
-    if std.os.target_os() >= 2u8 || fd < 0 { return 0i32 };
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || fd < 0 { return 0i32 };
     loop {
         let r: i32 = std.os.term_poll(fd, std.os.POLLIN, 0i32);
         if r == -std.os.EINTR { continue }
@@ -941,7 +941,7 @@ pub fn Host.read_from(mut h: Host, fd: i32, deadline: u64, mut dest: [u8]) -> i6
                 break rc
             }
         }
-    } else if std.os.target_os() >= 2u8 {
+    } else if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
         host_stop(mut h, std.os.ENOSYS);
         -1
     } else {
@@ -1047,7 +1047,7 @@ pub fn Host.write(mut h: Host, frame: [u8]) -> bool needs { HostSys, std.os.Libc
         if err != 0i32 { host_stop(mut h, host_fail_errno(err)); return false };
         return true
     };
-    if std.os.target_os() >= 2u8 {
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) {
         host_stop(mut h, std.os.ENOSYS);
         return false
     };
@@ -1277,7 +1277,7 @@ priv fn host_set_cursor_attr(mut h: Host, prop_id: i32, on: [u8], off: [u8], alr
         }
         return (true, true)
     }
-    if std.os.target_os() < 2u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         let allow_raw: i32 = if h.entered { 1i32 } else { 0i32 };
         let rc: i32 = std.os.term_exit_set_prop_for(h.out_fd, prop_id, allow_raw, on, off);
         if rc == 0i32 {

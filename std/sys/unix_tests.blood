@@ -5,7 +5,7 @@
 namespace std.sys.unix_tests;
 
 test "std.sys.Unix.Live round-trips bytes, reports WouldBlock and peer identity, and cleans up" {
-    if !(std.os.target() is .Linux | .MacOs) { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.Unix.Live, std.sys.Net.Live } {
         let root: str = std.os.temp_dir("/tmp", "b2_sys_unix")?
         defer { let _ = (try std.os.remove_all(root)).ok() }
@@ -81,7 +81,7 @@ priv fn unix_t_connect(path: str, times: u64) needs { std.sys.Unix, std.sys.Net 
 /// ends the waits is queued last, so it starts only if a waiting call gives its slot away.
 @timeout(ms: 10000)
 test "std.sys.Unix.Live: a task waiting in accept or connect lets a queued task start" {
-    if !(std.os.target() is .Linux | .MacOs) || std.rt.fibers_active() { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) || std.rt.fibers_active() { return }
     provide { std.os.Libc, std.sys.Unix.Live, std.sys.Net.Live, std.tasks.PoolTasks } {
         let waiting: u64 = std.rt.pool_width()
         // The waiting threads and the one that ends the waits must all be able to exist.
@@ -119,7 +119,7 @@ test "std.sys.Unix.Live: a task waiting in accept or connect lets a queued task 
 }
 
 test "std.sys.Unix.Live failures carry the path they named" {
-    if !(std.os.target() is .Linux | .MacOs) { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.Unix.Live, std.sys.Net.Live, std.sys.SystemFs } {
         let root: str = std.os.temp_dir("/tmp", "b2_sys_unix_err")?
         defer { let _ = (try std.os.remove_all(root)).ok() }
@@ -165,7 +165,7 @@ test "std.sys.Unix.Live failures carry the path they named" {
 }
 
 test "std.sys.Unix.Live pair and pair_nonblocking round-trip, report WouldBlock and peer identity" {
-    if !(std.os.target() is .Linux | .MacOs) { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.sys.Unix.Live, std.sys.Net.Live } {
         let (na, nb): (std.os.Fd, std.os.Fd) = std.sys.Unix.pair_nonblocking()?
         defer std.sys.Net.close_quiet(move na)
@@ -247,8 +247,8 @@ priv fn unsupported_kind(op: u8) -> Option<std.sys.IoKind> needs { std.sys.Unix,
     }
 }
 
-test "std.sys.Unix.Live fails ENOSYS off Linux and macOS" {
-    if std.os.target() is .Linux | .MacOs { return }
+test "std.sys.Unix.Live fails ENOSYS off Linux, macOS and FreeBSD" {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd { return }
     provide { std.sys.Unix.Live, std.sys.Net.Live } {
         for op in 0..6u8 {
             assert unsupported_kind(op) == .Some(std.sys.IoKind.Other { code: std.os.ENOSYS })

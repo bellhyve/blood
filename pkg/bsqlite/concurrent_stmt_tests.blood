@@ -216,6 +216,7 @@ test "concurrent: six interleaved SELECTs with out-of-order reset, finish, GROUP
 }
 
 test "concurrent: WAL read-mark stays pinned across sibling finish, local commit, failed insert and blocks conn2 checkpoint" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         cs_seed_wal("/cs_wal")?
         let c1 = Database.open_writer("/cs_wal", "/")?
@@ -453,6 +454,7 @@ test "concurrent: secondary index scan repositions cleanly across same-table del
 }
 
 test "concurrent: explicit BEGIN (DEFERRED and IMMEDIATE) with COMMIT and ROLLBACK" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         cs_seed_wal("/cs_tx")?
         let c1 = Database.open_writer("/cs_tx", "/")?
@@ -730,6 +732,7 @@ test "concurrent: ABI resident FastSelect/FastPoint isolation and close_handle B
 }
 
 test "concurrent: parked mutating PRAGMA preserves WAL read-mark and snapshot until drained" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         cs_seed_wal("/cs_pragma")?
         let c1 = Database.open_writer("/cs_pragma", "/")?
@@ -810,6 +813,7 @@ test "concurrent: parked mutating PRAGMA preserves WAL read-mark and snapshot un
 }
 
 test "concurrent: BEGIN IMMEDIATE RAISE(ROLLBACK) pins WAL read-mark before dropping write lock" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         cs_seed_wal("/cs_rb")?
         let c1 = Database.open_writer("/cs_rb", "/")?
@@ -1008,6 +1012,7 @@ test "concurrent: fast_paths parity on INSERT past the last row of a single leaf
 }
 
 test "concurrent: Database.close with active SELECT and RETURNING releases WAL locks cleanly" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         cs_seed_wal("/cs_close")?
         let c2 = Database.open_writer("/cs_close", "/")?
@@ -1416,6 +1421,7 @@ test "concurrent: per-statement SQL clock survives interleaved reads, writes, an
 }
 
 test "concurrent: pin_before_release_write and ensure_fresh_session verify pin.published when read_lock_held is true" {
+    if !shared_wal_supported() { return }
     provide { std.sys.MemFs } {
         cs_seed_wal("/cs_pin_pub")?
         let c1 = Database.open_writer("/cs_pin_pub", "/")?

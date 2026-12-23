@@ -622,13 +622,13 @@ test "FdLineReader.close closes its owned descriptor and into_fd returns it inta
 }
 
 /// C `pipe(2)` for the non-blocking line reader tests.
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv extern service IoTestPipeSys {
     fn pipe(mut fds: std.sys.PipePair) -> i32 fails { std.os.Errno } = "pipe";
 }
 
 priv fn new_io_pipe() -> std.sys.PipePair fails { std.os.Errno } {
-    if std.os.target_os() >= 2u8 { fail std.os.Errno { code: std.os.ENOSYS } }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { fail std.os.Errno { code: std.os.ENOSYS } }
     let fds: std.sys.PipePair = std.sys.PipePair { read: -1, write: -1 }
     let _ = provide { IoTestPipeSys } { IoTestPipeSys.pipe(mut fds)? }
     fds

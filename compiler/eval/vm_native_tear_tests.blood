@@ -704,7 +704,7 @@ priv fn vnt_shared_root_in(base_dir: str) -> Option<str> needs { std.os.Libc, st
         std.sys.Fs.make_dir_all(root) ?? return .None
         let st = std.sys.Fs.lstat(root) ?? return .None
         if st.kind is .Dir { .Some(root) } else { .None }
-    } else if std.os.target_os() <= 1u8 {
+    } else if std.os.target() is .Linux | .MacOs | .FreeBsd {
         std.sys.Fs.make_dir_all(base) ?? return .None
         let root = blood.drive_core.path_join_sep(base, "vnt-k2-std-u${blood.dev.worker_uid().to_u64()}")
         (try blood.dev.ensure_private_dir(root)).ok()
@@ -1399,7 +1399,7 @@ test "vnt std snapshot key mixes producer identity and shared root rejects symli
         defer { let _ = (try std.os.remove_all(scratch)).ok() }
         let ok_root = vnt_shared_root_in(scratch)
         assert ok_root is .Some(r) && vnt_shared_root_in(scratch) is .Some(r2) && r2 == r
-        if std.os.target_os() <= 1u8 {
+        if std.os.target() is .Linux | .MacOs | .FreeBsd {
             let uid = blood.dev.worker_uid().to_u64()
             let leaf = "vnt-k2-std-u$uid"
             if ok_root is .Some(r) {

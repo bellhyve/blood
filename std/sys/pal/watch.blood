@@ -2,8 +2,9 @@
 /// every host.
 ///
 /// - **Linux (`target_os() == 0`):** `inotify_init1`, `inotify_add_watch`, `inotify_rm_watch`,
-///   `epoll_create1`, `epoll_ctl`, `epoll_wait`, `read`, `close` through `@target(os = "linux")`
-///   `LinuxInotifySys` (signatures match `std.os.Libc` and `std.os.EpollSys` byte-for-byte).
+///   `epoll_create1`, `epoll_ctl`, `epoll_wait`, `read`, and `close` through `LinuxInotifySys`.
+/// - **FreeBSD:** native `inotify` with `poll` for readiness, `kcmp` to verify descriptors,
+///   and `inotify_add_watch_at` to watch pinned directories without pathname races.
 /// - **Windows (`target_os() == 2`):** Shared kernel32 primitives (`CreateIoCompletionPort`,
 ///   `GetQueuedCompletionStatusEx`, `CancelIoEx`, `GetOverlappedResult`,
 ///   `GetFinalPathNameByHandleW`, `GetFileInformationByHandle`, `CreateFileW`, `CloseHandle`,
@@ -278,13 +279,16 @@ pub fn std.sys.WinWatchCell.owns(cell: std.sys.WinWatchCell, ov_ptr: u64) -> boo
 // OS-guarded extern services (zero C files on every host)
 // ============================================================================
 
-@target(os: "linux")
+@target(os: "linux", os: "freebsd")
 priv shareable extern service LinuxInotifySys {
     fn init1(flags: i32) -> i32 fails { std.os.Errno } = "inotify_init1";
     fn add_watch(fd: i32, path: std.ffi.CStr, mask: u32) -> i32 fails { std.os.Errno } = "inotify_add_watch";
     fn rm_watch(fd: i32, wd: i32) -> i32 fails { std.os.Errno } = "inotify_rm_watch";
+    @target(os: "linux")
     fn epoll_create1(flags: i32) -> i32 fails { std.os.Errno } = "epoll_create1";
+    @target(os: "linux")
     fn epoll_ctl(ep: i32, op: i32, fd: i32, ev: std.os.EpollEntry) -> i32 fails { std.os.Errno } = "epoll_ctl";
+    @target(os: "linux")
     fn epoll_wait(ep: i32, mut events: std.os.EpollEvents, max: i32, timeout_ms: i32) -> i32 fails { std.os.Errno } = "epoll_wait";
     fn read(fd: i32, mut buf: [u8]) -> i64 fails { std.os.Errno } = "read";
     fn close(fd: i32) -> i32 fails { std.os.Errno } = "close";

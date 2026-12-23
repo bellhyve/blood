@@ -846,7 +846,7 @@ test "str_zeroize leaves static, empty, null-data, and STR_CAP_BORROWED backing 
     for i in 0u64..on { assert rt_load_u8(op, i) == orig.byte(i) }
 
     // STR_CAP_BORROWED and cap == 0 backed by a read-only page must never fault on write.
-    if std.os.target_os() < 2u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         let page: u64 = 65536u64
         provide { RtSys } {
             let m: u64 = RtSys.mmap(0u64, page, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0u64)

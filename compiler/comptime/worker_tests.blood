@@ -4,12 +4,13 @@
 /// and helper validation.
 namespace blood.comptime;
 
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv extern service TestWkSys {
     fn fork_srv() -> i32 fails { std.os.Errno } = "fork";
 }
 
 priv fn wt_host_llvm() -> Option<compiler.LlvmTarget> {
+    if std.os.target() is .FreeBsd { return .Some(.X86_64FreeBsd) }
     match wx_host_target() {
         .Some(.Aarch64) => if std.os.target_os() == 1u8 { .Some(.Aarch64MacOs) } else { .None },
         .Some(.X86_64) => if std.os.target_os() == 0u8 { .Some(.X86_64Linux) } else { .None },
@@ -122,7 +123,7 @@ uint64_t blood_comptime_free_buf(uint64_t p, uint64_t cap, uint64_t stride) { (v
 }
 
 priv fn wt_spawn_server(sock_path: str, idle_ms: i32) -> i32 needs { std.os.Libc, std.sys.Fs, TestWkSys, std.sys.ProcSys } fails { WorkerFault } {
-    if std.os.target_os() > 1u8 { fail WorkerFault.Unsupported("comptime worker requires POSIX") }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { fail WorkerFault.Unsupported("comptime worker requires POSIX") }
     let _ = try std.os.Libc.unlink(sock_path)
     let listener: std.os.Fd = std.os.unix_listen(sock_path, 8i32) ?? fail WorkerFault.Io("unix_listen failed")
     let lfd = std.os.into_raw(move listener)
@@ -147,7 +148,7 @@ priv fn wt_spawn_server(sock_path: str, idle_ms: i32) -> i32 needs { std.os.Libc
 /// loaded on a miss and a hit and run to its decoded result, and a stale protocol frame refused.
 test "worker serves LoadLib and RunWire over a socket and refuses a stale protocol frame" {
     assert WORKER_PROTOCOL_VERSION == 7u32
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, TestWkSys, std.sys.ProcSys, std.sys.SystemEnv, std.sys.SystemProcess } {
         let dir = wk_dir()?
         let Option.Some(libs) = wk_libs_dir() else { return assert false }
@@ -251,7 +252,7 @@ test "worker serves LoadLib and RunWire over a socket and refuses a stale protoc
 
 test "worker one-shot mode (idle_ms=0) serves Ping + LoadLib + RunWire then exits cleanly" {
     assert WORKER_DEFAULT_DEADLINE_MS > 0u64
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let .Some(_) = wt_host_llvm() else { return }
     provide { std.os.Libc, std.sys.SystemFs, TestWkSys, std.sys.ProcSys, std.sys.SystemEnv, std.sys.SystemProcess } {
         let dir = wk_dir()?
@@ -337,7 +338,7 @@ test "worker validation helpers, dup_above, and ready-pipe signaling" {
     assert worker_main([WORKER_FLAG, "/tmp/x"]) == 2u8
     assert worker_main([WORKER_FLAG, "/tmp/x", "not-an-inode"]) == 2u8
 
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, TestWkSys, std.sys.ProcSys } {
         assert wk_reap_blocking(0i32) is .None && wk_reap_blocking(-1i32) is .None
         assert wk_kill_and_reap(0i32) is .None && wk_kill_and_reap(-1i32) is .None
@@ -469,7 +470,7 @@ test "worker validation helpers, dup_above, and ready-pipe signaling" {
 test "worker cloexec pipe and isolated spawn follow WatchedSpawn and release lock before reap" {
     assert (blood.dev.worker_spawn_flags(true) & blood.dev.DARWIN_SPAWN_CLOEXEC_DEFAULT) != 0i16
     assert (blood.dev.worker_spawn_flags(false) & blood.dev.DARWIN_SPAWN_CLOEXEC_DEFAULT) == 0i16
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.ProcSys } {
         let pair = wk_open_cloexec_pipe()?
         defer { std.sys.close_raw(pair.read); std.sys.close_raw(pair.write) }
@@ -494,7 +495,7 @@ test "worker cloexec pipe and isolated spawn follow WatchedSpawn and release loc
 }
 
 test "timed-out startup preserves endpoint while alive lock is held and cleans up when unlocked" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, TestWkSys, std.sys.ProcSys, PosixWkClientSys } {
         // ReadyWait distinguishes TimedOut, Ready, and Closed.
         let rp = wk_open_cloexec_pipe()?
@@ -684,7 +685,7 @@ test "el_clang_major parses only clang-NN and skips auxiliary tools" {
     assert el_clang_major("clang-cpp-18", false) is .None
     assert el_clang_major("clang-format-21", false) is .None
     assert el_clang_major("clang-18a", false) is .None
-    if std.os.target_os() == 0u8 || std.os.target_os() == 1u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         provide { std.os.Libc, std.sys.SystemFs } {
             let dir = std.os.temp_dir(provide { std.sys.SystemEnv } { std.sys.Env.var("TMPDIR") } ?? "/tmp", "blood-cc-ver") ?? return assert false
             defer { std.sys.Fs.remove_tree(dir) ?? () }
@@ -702,7 +703,7 @@ test "el_find_clang_in rejects bare names on relative PATH and canonicalizes sym
     provide { std.os.Libc, std.sys.SystemFs, WtRelPathEnv } {
         assert el_find_clang_in(flavor, "blood-missing-bare-clang", "") is .None
     }
-    if std.os.target_os() == 0u8 || std.os.target_os() == 1u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         provide { std.os.Libc, std.sys.SystemFs, WtRelPathEnv } {
             let self_exe = std.os.self_path()?
             let dir = std.os.temp_dir(provide { std.sys.SystemEnv } { std.sys.Env.var("TMPDIR") } ?? "/tmp", "blood-cc-res") ?? return assert false
@@ -733,7 +734,7 @@ test "el_lib_abi binds the key, layout and input ownership, and el_abi_bytes spe
 test "wk_lib_path_ok confines libraries to hex names in the canonical private libs directory" {
     assert wk_is_hex("0123456789abcdef", 16u64)
     assert !wk_is_hex("0123456789abcdeF", 16u64) && !wk_is_hex("0123456789abcde", 16u64) && !wk_is_hex("0123456789abcdeg", 16u64)
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs } {
         let Option.Some(libs) = wk_libs_dir() else { assert false; return }
         let ext = if std.os.target_os() == 1u8 { "dylib" } else { "so" }
@@ -756,7 +757,7 @@ test "wk_lib_path_ok confines libraries to hex names in the canonical private li
 /// A cached build is reused only as a private regular file: a group-writable one (`0664`) is
 /// rebuilt, and `el_make_private` makes a fresh one reusable.
 test "a group-writable cached comptime library is refused until made private" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs } {
         let Option.Some(libs) = wk_libs_dir() else { assert false; return }
         let path = "$libs/c_11111111111111111111111111111111.${std.os.current_pid()}.so"
@@ -776,7 +777,7 @@ test "a group-writable cached comptime library is refused until made private" {
 /// A truncated private build whose `.meta` record still matches is reused by the cache but refused
 /// by `LoadLib`; `ct_lib_evict` drops both, so the rebuild `comptime_exec` runs next misses.
 test "a truncated 0700 library with valid metadata is refused by LoadLib, then evicted" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs } {
         let Option.Some(libs) = wk_libs_dir() else { assert false; return }
         let kb: Vec<u8> = []
@@ -1046,7 +1047,7 @@ test "a Windows worker runs a TLS DLL repeatedly, times out a slow run, and rest
 }
 
 test "wk_expect_eof_until fails closed on read errors and classifies EOF, trailing bytes and timeouts" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.ProcSys } {
         let far = wk_deadline_after_ms(5_000u64)
         let dir_fd = std.os.Libc.open("/", std.os.O_RDONLY | std.os.O_CLOEXEC, 0u32)?
@@ -1176,7 +1177,7 @@ test "el_clear_const_scratch and pack_batch_const_unit match fresh bakers across
 }
 
 priv fn wt_stat_mode_uid(mode: u16, uid: u32) -> std.sys.CStat {
-    let words: [i64; 18] = [0i64; 18]
+    let words: [i64; 28] = [0i64; 28]
     let n = std.sys.stat_layout()
     // OR-in fields because Linux x86_64 packs `st_mode` and `st_uid` into the same 64-bit word.
     words[n.mode_at] = (words[n.mode_at].to_u64() | (mode.to_u64() << n.mode_shift.to_u64())).to_i64()
@@ -1186,7 +1187,7 @@ priv fn wt_stat_mode_uid(mode: u16, uid: u32) -> std.sys.CStat {
 
 test "wk_private_dir_stat_ok, wk_lib_stat_ok and wk_libs_dir_in require exact 0700 owner-only mode" {
     assert blood.dev.PRIVATE_DIR_MODE == 0x41C0u32 && blood.dev.PRIVATE_DIR_CREATE_MODE == 448u32
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     let uid = blood.dev.worker_uid()
     let other_uid = if uid == 0u32 { 1u32 } else { 0u32 }
     let ok_dir = wt_stat_mode_uid(0x41C0u16, uid) // S_IFDIR | 0o700
@@ -1237,7 +1238,7 @@ test "wk_send_chunk_len caps sends at REPLY_CHUNK_BYTES and socket RPC streams a
     assert wk_send_chunk_len(blood.dev.REPLY_CHUNK_BYTES) == blood.dev.REPLY_CHUNK_BYTES
     assert wk_send_chunk_len(blood.dev.REPLY_CHUNK_BYTES + 1u64) == blood.dev.REPLY_CHUNK_BYTES
     assert wk_send_chunk_len(WORKER_MAX_PACKET) == blood.dev.REPLY_CHUNK_BYTES
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, TestWkSys, std.sys.ProcSys, PosixWkClientSys } {
         let root = std.os.temp_dir("/tmp", "blood-wk-ipc")?
         defer { std.os.remove_all(root) ?? () }
@@ -1322,7 +1323,7 @@ priv fn wt_decode_utf16_env(block: [u16]) -> Option<Vec<str>> {
 }
 
 priv fn wt_drain_pipe_str(fd: i32, max_bytes: u64) -> str needs { std.os.Libc } {
-    if std.os.target_os() > 1u8 { return "" }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return "" }
     let out: std.bytes.Bytes = std.bytes.Bytes.new()
     let deadline = wk_deadline_after_ms(5_000u64)
     let buf = [0u8; 64]
@@ -1409,7 +1410,7 @@ test "wk_ready_read_retry, wk_lock_retry_action bound EINTR/EAGAIN by deadline a
     assert wk_resp_retires(.Ran { ans_bytes: [] })
     assert wk_resp_retires(.Ran { ans_bytes: [0xFFu8, 0xFFu8, 0xFFu8] })
 
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.ProcSys, PosixWkClientSys } {
         assert !wk_lock_exclusive_until(-1i32, wk_deadline_after_ms(50u64))
         assert wk_wait_ready_until(-1i32, wk_deadline_after_ms(50u64)) == .Closed
@@ -1431,7 +1432,7 @@ test "wk_ready_read_retry, wk_lock_retry_action bound EINTR/EAGAIN by deadline a
 }
 
 test "wk_open_cloexec_pipe, wk_child_setup, and wk_fork_ready preserve pipes when stdio fds 0..2 are closed" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, TestWkSys, PosixWkSys, PosixWkClientSys, std.sys.ProcSys } {
         // Direct wk_child_setup with kept write ends mapped onto 0, 1, 2 and stale fds in open_fds.
         let ans = wk_open_cloexec_pipe()?
@@ -1670,7 +1671,7 @@ test "wk_decode_reply_frame checks protocol version before decoding WorkerResp" 
 }
 
 test "worker_exe_key follows symlinks and rejects directories and dangling links (b2584 c58)" {
-    if std.os.target_os() > 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs } {
         let base = provide { std.sys.SystemEnv } { std.sys.Env.var("TMPDIR") } ?? "/tmp"
         let dir = std.os.temp_dir(base, "blood-wek")?

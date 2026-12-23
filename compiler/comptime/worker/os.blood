@@ -16,7 +16,7 @@ priv struct WkUnixAddr {
     priv bytes: [u8; 110],
 }
 
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv extern service PosixWkSys {
     fn parent_pid() -> i32 = "getppid";
     fn fork_child() -> i32 fails { std.os.Errno } = "fork";
@@ -27,7 +27,8 @@ priv extern service PosixWkSys {
 
 /// `shareable`: the only calls `comptime_exec` reaches from `PoolTasks` workers (spawn-lock
 /// polling, reaping and connecting); each acts on caller-owned state only.
-@target(os: "linux", os: "macos")
+// connect takes a pointer and a length; WkUnixAddr also holds FreeBSD's 106-byte sockaddr_un.
+@target(os: "linux", os: "macos", os: "freebsd")
 priv shareable extern service PosixWkClientSys {
     fn usleep(usec: u32) -> i32 = "usleep";
     fn connect_unix(fd: i32, addr: WkUnixAddr, len: u32) -> i32 fails { std.os.Errno } = "connect";
@@ -36,6 +37,12 @@ priv shareable extern service PosixWkClientSys {
 @target(os: "linux")
 priv extern service LinuxWkSys {
     fn prctl(option: i32, ...arg2: u64, arg3: u64, arg4: u64, arg5: u64) -> i32 = "prctl";
+}
+
+@target(os: "freebsd")
+priv extern service FreeBsdWkSys {
+    fn procctl(idtype: i32, id: i64, command: i32, mut sig: i32) -> i32 = "procctl";
+    fn close_range(first: u32, last: u32, flags: i32) -> i32 = "close_range";
 }
 
 priv fn wk_clamp_i32_ms(ms: u64) -> u64 { blood.dev.clamp_i32_ms(ms) }

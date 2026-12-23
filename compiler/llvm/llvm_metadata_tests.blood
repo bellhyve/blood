@@ -477,7 +477,7 @@ test "LocateMode.Profile unfolds available_externally UnitLeaf inlinedAt via rea
     let leaf_syms = test_fn_syms("prof_leaf", Option.None)?
     let leaf_sym = unit_sym_text(leaf_syms.fn_sym)
     let caller_sym = unit_sym_text(caller_syms.fn_sym)
-    let triple = if std.os.linux() { "x86_64-unknown-linux-gnu" } else { "arm64-apple-darwin" }
+    let triple = if std.os.linux() { "x86_64-unknown-linux-gnu" } else if std.os.freebsd() { "x86_64-unknown-freebsd" } else { "arm64-apple-darwin" }
     let base_in = UnitInput {
         target: triple, self_sym: caller_syms, function: caller_fn, steps: StepCount.Off,
         located: false, unchecked_bounds: false, recoverable_handles: false,

@@ -579,7 +579,7 @@ pub fn jobserver_close(pool: JobPool) needs { std.os.Libc } {
 
 priv fn js_is_unsupported_lock_errno(code: i32) -> bool {
     if code == std.os.ENOTSUP || code == std.os.ENOSYS { return true }
-    let enolck: i32 = if std.os.target() is .Linux { 37i32 } else if std.os.target() is .MacOs { 77i32 } else { -1i32 }
+    let enolck: i32 = if std.os.target() is .Linux { 37i32 } else if std.os.target() is .MacOs | .FreeBsd { 77i32 } else { -1i32 }
     enolck >= 0i32 && code == enolck
 }
 

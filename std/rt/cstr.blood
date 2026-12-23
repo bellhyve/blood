@@ -24,7 +24,7 @@ priv const FFI_CSTR_RESERVE_1G: u64 = 1073741824u64;
 priv const FFI_CSTR_MIN_SLOT_SHIFT: u64 = 14u64;
 priv const FFI_CSTR_MAX_SLOT_SHIFT: u64 = 24u64;
 
-@target(os: "linux", os: "macos")
+@target(os: "linux", os: "macos", os: "freebsd")
 priv shareable extern service CStrPageSys {
     fn getpagesize() -> i32 = "getpagesize";
 }

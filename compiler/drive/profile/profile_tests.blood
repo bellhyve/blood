@@ -288,7 +288,7 @@ test "profile cli: parses flags, rejects deleted verbs/aliases and invalid combo
 }
 
 test "profile cli: --sample and --lines warm up before measuring a checker with changing stdout and exit 2" {
-    if std.os.target_os() > 1 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let dir = blood.drive_core.scratch_work_dir("prof-sample-runs")?
         defer { std.os.remove_all(dir) ?? () }
@@ -1048,7 +1048,7 @@ test "profile: K2 native, link, and object-dir fault formatters preserve compile
 }
 
 priv extern service ProfTestPosixFs {
-    @target(os = "linux", os = "macos") fn mkfifo(path: str, mode: u32) -> i32 fails { std.os.Errno } = "mkfifo";
+    @target(os = "linux", os = "macos", os = "freebsd") fn mkfifo(path: str, mode: u32) -> i32 fails { std.os.Errno } = "mkfifo";
 }
 
 fn prof_test_sums_unreadable(path: str) -> bool needs { std.os.Libc } {
@@ -1951,7 +1951,7 @@ test "prove_apply_profdata sums monomorphic counts, ranks strictly, honors --lim
 }
 
 test "profile --static --cdylib and --asm --cdylib inspect multi-export library without main" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.sys.SystemFs, std.sys.SystemProcess, std.os.Libc } {
         let dir = std.os.temp_dir(sse_tmp(), "b2-prof-cdylib")?
         defer { let _ = try { std.os.remove_all(dir.clone())?; true } catch { std.os.Errno { .. } => false } }

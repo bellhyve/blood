@@ -70,7 +70,7 @@ pub const std.rt.MAP_PRIVATE: i32 = 2;
 pub const std.rt.MAP_SHARED: i32 = 1;
 
 /// The anonymous-memory flag, the one page constant the platforms spell differently:
-/// Linux `0x20`, Darwin `0x1000`.
+/// Linux `0x20`, Darwin and FreeBSD `0x1000`.
 pub const std.rt.MAP_ANON: i32 = if std.os.linux() { 0x20 } else { 0x1000 };
 
 /// `MAP_FIXED`: map at exactly this address, replacing what is there. Both platforms spell it
@@ -79,8 +79,9 @@ pub const std.rt.MAP_ANON: i32 = if std.os.linux() { 0x20 } else { 0x1000 };
 pub const std.rt.MAP_FIXED: i32 = 0x10;
 
 /// `MAP_NORESERVE`: reserve address space without swap backing (Linux `0x4000`, Darwin `0x0040`),
-/// so a large no-access reservation costs no commitment.
-pub const std.rt.MAP_NORESERVE: i32 = if std.os.linux() { 0x4000 } else { 0x0040 };
+/// so a large no-access reservation costs no commitment. FreeBSD has no such flag and refuses
+/// unknown ones.
+pub const std.rt.MAP_NORESERVE: i32 = if std.os.linux() { 0x4000 } else if std.os.freebsd() { 0 } else { 0x0040 };
 
 /// What `mmap` answers when the host refuses: every address bit set, C's `(void *) -1`.
 pub const std.rt.MAP_FAILED: u64 = 0xFFFFFFFFFFFFFFFF;

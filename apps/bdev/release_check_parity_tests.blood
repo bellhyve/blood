@@ -1291,7 +1291,7 @@ test "a binary qemu cannot be handed fails [cpu] closed instead of passing" {
 }
 
 test "check_cpu passes --aarch64-sysroot to qemu-aarch64 -L" {
-    if std.os.target_os() >= 2u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.sys.SystemFs, std.sys.SystemProcess, std.sys.Env.Test } {
         let d: std.r#test.TempDir = std.r#test.TempDir.with_prefix("bdevsysroot")?
         defer std.r#test.TempDir.close_quiet(move d)

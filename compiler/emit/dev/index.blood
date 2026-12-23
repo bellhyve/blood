@@ -532,6 +532,7 @@ priv fn dev_hot_open(stream: DevStream) -> Option<(DevHot, DevSnapshot)> needs {
     let index = dev_read("$base.index") ?? return .None
     if blood.digest(DEV_SHELL_DOMAIN, index.view_of()) != seal.index { return .None }
     let shell = blood.codec.unpack_bytes<DevShell>(index.view_of()) ?? return .None
+    if std.os.target() is .FreeBsd { return .None }
     if shell.image is .Arm64(img) && img.path != stream.path { return .None }
     if shell.image is .X64(img) && std.os.target() is std.os.Os.Linux | std.os.Os.MacOs && (try blood.dev_x64.check_private_dir(img.root)) is .Err { return .None }
     let file = dev_generation("$base.hot") ?? return .None

@@ -440,6 +440,20 @@ fi
 exec "$blood_path" "$@"
 "#
 
+/// FreeBSD's `/dev/fd/0` is a device node of its own unless `fdescfs` is mounted, so it says nothing
+/// about stdin; `stat -f` without an operand reports on fd 0 itself. Prepended to [[SHIM_GUARD_RUN]]'s
+/// unsafe check, it admits `/dev/null` and an empty regular file, as the generic probe does.
+priv const SHIM_FREEBSD_STDIN: str = r#"if [ "$in_mode" = "unsafe" ]; then
+    case "$(/usr/bin/stat -f '%HT|%r|%z' 2>/dev/null)" in
+        "Character Device|$(/usr/bin/stat -f '%r' /dev/null 2>/dev/null)|"*) in_mode=safe ;;
+        "Regular File|"*"|0") in_mode=empty ;;
+    esac
+fi
+"#
+priv const SHIM_UNSAFE_CHECK: str = r#"if [ "$in_mode" = "unsafe" ]; then"#
+priv const SHIM_EMPTY_CHECK: str = r#"[ ! -s "$in_fd" ] 2>/dev/null"#
+priv const SHIM_FREEBSD_EMPTY_CHECK: str = r#"[ "$(/usr/bin/stat -f %z 2>/dev/null)" = 0 ]"#
+
 /// Render the POSIX /bin/sh shim for tool id living in shim_dir. The shim resolves the
 /// real standard tool next on PATH (skipping shim_dir, itself and any other shim, so it can never
 /// loop), honours BLOOD_SHIM_OFF=1, and with fallback execs the real tool when the Blood binary is
@@ -467,12 +481,13 @@ pub fn shim_script(id: ToolId, shim_dir: str, fallback: bool) -> str {
     b.push(SHIM_BYPASS)
     if fallback {
         b.push(SHIM_MISSING_FALLBACK)
-        b.push(SHIM_GUARD_RUN)
+        let bsd: bool = std.os.freebsd()
+        b.push(if bsd { SHIM_GUARD_RUN.replace(SHIM_UNSAFE_CHECK, "$SHIM_FREEBSD_STDIN$SHIM_UNSAFE_CHECK") } else { SHIM_GUARD_RUN })
         b.push("        2) fb='exit2' ;;\n")
         if id.exit3() {
             b.push("        3) fb='exit3' ;;\n")
         }
-        b.push(SHIM_FB_TAIL)
+        b.push(if bsd { SHIM_FB_TAIL.replace(SHIM_EMPTY_CHECK, SHIM_FREEBSD_EMPTY_CHECK) } else { SHIM_FB_TAIL })
     } else {
         b.push(SHIM_NO_FALLBACK)
     }

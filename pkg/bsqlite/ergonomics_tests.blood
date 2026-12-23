@@ -677,7 +677,7 @@ test "Database.transaction_immediate acquires write lock upfront, commits, and r
 
     // On POSIX WAL, BEGIN IMMEDIATE takes the write lock before any DML runs,
     // so a second writer fails Busy on BEGIN IMMEDIATE (and open_rw creates nested dir on disk).
-    if std.os.target_os() != 2u8 {
+    if shared_wal_supported() {
         provide { std.sys.SystemEnv, std.sys.SystemFs } {
             let tmp = std.r#test.TempDir.with_prefix("erg-imm-wal")?
             defer std.r#test.TempDir.close_quiet(move tmp)
@@ -983,6 +983,7 @@ test "Database.last_constraint_kind classifies constraints and clears staleness"
         let _ = db.exec("ROLLBACK")?
 
         // Busy statement interleaved with UNIQUE clears stale Unique across step/reset/finish.
+        if !shared_wal_supported() { return }
         let seed_db = Database.open_writer("/erg_busy_interleave.db", "/")?
         let seed_res = try seed_db.exec("PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0; CREATE TABLE t(u INT UNIQUE); INSERT INTO t VALUES(1)")
         Database.close(move seed_db)

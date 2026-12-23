@@ -191,11 +191,29 @@ priv fn push_sym_init_linux_auxv(mut out: str) {
     ])
 }
 
-priv fn push_sym_init_linux_elf_phdr(mut out: str) {
+/// FreeBSD has no `/proc` by default, so `dladdr` (`Dl_info`: path at 0, load address at 8) names the
+/// module that holds the writer. A fixed-address executable (`ET_EXEC`, 2) has no load bias.
+priv fn push_sym_init_freebsd_dladdr(mut out: str) {
     push_ir_lines(mut out, [
-        "elf_stat:\n  %elf_fd = phi i32 [ %m_elf_fd, %elf_try_maps ], [ %a_elf_fd, %aux_open ]",
+        "  %self_va = ptrtoint ptr @__blood_unwind_write to i64\n  %dl_info = getelementptr inbounds [256 x i8], ptr %st_buf, i64 0, i64 0",
+        "  %dl_rc = call i32 @dladdr(ptr @__blood_unwind_write, ptr %dl_info)\n  %dl_hit = icmp ne i32 %dl_rc, 0",
+        "  br i1 %dl_hit, label %dl_have, label %bt_hdr",
+        "dl_have:\n  %dl_name = load ptr, ptr %dl_info, align 8\n  %dl_bp = getelementptr inbounds i8, ptr %dl_info, i64 8\n  %dl_base = load ptr, ptr %dl_bp, align 8",
+        "  %dl_etp = getelementptr inbounds i8, ptr %dl_base, i64 16\n  %dl_et = load i16, ptr %dl_etp, align 1\n  %dl_fixed = icmp eq i16 %dl_et, 2",
+        "  %dl_base_i = ptrtoint ptr %dl_base to i64\n  %dl_bias = select i1 %dl_fixed, i64 0, i64 %dl_base_i",
+        "  store i64 %dl_bias, ptr %sym_bias, align 8\n  store i1 true, ptr %bias_ok, align 1",
+        "  %dl_fd = call i32 (ptr, i32, ...) @open(ptr nonnull %dl_name, i32 0)",
+        "  %dl_fd_ok = icmp sge i32 %dl_fd, 0\n  br i1 %dl_fd_ok, label %elf_stat, label %bt_hdr",
+    ])
+}
+
+priv fn push_sym_init_elf_phdr(mut out: str, is_freebsd: bool) {
+    let fd_from: str = if is_freebsd { "[ %dl_fd, %dl_have ]" } else { "[ %m_elf_fd, %elf_try_maps ], [ %a_elf_fd, %aux_open ]" }
+    let size_at: u64 = if is_freebsd { 112 } else { 48 }
+    push_ir_lines(mut out, [
+        "elf_stat:\n  %elf_fd = phi i32 $fd_from",
         "  %fst_rc = call i32 @fstat(i32 %elf_fd, ptr %st_buf)",
-        "  %st_szp = getelementptr inbounds i8, ptr %st_buf, i64 48\n  %fsz = load i64, ptr %st_szp, align 8",
+        "  %st_szp = getelementptr inbounds i8, ptr %st_buf, i64 $size_at\n  %fsz = load i64, ptr %st_szp, align 8",
         "  %fst_ok = icmp eq i32 %fst_rc, 0\n  %fsz_ok = icmp uge i64 %fsz, 64\n  %st_good = and i1 %fst_ok, %fsz_ok",
         "  br i1 %st_good, label %elf_mmap, label %elf_close_bad",
         "elf_close_bad:\n  %cl_bad = call i32 @close(i32 %elf_fd)\n  br label %elf_fail_fb",
@@ -221,11 +239,20 @@ priv fn push_sym_init_linux_elf_phdr(mut out: str) {
         "  %s_rel = sub i64 %self_va, %vlo_m\n  %self_foff = add i64 %s_rel, %voff_m",
         "  br i1 %from_maps, label %elf_mph_reset, label %elf_aph_chk",
         "elf_mph_reset:\n  store i1 false, ptr %bias_ok, align 1\n  br label %elf_ph_loop",
-        "elf_aph_chk:\n  %ab_have = load i1, ptr %bias_ok, align 1\n  br i1 %ab_have, label %elf_ph_loop, label %elf_aph_fb",
-        "elf_aph_fb:\n  %aph_va2 = call i64 @getauxval(i64 3)\n  %afb_va = load i64, ptr %fb_bias, align 8",
-        "  %afb_t0 = sub i64 %aph_va2, %e_phoff\n  %afb_b = sub i64 %afb_t0, %afb_va",
-        "  store i64 %afb_b, ptr %sym_bias, align 8\n  store i1 true, ptr %bias_ok, align 1\n  br label %elf_ph_loop",
-        "elf_ph_loop:\n  %phi = phi i64 [ 0, %elf_mph_reset ], [ 0, %elf_aph_chk ], [ 0, %elf_aph_fb ], [ %phi1, %elf_ph_next ]",
+    ])
+    if is_freebsd {
+        out.push("elf_aph_chk:\n  br label %elf_ph_loop\nelf_ph_loop:\n  %phi = phi i64 [ 0, %elf_mph_reset ], [ 0, %elf_aph_chk ], [ %phi1, %elf_ph_next ]\n")
+    } else {
+        push_ir_lines(mut out, [
+            "elf_aph_chk:\n  %ab_have = load i1, ptr %bias_ok, align 1\n  br i1 %ab_have, label %elf_ph_loop, label %elf_aph_fb",
+            "elf_aph_fb:\n  %aph_va2 = call i64 @getauxval(i64 3)\n  %afb_va = load i64, ptr %fb_bias, align 8",
+            "  %afb_t0 = sub i64 %aph_va2, %e_phoff\n  %afb_b = sub i64 %afb_t0, %afb_va",
+            "  store i64 %afb_b, ptr %sym_bias, align 8\n  store i1 true, ptr %bias_ok, align 1\n  br label %elf_ph_loop",
+            "elf_ph_loop:\n  %phi = phi i64 [ 0, %elf_mph_reset ], [ 0, %elf_aph_chk ], [ 0, %elf_aph_fb ], [ %phi1, %elf_ph_next ]",
+        ])
+    }
+    let retry: str = if is_freebsd { "  br label %bt_hdr" } else { "  %ef_m = load i1, ptr %maps_hit, align 1\n  br i1 %ef_m, label %aux_try, label %bt_hdr" }
+    push_ir_lines(mut out, [
         "  %ph_done = icmp uge i64 %phi, %e_phnum\n  br i1 %ph_done, label %elf_ph_fin, label %elf_ph_body",
         "elf_ph_body:\n  %ph_mul = mul i64 %phi, %e_phent\n  %ph_at = add i64 %e_phoff, %ph_mul\n  %ph_p = getelementptr inbounds i8, ptr %ehdr, i64 %ph_at",
         "  %p_ty = load i32, ptr %ph_p, align 1\n  %is_ld = icmp eq i32 %p_ty, 1\n  br i1 %is_ld, label %elf_ph_ld, label %elf_ph_next",
@@ -253,11 +280,11 @@ priv fn push_sym_init_linux_elf_phdr(mut out: str) {
         "elf_unmap_fb:\n  %ef_ma = load i64, ptr %map_addr, align 8\n  %ef_ml = load i64, ptr %map_len, align 8",
         "  %ef_um = call i32 @munmap(i64 %ef_ma, i64 %ef_ml)\n  store i64 0, ptr %map_addr, align 8\n  store i64 0, ptr %map_len, align 8",
         "  br label %elf_fail_fb",
-        "elf_fail_fb:\n  %ef_m = load i1, ptr %maps_hit, align 1\n  br i1 %ef_m, label %aux_try, label %bt_hdr",
+        "elf_fail_fb:\n$retry",
     ])
 }
 
-priv fn push_sym_init_linux_elf_symtab(mut out: str) {
+priv fn push_sym_init_elf_symtab(mut out: str) {
     push_ir_lines(mut out, [
         "elf_sec_chk:\n  %eshop = getelementptr inbounds i8, ptr %ehdr, i64 40\n  %e_shoff = load i64, ptr %eshop, align 1",
         "  %eshep = getelementptr inbounds i8, ptr %ehdr, i64 58\n  %e_she16 = load i16, ptr %eshep, align 1\n  %shent = zext i16 %e_she16 to i64",
@@ -305,8 +332,14 @@ priv fn push_sym_init_linux_elf_symtab(mut out: str) {
 priv fn push_sym_init_linux(mut out: str, errno_fn: str) {
     push_sym_init_linux_maps(mut out, errno_fn)
     push_sym_init_linux_auxv(mut out)
-    push_sym_init_linux_elf_phdr(mut out)
-    push_sym_init_linux_elf_symtab(mut out)
+    push_sym_init_elf_phdr(mut out, false)
+    push_sym_init_elf_symtab(mut out)
+}
+
+priv fn push_sym_init_freebsd(mut out: str) {
+    push_sym_init_freebsd_dladdr(mut out)
+    push_sym_init_elf_phdr(mut out, true)
+    push_sym_init_elf_symtab(mut out)
 }
 
 priv fn push_sym_init_darwin(mut out: str, image: CrashImage) {
@@ -615,7 +648,9 @@ priv fn push_unwind_writer(mut out: str, link: str, target: LlvmTarget, layout: 
     push_buf_flush(mut out, "hdr", errno_fn)
     push_unwind_collect(mut out, layout)
     out.push("  %total_init = load i64, ptr %nf, align 8\n  %has_fr = icmp ne i64 %total_init, 0\n  br i1 %has_fr, label %sym_init, label %bt_hdr\nsym_init:\n")
-    if is_darwin { push_sym_init_darwin(mut out, image) } else { push_sym_init_linux(mut out, errno_fn) }
+    if is_darwin { push_sym_init_darwin(mut out, image) }
+    else if target_is_freebsd(target) { push_sym_init_freebsd(mut out) }
+    else { push_sym_init_linux(mut out, errno_fn) }
     out.push("bt_hdr:\n")
     push_buf_copy_cstr(mut out, "bt", CRASH_BT)
     push_ir_lines(mut out, [

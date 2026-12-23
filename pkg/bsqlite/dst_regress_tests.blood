@@ -286,6 +286,7 @@ test "dst regress 1c: begin_generation resets handoff on sync_parent EIO and dra
 }
 
 test "dst regress 2: guard_recover treats torn, zeroed, and multi-page zeroed WAL as empty" {
+    if !shared_wal_supported() { return }
     provide { DrDisk } {
         provide { std.sys.SimFs } {
             {
@@ -370,6 +371,7 @@ test "dst regress 2: guard_recover treats torn, zeroed, and multi-page zeroed WA
 }
 
 test "dst regress 3: short write on fd-backed -shm aReadMark restores unused mark and does not wedge writer" {
+    if !shared_wal_supported() { return }
     let saw_restored_unused = false
     for sw in 1u64..14 {
         provide { DrDisk } {
@@ -409,6 +411,7 @@ test "dst regress 3: short write on fd-backed -shm aReadMark restores unused mar
 }
 
 test "dst regress 3c: guard_take_slot restores prev_mark when upgrading a kept slot fails short write" {
+    if !shared_wal_supported() { return }
     provide { DrDisk } {
         provide { std.sys.SimFs } {
             let db = Database.open_writer("/db", "/")?
@@ -570,6 +573,7 @@ test "dst regress 3b: guard_write_exact and guard_append_fd cover partial, zero,
 }
 
 test "dst regress 4: sample_published retries EINTR, propagates EIO, and returns None on torn header" {
+    if !shared_wal_supported() { return }
     provide { DrDisk } {
         provide { std.sys.SimFs } {
             let db = Database.open_writer("/db", "/")?
@@ -632,6 +636,7 @@ test "dst regress 4: sample_published retries EINTR, propagates EIO, and returns
 }
 
 test "dst regress 4b: refresh_writer_locked_in propagates EIO and returns Busy on torn header" {
+    if !shared_wal_supported() { return }
     provide { DrDisk } {
         provide { std.sys.SimFs } {
             let db = Database.open_writer("/db", "/")?

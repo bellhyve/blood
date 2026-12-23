@@ -744,7 +744,7 @@ test "B6: partial-moved owning struct lent via BorrowPtr refuses DestPlace noali
         assert homes.regs[2] is RegHome.BorrowPlace { slot: 3 }
         assert homes.regs[4] is RegHome.ScratchAlloca
 
-        let host_triple: str = if std.os.linux() { "x86_64-unknown-linux-gnu" } else { "aarch64-apple-darwin" }
+        let host_triple: str = if std.os.linux() { "x86_64-unknown-linux-gnu" } else if std.os.freebsd() { "x86_64-unknown-freebsd" } else { "aarch64-apple-darwin" }
         let wire = BirWire { target: host_triple.clone(), entry_abi: EntryAbi.Program, arena_capacity_bytes: 65536, unchecked_bounds: false, module: m.clone(), library: Option<AbiPlan>.None }
         let u_rw = fixture_with_runtime(fixture_unit_input(wire, 3, StepCount.Off, false)?, m, ["std.rt.str_clone_val", "std.rt.str_free_val"])?
         let ir_rw = emit_fn_unit(u_rw.clone())?
@@ -1169,7 +1169,7 @@ test "H6 refuses unmoved owning fields, needs_zero, unions, and DestPlace slot i
 /// compiling & executing under `clang -O2` to assert the observed value is `3` (not `9`).
 test "H6 refuses inline-array BufSlice root and compiled binary reads original element 3 (not 9)" {
     provide { Arena, std.os.Libc } {
-        let host: str = if std.os.linux() { "x86_64-unknown-linux-gnu" } else { "aarch64-apple-darwin" }
+        let host: str = if std.os.linux() { "x86_64-unknown-linux-gnu" } else if std.os.freebsd() { "x86_64-unknown-freebsd" } else { "aarch64-apple-darwin" }
         let m = empty_module()
         // 0: u64, 1: [u64; 4], 2: [u64], 3: S { a: [u64; 4], t: u64 }
         m.types = [
@@ -1432,7 +1432,7 @@ test "RtSlicePtr blocks H1 BorrowedPtr on read-only BufStrView (including via St
 
 test "H2 compiled binary reads original element 3 (not 9) across live inline-array BufSlice" {
     provide { Arena, std.os.Libc } {
-        let host: str = if std.os.linux() { "x86_64-unknown-linux-gnu" } else { "aarch64-apple-darwin" }
+        let host: str = if std.os.linux() { "x86_64-unknown-linux-gnu" } else if std.os.freebsd() { "x86_64-unknown-freebsd" } else { "aarch64-apple-darwin" }
         let m = empty_module()
         m.types = [ty_scalar(BirScalar.U64), BirTypeNode.Array { elem: 0, len: 4 }, BirTypeNode.Slice { elem: 0 }]
         m.refs = [tcallee(0xF201), tcallee(0xF202)]
@@ -2455,7 +2455,7 @@ test "H6: DestField handles LargeAggregate tagged MakeEnum single-field, multi-f
 
         // 5. 3-level nested tagged enum chain (`Inner.Data -> Outer.Wrap -> Top.Sse -> DestSret`),
         // plus `DestPlace` root, topological GEP order, and live `clang -O2` execution check.
-        let host: str = if std.os.linux() { "x86_64-unknown-linux-gnu" } else { "aarch64-apple-darwin" }
+        let host: str = if std.os.linux() { "x86_64-unknown-linux-gnu" } else if std.os.freebsd() { "x86_64-unknown-freebsd" } else { "aarch64-apple-darwin" }
         let insts_n: Vec<BirInst> = [
             hinst(BirOp.Const { dst: 0, value: BirLiteral.Scalar { scalar: BirScalar.U8, bits: 0xAB } }, Option.None),
             hinst(BirOp.Const { dst: 1, value: BirLiteral.Scalar { scalar: BirScalar.U64, bits: 0x101 } }, Option.None),

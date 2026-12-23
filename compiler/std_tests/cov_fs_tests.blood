@@ -39,10 +39,14 @@ test "stat_of leaves the time words at zero while setting mode and size" {
 }
 
 test "stat_mtime reads the seconds and nanoseconds at this target's offsets" {
-    let words: [i64; 18] = [0; 18]
+    let words: [i64; 28] = [0; 28]
     if std.os.linux() {
         words[11] = 1700000000
         words[12] = 123456789
+        words[6] = 999
+    } else if std.os.freebsd() {
+        words[8] = 1700000000
+        words[9] = 123456789
         words[6] = 999
     } else {
         words[6] = 1700000000
@@ -56,8 +60,8 @@ test "stat_mtime reads the seconds and nanoseconds at this target's offsets" {
 
 test "entry_type reads d_type at this target's offset and ignores the other one" {
     let e: std.sys.CDirent = std.sys.CDirent { ino: 0, rest: [0; 1040] }
-    let mine: u64 = if std.os.linux() { 10u64 } else { 12u64 }
-    let other: u64 = if std.os.linux() { 12u64 } else { 10u64 }
+    let mine: u64 = if std.os.target() is .Linux | .FreeBsd { 10u64 } else { 12u64 }
+    let other: u64 = if std.os.target() is .Linux | .FreeBsd { 12u64 } else { 10u64 }
     assert std.sys.entry_type(e) == 0
     e.rest[mine] = 4
     assert std.sys.entry_type(e) == 4
