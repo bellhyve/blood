@@ -15,13 +15,13 @@ Depends only on `std` and `ui.tokens` (for `ATTR_*`, `COLOR_TAG_*`, `MOD_*`, `KE
 - `feed.blood` keeps the `u8x32` SIMD printable-ASCII fast path (`widen_ascii_cells`) and zero-alloc
   steady-state page recycling (`vt_warm_feed_zero_alloc` budget: `max_heap_allocs: 0`).
   - `feed_active` falls back to `feed_one_byte` whenever `!(p.state is .Ground)`, `utf8_need != 0`,
-    `modes.insert_mode`, `modes.left_right_margin`, or `s.active_is_dec_graphics()`. When
+    `modes.insert_mode`, `modes.left_right_margin`, `s.has_single_shift()`, or `s.active_is_dec_graphics()`. When
     `s.has_active_link()` is true, `emit_linked_ascii` batches printable ASCII runs when the target
     row has no `ROW_HAS_HYPERLINK` overlap at or past `s.cursor.col` (`col >= meta.used_cols`),
     `try_fast_osc` handles fast-path OSC sequences, and everything else falls back to `feed_one_byte`.
   - `try_fast_csi` returns `0` immediately when `modes.left_right_margin` is true.
-  - `Screen.cached_ascii_base` embeds `s.semantic` via `ascii_cell_base_semantic(sid, has_link, s.semantic)`,
-    so OSC 133 semantic tagging keeps the SIMD fast path active.
+  - `Screen.cached_ascii_base` embeds `screen_pen_bits(s)` (`s.semantic` and the `DECSCA` flag `s.protected`) via
+    `ascii_cell_base_pen(sid, has_link, screen_pen_bits(s))`, so OSC 133 tagging and cell protection keep the SIMD fast path active.
 - `row_budget_bytes(cols)` returns `size_of<RowMeta>() + size_of<Cell>() * min(cols, MAX_COLS)` (`16 + 8 * cols`), used by `default_scrollback_bytes` and byte-capped `PageList` sizing.
 - `default_scrollback_lines()` (used by `Config`'s default, `Config.new`, and `Terminal.new`) returns `DEFAULT_SCROLLBACK_LINES_WASM` (`2,000`) when `std.os.target_os() == 3` (`wasm32`) and `DEFAULT_SCROLLBACK_LINES` (`10,000`) on all other targets.
 - `Palette.default_dark()` and `PromptMarks.new()` perform zero heap allocations until `Palette.set(.Palette(_), _)`
@@ -266,7 +266,7 @@ pub fn build_snapshot_into(t: Terminal, mut out: Snapshot)
 - Preserve zero-alloc steady feed (`vt_warm_feed_zero_alloc`) and chunk-boundary equivalence!
 - Implement:
   1. `DECLRMM` (`CSI ? 69 h/l`) and `DECSLRM` (`CSI Pl ; Pr s`, disambiguated from `SCOSC` when `modes.left_right_margin` is true),
-     plus horizontal margin clamping on cursor move, `CR`/`BS`/`HT`, `DECOM`, wrap, `IL`/`DL`/`SU`/`SD`, `ICH`/`DCH`, `DECIC`/`DECDC`, `BI`/`FI`, and `ED`/`EL`.
+     plus horizontal margin clamping on `CUF`/`CUB`, `CR`/`BS`/`HT`, `DECOM`, wrap, `IL`/`DL`/`SU`/`SD`, `ICH`/`DCH`, `DECIC`/`DECDC`, and `BI`/`FI`. `ED`/`EL`/`ECH` ignore horizontal margins and erase across `[0, s.cols)` (`ECH` still stops at the effective row width on `DECDWL`/`DECDHL` rows), `VPR`/`HPR` clamp to screen bounds outside `DECOM`, and `CBT` stops at `0` outside `DECOM`, matching `libghostty-vt`.
      Reset `scroll_left = 0; scroll_right = s.cols - 1` on both primary and alternate screens when disabling `?69` or on
      `DECSTR` (`DECSTR` also resets `scroll_top..scroll_bottom` on both screens), and on the active screen for `DECALN`
      (`DECALN` also clears `s.style.attrs`, `underline`, and `underline_color` while keeping `fg`/`bg` and `active_link`,

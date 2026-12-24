@@ -23,9 +23,10 @@ Package {
 
 Only `name` is required: up to 128 ASCII letters, digits, `_`, `-` and `.`, such as `app` or `ui.app`. Each part between dots starts with a letter or `_`.
 
-- **Sources:** `.Blood` is one of Blood's own packages, fetched at your compiler's `vX.Y.Z` release tag. `.Path { path: "../shared" }` is a workspace member's folder, relative to this one; with no `source`, the member is found by name. `.Git { url, tag | branch | rev, path? }` is a repository (`path` picks a subfolder). `package.lock` pins the exact contents.
-- **Capabilities:** leave `caps` out and the package may use whatever its `needs` add up to. Set it to allow only some of `.Fs .Net .Process .Env .Stdio .Tty .Clock .Random .Db .Scheduler`; `[]` allows none. Tests here also get `test_caps`. For a workspace dependency, your `caps` and its `Dep.caps` must both cover what it declares and passes on (in `test_deps`, your `test_caps` count too).
-- **External packages get nothing by default.** A direct dependency gets what its `Dep { caps }` lists. A package you don't depend on directly needs a `Grant` if it asks for access, and `via` starts at the package you added. `blood pkg add http` prints these lines, ready to paste (`--caps` covers only the `Dep`). Then run `blood pkg lock`. A package in your `deps` can't also have a `Grant`.
+- **Programs:** `entry` is the default. Public, parameterless, non-generic root-package `main`s run by name with `caps`. With `entry`, only it provides `std.Unsafe` among `main`s (`ffi`); tests and needs-free cdylib `@export`s differ.
+- **Sources:** `.Blood` fetches at your compiler's `vX.Y.Z` tag. `.Path { path: "../shared" }` names a workspace folder relative to this package; without `source`, find the member by name. `.Git { url, tag | branch | rev, path? }` names a repository (`path` picks a subfolder). `package.lock` pins contents.
+- **Capabilities:** without `caps`, `needs` set the ceiling. Otherwise allow only some of `.Fs .Net .Process .Env .Stdio .Tty .Clock .Random .Db .Scheduler`; `[]` allows none. Tests also get `test_caps`. For a workspace dependency, your `caps` and its `Dep.caps` must cover what it declares and passes on (including your `test_caps` for `test_deps`).
+- **External packages get nothing by default.** Direct dependencies get their `Dep { caps }`. Others need a `Grant` for access; `via` starts at the package you added. `blood pkg add http` prints these lines (`--caps` covers only the `Dep`). Run `blood pkg lock`. A `deps` package can't also have a `Grant`.
 - **`grants`** go in `workspace.blood`, or in `package.blood` if there's no workspace. Those in a fetched package don't count, and its `test_deps` aren't fetched.
 - **C code** needs `ffi`, `allow_ffi` or `allow_callbacks`: see `blood guide ffi`.
 - **Other fields:** `trust`, `version`, `src`, `batches`, `unloaded`, and `toolchain` if there's no workspace. A name can't be in both `deps` and `test_deps`.
@@ -62,7 +63,7 @@ blood pkg info NAME
 
 ## Compiler version
 
-`toolchain: "X.Y.Z"` pins the compiler (no `v`; if the pin is too old, the error names the oldest version allowed). It goes in `workspace.blood`, or in `package.blood` if there's no workspace. `blood` looks for it in the folder you're in and the ones above, switches to that version before it loads the project, and downloads it if you don't have it.
+`toolchain: "X.Y.Z"` pins the compiler (no `v`; if too old, the error names the oldest allowed). Put it in `workspace.blood`, or `package.blood` without a workspace. `blood` checks your folder and parents, switches before loading, and asks before downloading a missing one.
 
 ```sh
 blood toolchain use X.Y.Z      # write the pin
@@ -71,7 +72,7 @@ blood toolchain default X.Y.Z  # point ~/.blood/bin/blood at an installed versio
 blood toolchain list           # * marks the version you're running
 ```
 
-`BLOOD_TOOLCHAIN=X.Y.Z` overrides the pin, and `BLOOD_TOOLCHAIN=local` ignores it. With `BLOOD_TOOLCHAIN_AUTO=0` or `BLOOD_OFFLINE=1`, a missing version is an error instead of an automatic download. Downloads and `default` don't work on Windows yet: [install each version yourself](../releasing.md#use-a-release-in-another-repository).
+`BLOOD_TOOLCHAIN=X.Y.Z` overrides the pin; `BLOOD_TOOLCHAIN=local` ignores it. `BLOOD_TOOLCHAIN_AUTO=1` skips asking, even with no terminal. Otherwise it fails without a terminal, in CI, or under agents; `=0`, `BLOOD_OFFLINE=1`, `--offline` and `--frozen` always refuse. Downloads and `default` don't work on Windows yet: [install each version yourself](../releasing.md#use-a-release-in-another-repository).
 
 Blood's own packages lock to `refs/tags/vX.Y.Z`, so run `blood pkg update` after changing `X.Y.Z`.
 

@@ -60,7 +60,7 @@ priv const FIBER_SYMS: [compiler.SymbolHash; 7] = [fiber_sym(FiberOp.Spawn), fib
 /// already-identified `std.Tape` struct. Struct identity itself comes from `compiler.STD_TAPE_NAME`
 /// in `m.names` (stamped by the linker), never from inspecting fields.
 @derive(Copy)
-enum TapeWire {
+priv enum TapeWire {
     Draws, Spans, At, Depth, Rejected, Rng, Mode, Bad,
     ZerosOnly, BiasEdges, Tracing,
     State, Width, LenSlot, Start, End,
@@ -68,7 +68,7 @@ enum TapeWire {
 }
 
 @inline
-fn tape_wire_is(name: str, member: TapeWire) -> bool {
+priv fn tape_wire_is(name: str, member: TapeWire) -> bool {
     let expected = match member {
         .Draws => "draws", .Spans => "spans", .At => "at", .Depth => "depth",
         .Rejected => "rejected", .Rng => "rng", .Mode => "mode", .Bad => "bad",
@@ -510,7 +510,7 @@ pub fn tape_struct_def(m: compiler.BirModule, ty: u32) -> Option<u32> {
     Option<u32>.Some(def)
 }
 
-fn tape_struct_field(fs: Vec<compiler.BirField>, member: TapeWire) -> Option<u64> {
+priv fn tape_struct_field(fs: Vec<compiler.BirField>, member: TapeWire) -> Option<u64> {
     let found: Option<u64> = .None
     for i in 0..fs.len() {
         if tape_wire_is(fs[i].name, member) {
@@ -545,7 +545,8 @@ pub fn tape_detach_clone(harness_tape: Option<CellId>, harness_rng: Option<CellI
     let hid: u32 = match harness_tape { Option.Some { value: x } => x.raw, Option.None => std.u32.MAX }
     let hrid: u32 = match harness_rng { Option.Some { value: x } => x.raw, Option.None => std.u32.MAX }
     let hmk = heap_mark(h); let cmk = eval_clock_mark(clk)
-    let answer = try {
+    errdefer { heap_rollback(mut h, hmk); eval_clock_restore(mut clk, move cmk) }
+    let answer = {
         let memo: Map<u64, (Val, bool)> = Map.new<u64, (Val, bool)>()
         let states: Map<u64, u8> = Map.new<u64, u8>()
         let stack: Vec<TapeDetachFrame> = [TapeDetachFrame { id: root_id, target: false, done: false }]
@@ -623,15 +624,6 @@ pub fn tape_detach_clone(harness_tape: Option<CellId>, harness_rng: Option<CellI
         match memo.get_cloned(root_id.raw.to_u64()) {
             Option.Some((out, changed)) => if changed { out } else { Val.Cell { id: root_id } }
             Option.None => Val.Cell { id: root_id }
-        }
-    } catch {
-        Trap { kind, func, steps, site, detail } => {
-            heap_rollback(mut h, hmk); eval_clock_restore(mut clk, move cmk)
-            fail Trap { kind, func, steps, site, detail }
-        }
-        Gap { what } => {
-            heap_rollback(mut h, hmk); eval_clock_restore(mut clk, move cmk)
-            fail Gap { what }
         }
     }
     answer
@@ -1351,32 +1343,19 @@ priv fn fiber_draw(mut fib: Fibers, n: u64) -> u64 {
     ((fib.rng * 0x2545f4914f6cdd1du64) >> 32u64) % n
 }
 
-priv fn fiber_deadline_after(now_ns: u64, delta_ns: u64) -> u64 {
-    if delta_ns > std.u64.MAX - now_ns { std.u64.MAX } else { now_ns + delta_ns }
+priv fn fiber_deadline_after(now_ns: u64, delta_ns: u64) -> Option<u64> {
+    if delta_ns >= std.u64.MAX - now_ns { .None } else { .Some(now_ns + delta_ns) }
 }
-priv fn fiber_rebase_deadline(wake_ns: u64, old: u64) -> u64 {
-    if wake_ns == std.u64.MAX { std.u64.MAX } else if wake_ns > old { wake_ns - old } else { 0u64 }
-}
-/// When the clock wakes a fiber in `state`; None when only another fiber can.
+/// When the virtual clock wakes a fiber in `state`; `None` when only another fiber can or when
+/// a deadline is saturated at `std.u64.MAX` (non-expiring).
 priv fn fiber_wake_ns(state: FiberState) -> Option<u64> {
     match state {
-        FiberState.Sleeping { wake_ns } => Option.Some(wake_ns)
-        FiberState.Parked { wake_ns, .. } => wake_ns
-        FiberState.Ready | FiberState.Joining { .. } | FiberState.Done => Option.None
-    }
-}
-
-/// Shifts sleeping and timed-park deadlines back by `old` when `FiberOp.Seed` resets `fib.now_ns`
-/// to 0, preserving remaining durations, pinning saturated `std.u64.MAX` deadlines, and clamping
-/// already-due ones (`wake_ns <= old`) to 0 without underflow. An untimed park stays untimed.
-priv fn fiber_rebase_sleepers(mut fib: Fibers, old: u64) {
-    if old == 0u64 { return }
-    for i in 0..fib.all.len() {
-        if fib.all[i].state is FiberState.Sleeping { wake_ns } {
-            fib.all[i].state = FiberState.Sleeping { wake_ns: fiber_rebase_deadline(wake_ns, old) }
-        } else if fib.all[i].state is FiberState.Parked { cell, wake_ns: Option.Some(wake_ns) } {
-            fib.all[i].state = FiberState.Parked { cell, wake_ns: Option.Some(fiber_rebase_deadline(wake_ns, old)) }
+        .Sleeping(wake_ns) => if wake_ns < std.u64.MAX { .Some(wake_ns) } else { .None }
+        .Parked { wake_ns, .. } => match wake_ns {
+            .Some(at) if at < std.u64.MAX => .Some(at)
+            _ => .None
         }
+        .Ready | .Joining | .Done => .None
     }
 }
 
@@ -1394,7 +1373,9 @@ priv enum SpawnSlot { Reuse, Append }
 /// Serves a call to a fiber op: writes its answer to `dst` and says whether the running fiber gives way.
 /// Refused while any const initializer is in flight so `const_stack` and `heap_seal_from` stay strictly LIFO.
 /// Validates `dst`, `cap`, `cur`, `gens`/`all` alignment, and op arity and arguments before mutating `fib`.
-/// A stale `Join` handle is a no-op after ensuring the main fiber. `Spawn` reserves `FIBER_SPAWN_BYTES` once
+/// A zero, out-of-range, stale, or finished `Join` handle is a no-op after ensuring the main fiber, while
+/// a spawned fiber joining its own live handle enters `Joining` and deadlocks once no fiber is runnable;
+/// `Seed` reseeds `rng` without rewinding `now_ns`. `Spawn` reserves `FIBER_SPAWN_BYTES` once
 /// the callable shape is verified (not rolled back if `fiber_entry` fails afterward) while leaving `fib`,
 /// `fib.free`, and `h` untouched on failure.
 pub fn fiber_host(m: compiler.BirModule, mut fib: Fibers, op: FiberOp, dst: u32, vals: Vec<Val>, stack: Vec<EvalResume>, mut f: EvalFrame, mut h: Heap, mut clk: EvalClock) -> bool fails { Trap, Gap } {
@@ -1453,8 +1434,8 @@ pub fn fiber_host(m: compiler.BirModule, mut fib: Fibers, op: FiberOp, dst: u32,
             let arg = eval_bits(vals[0])?
             fiber_ensure_main(mut fib)
             let slot = arg & FIBER_SLOT_MASK; let gen = arg >> FIBER_GEN_SHIFT
-            if slot == 0 || slot >= fib.all.len() || fib.gens[slot].to_u64() != gen || fib.all[slot].state is FiberState.Done || slot == c { (0, false) }
-            else { fib.all[c].state = FiberState.Joining { fiber: slot.to_u32() }; (0, true) }
+            if slot == 0 || slot >= fib.all.len() || fib.gens[slot].to_u64() != gen || fib.all[slot].state is .Done { (0, false) }
+            else { fib.all[c].state = .Joining(slot.to_u32()); (0, true) }
         }
         FiberOp.Yield => {
             if vals.len() != 0 { fail Gap { what: "fiber_yield takes no arguments" } }
@@ -1465,7 +1446,7 @@ pub fn fiber_host(m: compiler.BirModule, mut fib: Fibers, op: FiberOp, dst: u32,
             if vals.len() != 1 { fail Gap { what: "fiber_sleep takes one duration" } }
             let arg = eval_bits(vals[0])?
             fiber_ensure_main(mut fib)
-            fib.all[c].state = FiberState.Sleeping { wake_ns: fiber_deadline_after(fib.now_ns, arg) }
+            if arg > 0 { fib.all[c].state = .Sleeping(fiber_deadline_after(fib.now_ns, arg) ?? std.u64.MAX) }
             (0, true)
         }
         FiberOp.Now => {
@@ -1477,7 +1458,7 @@ pub fn fiber_host(m: compiler.BirModule, mut fib: Fibers, op: FiberOp, dst: u32,
             if vals.len() != 1 { fail Gap { what: "fiber_seed takes one seed" } }
             let arg = eval_bits(vals[0])?
             fiber_ensure_main(mut fib)
-            fib.rng = fiber_rng_of(arg); let old = fib.now_ns; fib.now_ns = 0; fiber_rebase_sleepers(mut fib, old)
+            fib.rng = fiber_rng_of(arg)
             (0, false)
         }
         FiberOp.ParkTimeout => {
@@ -1492,7 +1473,7 @@ pub fn fiber_host(m: compiler.BirModule, mut fib: Fibers, op: FiberOp, dst: u32,
             fiber_ensure_main(mut fib)
             if cur != exp || timeout_ns == 0 { (0, false) }
             else {
-                fib.all[c].state = FiberState.Parked { cell: id.raw, wake_ns: .Some(fiber_deadline_after(fib.now_ns, timeout_ns)) }
+                fib.all[c].state = .Parked { cell: id.raw, wake_ns: fiber_deadline_after(fib.now_ns, timeout_ns) }
                 clk.fiber_tid = c + 1
                 (0, true)
             }
@@ -1535,7 +1516,7 @@ priv fn fiber_entry(m: compiler.BirModule, fib: Fibers, job: Val, f: EvalFrame, 
 /// The fiber shares the spawner's active allocation, step, and buffer-copy budget pools (as a
 /// native run's inline `job()` does) plus any budget declared on its own entry; the spawner keeps
 /// only its own chains.
-fn fiber_ready(m: compiler.BirModule, func: u32, args: Vec<Val>, move base: Option<StackEnvResume>, mut h: Heap, mut clk: EvalClock) -> VmFiber fails { Gap } {
+priv fn fiber_ready(m: compiler.BirModule, func: u32, args: Vec<Val>, move base: Option<StackEnvResume>, mut h: Heap, mut clk: EvalClock) -> VmFiber fails { Gap } {
     step_pools_flush(mut clk)
     let saved_alloc = clk.alloc_chain.clone()
     let saved_step = clk.step_chain.clone()
@@ -1545,14 +1526,12 @@ fn fiber_ready(m: compiler.BirModule, func: u32, args: Vec<Val>, move base: Opti
     let saved_step_free: Vec<u32> = if clk.step_free.len() > 0u64 { clk.step_free.clone() } else { [] }
     let parent_alloc_len = saved_alloc.len()
     let parent_step_len = saved_step.len()
-    let frame = try {
-        eval_frame_of(m, func, args, mut clk, move eval_frame_with([], [], func, 0))?
-    } catch {
-        err => {
+    let frame = {
+        errdefer {
             clk.alloc_chain = saved_alloc; clk.alloc_pools.truncate(saved_alloc_pools); clk.alloc_free = saved_alloc_free
             clk.step_chain = saved_step; clk.step_pools.truncate(saved_step_pools); clk.step_free = saved_step_free; step_pools_refresh(mut clk)
-            fail err
         }
+        eval_frame_of(m, func, args, mut clk, move eval_frame_with([], [], func, 0))?
     }
     let saved_copy = heap_copies_chain_snapshot(mut h)
     let parent_copy_len = saved_copy.len()
@@ -1571,11 +1550,11 @@ pub fn fiber_holds_pool(fib: Fibers, p: u32) -> bool {
     let cur = fib.cur.to_u64()
     for i in 0..fib.all.len() { if i != cur && !(fib.all[i].state is FiberState.Done) && fib.all[i].chain.contains(p) { break true } } else { false }
 }
-fn fiber_holds_step_pool(fib: Fibers, p: u32) -> bool {
+priv fn fiber_holds_step_pool(fib: Fibers, p: u32) -> bool {
     let cur = fib.cur.to_u64()
     for i in 0..fib.all.len() { if i != cur && !(fib.all[i].state is FiberState.Done) && fib.all[i].step_chain.contains(p) { break true } } else { false }
 }
-fn fiber_holds_copy_pool(fib: Fibers, p: u32) -> bool {
+priv fn fiber_holds_copy_pool(fib: Fibers, p: u32) -> bool {
     let cur = fib.cur.to_u64()
     for i in 0..fib.all.len() { if i != cur && !(fib.all[i].state is FiberState.Done) && fib.all[i].copy_chain.contains(p) { break true } } else { false }
 }
@@ -1641,21 +1620,37 @@ pub fn fiber_finish(m: compiler.BirModule, mut fib: Fibers, f: EvalFrame, mut h:
     for i in 0..fib.all.len() { if fib.all[i].state is FiberState.Joining { fiber } && fiber.to_u64() == c { fib.all[i].state = FiberState.Ready } }
 }
 
-/// The fiber to run next, drawn from the seed among the ready ones in id order. With none ready the
-/// clock jumps to the earliest sleep or timed-park deadline and every fiber due by then wakes; None
-/// when all are blocked.
-pub fn fiber_pick(mut fib: Fibers) -> Option<u32> {
+/// Wakes every finite sleeper or timed park already due (`wake_ns <= now_ns`) and returns all ready fiber ids in id order.
+priv fn fiber_collect_ready(mut fib: Fibers) -> Vec<u32> {
     let ready: Vec<u32> = []
-    for i in 0..fib.all.len() { if fib.all[i].state is FiberState.Ready { ready.push(i.to_u32()) } }
+    for i in 0..fib.all.len() {
+        if fiber_wake_ns(fib.all[i].state) is .Some(wake_ns) && wake_ns <= fib.now_ns {
+            fib.all[i].state = .Ready
+        }
+        if fib.all[i].state is .Ready { ready.push(i.to_u32()) }
+    }
+    ready
+}
+
+/// The fiber to run next, drawn from the seed among the ready ones in id order. First wakes every
+/// finite sleeper or timed park already due (`wake_ns <= now_ns`). With none ready, jumps `now_ns`
+/// to the earliest finite deadline (`< std.u64.MAX`) and wakes every fiber due by then; returns
+/// `None` when all remaining fibers are blocked or sleeping indefinitely.
+pub fn fiber_pick(mut fib: Fibers) -> Option<u32> {
+    let ready = fiber_collect_ready(mut fib)
     if ready.len() == 0 {
-        let due: Option<u64> = Option<u64>.None
-        for x in fib.all { if fiber_wake_ns(x.state) is Option.Some(wake_ns) && (due ?? std.u64.MAX) >= wake_ns { due = Option<u64>.Some(wake_ns) } }
-        let Option.Some(at) = due else { return Option<u32>.None }
+        let due: Option<u64> = .None
+        for x in fib.all {
+            if fiber_wake_ns(x.state) is .Some(wake_ns) && (due ?? std.u64.MAX) > wake_ns {
+                due = .Some(wake_ns)
+            }
+        }
+        let .Some(at) = due else { return .None }
         fib.now_ns = at
-        for i in 0..fib.all.len() { if fiber_wake_ns(fib.all[i].state) is Option.Some(wake_ns) && wake_ns <= at { fib.all[i].state = FiberState.Ready; ready.push(i.to_u32()) } }
+        ready = fiber_collect_ready(mut fib)
     }
     let k = if ready.len() == 1 { 0 } else { fiber_draw(mut fib, ready.len()) }
-    Option.Some(ready[k])
+    .Some(ready[k])
 }
 
 /// Fiber `n`'s frame and suspended callers, leaving its row empty.
@@ -1671,21 +1666,23 @@ priv fn fiber_fn_name(m: compiler.BirModule, func: u32) -> str {
     for row in m.names { if row.def == def { break compiler.symbol_wire_label(row.name) ?? row.name.clone() } } else { "fn#$func" }
 }
 
-/// Every fiber is blocked and none has a deadline: a `Deadlock` naming each blocked fiber, its
-/// entry, what it waits on and the function it waits in. When `clk.trace.on` or `cap.keep_frames` is set, `cap`
-/// keeps up to `MAX_FAIL_FRAMES` frames across `Parked`/`Joining` fibers (skipping `Done` and other
+/// Every fiber is blocked and none has a finite deadline: a `Deadlock` naming each blocked fiber,
+/// including `Parked`, `Joining`, and indefinitely sleeping (`std.u64.MAX`) ones, its entry, what it
+/// waits on and the function it waits in. When `clk.trace.on` or `cap.keep_frames` is set, `cap`
+/// keeps up to `MAX_FAIL_FRAMES` frames across those blocked fibers (skipping `Done` and other
 /// non-blocked fibers), sharing one budget and accumulating omitted frame depth in `frames_omitted`.
 pub fn fiber_deadlock(m: compiler.BirModule, fib: Fibers, f: EvalFrame, pc: EvalPc, stack: Vec<EvalResume>, clk: EvalClock, h: Heap, mut cap: TraceCapture) -> Trap {
     let detail = "deadlock:"
     let capture = clk.trace.on || cap.keep_frames
-    let show_contents = clk.trace.on
+    let strings: TraceStrings = if clk.trace.on { .Preview } else { .Redacted }
     let frames: Vec<TraceFrame> = []
     let omitted: u64 = 0
     for i in 0..fib.all.len() {
         let waits = match fib.all[i].state {
-            FiberState.Parked { cell, .. } => "parked on cell $cell"
-            FiberState.Joining { fiber } => "joining fiber $fiber"
-            FiberState.Ready | FiberState.Sleeping { .. } | FiberState.Done => ""
+            .Parked { cell, .. } => "parked on cell $cell"
+            .Joining(fiber) => "joining fiber $fiber"
+            .Sleeping(wake_ns) if wake_ns == std.u64.MAX => "sleeping indefinitely"
+            .Ready | .Sleeping | .Done => ""
         }
         if waits == "" { continue }
         let mine = i == fib.cur.to_u64()
@@ -1695,9 +1692,9 @@ pub fn fiber_deadlock(m: compiler.BirModule, fib: Fibers, f: EvalFrame, pc: Eval
         if capture {
             let remaining = if frames.len() < MAX_FAIL_FRAMES { MAX_FAIL_FRAMES - frames.len() } else { 0 }
             let dropped = if mine {
-                trace_append_frames(mut frames, m, f, pc, stack, h, show_contents, remaining)
+                trace_append_frames(mut frames, m, f, pc, stack, h, strings, remaining)
             } else {
-                trace_append_frames(mut frames, m, fib.all[i].f, fib.all[i].pc, fib.all[i].stack, h, show_contents, remaining)
+                trace_append_frames(mut frames, m, fib.all[i].f, fib.all[i].pc, fib.all[i].stack, h, strings, remaining)
             }
             omitted = omitted + dropped
         }
@@ -1723,7 +1720,7 @@ pub fn fiber_tls_tid(m: compiler.BirModule, func: u32, place: compiler.BirPlace)
 }
 
 /// The type of slot `root` in function or const initializer `func`.
-fn fiber_slot_ty(m: compiler.BirModule, func: u32, root: u32) -> Option<u32> {
+priv fn fiber_slot_ty(m: compiler.BirModule, func: u32, root: u32) -> Option<u32> {
     let k = func.to_u64(); let r = root.to_u64(); let nf = m.functions.len()
     if k < nf {
         let slots = m.functions[k].function.slots

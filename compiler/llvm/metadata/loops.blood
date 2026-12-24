@@ -1,5 +1,6 @@
 /// Counted-loop unroll analysis, shared flat-block and loop-body queries, and CFG cycle detection.
-/// Public types and constants (`LoopStride`, `UNROLL_*`, `BlockIdMap`, `BlockCycles`) live in `llvm_metadata.blood`.
+/// Public types and constants (`LoopStride`, `UNROLL_*`, `BlockIdMap`, `BlockCycles`) live in
+/// `compiler/llvm/metadata.blood`.
 namespace compiler;
 
 /// Whether `scalar` is an unsigned integer (`u8`, `u16`, `u32`, `u64`).
@@ -1166,7 +1167,7 @@ priv fn tri_match_seq_place(
     if su >= f.slots.len() || f.slots[su].guarded { return Option.None }
     let storage_ok = match frame.slots[su] {
         SlotStorage.Ptr { .. } | SlotStorage.SsaSlice { .. } => true,
-        SlotStorage.IndirectPtr { .. } | SlotStorage.SsaView { .. } => false,
+        .IndirectPtr | .SsaView | .Dead => false,
     }
     if !storage_ok { return Option.None }
     let cur_ty = f.slots[su].ty
