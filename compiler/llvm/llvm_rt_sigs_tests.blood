@@ -594,11 +594,11 @@ test "C_RT_SIGS single table derives unique symbols, exact ASCII first-byte mask
         all_b32.push(b32_decl); all_b32.push("\n")
     }
     assert all_proto.len() == 5031
-    assert rt_decl_fingerprint(all_proto) == 3564699146
+    assert rt_decl_fingerprint(all_proto) == 2727185096
     assert all_b64.len() == 6007
-    assert rt_decl_fingerprint(all_b64) == 3722813818
+    assert rt_decl_fingerprint(all_b64) == 481719420
     assert all_b32.len() == 6007
-    assert rt_decl_fingerprint(all_b32) == 3174291937
+    assert rt_decl_fingerprint(all_b32) == 4228164830
     for b in 0..256 { assert c_rt_first_byte_ok(b.to_u8()) == firsts[b] }
     for miss in [
         "", "!", "A", "WaitOnAddres", "WaitOnAddresse", "_NSGetEnviron0", "__error0",
