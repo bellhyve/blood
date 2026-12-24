@@ -1016,7 +1016,7 @@ priv fn wr_peer_insert_once(path: str, val: i64) needs { std.sys.Fs } fails { Er
 }
 
 test "wal shm map: shared writer adopts empty -wal created after open_rw across autocommit, deferred tx, checkpoint, and mode switch (#655)" {
-    if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.sys.SystemFs, std.sys.SystemEnv } {
         let tmp = std.r#test.TempDir.with_prefix("bsq-wal-ext-reader-655")?
         defer std.r#test.TempDir.close_quiet(move tmp)
@@ -1079,7 +1079,7 @@ test "wal shm map: shared writer adopts empty -wal created after open_rw across 
 }
 
 test "wal shm map: peer WAL write between open_rw and first write refreshes cleanly, and Busy write contention recovers without poisoning (#655)" {
-    if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.sys.SystemFs, std.sys.SystemEnv } {
         let tmp = std.r#test.TempDir.with_prefix("bsq-wal-ext-writer-655")?
         defer std.r#test.TempDir.close_quiet(move tmp)
@@ -1140,7 +1140,7 @@ priv fn wr_run_stock_sqlite3(db: str, sql: str) -> str needs { std.sys.Process }
 }
 
 test "wal shm map: cross-process stock sqlite3 read and write between open_rw and first write succeed without locking or poisoning (#655)" {
-    if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 { return }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
     provide { std.sys.SystemEnv, std.sys.SystemFs, std.sys.SystemProcess } {
         if !wr_has_stock_sqlite3() { return }
         let tmp = std.r#test.TempDir.with_prefix("bsq-wal-stock-proc-655")?

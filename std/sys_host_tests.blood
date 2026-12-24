@@ -3130,7 +3130,7 @@ test "signal table keeps stdout and stderr nosigpipe slots 8-aligned and disjoin
     assert SIG_TBL_WIN_CONSOLE == SIG_TBL_STDERR_NOSIGPIPE + SIG_TBL_STDIO_NOSIGPIPE_SLOT_BYTES
     assert SIG_TBL_WIN_CONSOLE == 3504
     assert SIG_TBL_WIN_CONSOLE % 8 == 0
-    assert SIG_TBL_BYTES == 3520
+    assert SIG_TBL_FREEBSD_MASK_TAIL == 3520
     assert SIG_TBL_BYTES % 8 == 0
     assert SIG_TBL_WORDS * 8 == SIG_TBL_BYTES
 }

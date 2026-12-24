@@ -110,6 +110,14 @@ priv fn ElfFileKey.in_list(key: ElfFileKey, keys: Vec<ElfFileKey>) -> bool {
 /// `lld-link-*`.
 priv fn elf_tool_leaf_version(name: str, a: str, b: str) -> Option<(u64, str)> {
     let stem = elf_stem(name)
+    if std.os.target() is .FreeBsd {
+        // FreeBSD's LLVM packages install `clang21` and `ld.lld21`.
+        for tool in [a.clone(), b.clone()] {
+            if !stem.starts_with(tool) { continue }
+            let suffix = stem[tool.len()..stem.len()].clone()
+            if elf_parse_major(suffix) is .Some(major) { return .Some((major, suffix)) }
+        }
+    }
     let bytes: [u8] = stem
     let .Some(dash) = std.bytes.rfind_byte(bytes, '-') else { return .None }
     let prefix = stem[0..dash]
@@ -526,6 +534,9 @@ priv fn elf_clang_sibling_probe(
     if want is .Some(ver) {
         let h = elf_probe_sibling(dir, "ld.lld-$ver", want, q.style, mut rejected)
         if picked is .None { picked = h }
+        if std.os.target() is .FreeBsd && picked is .None {
+            picked = elf_probe_sibling(dir, "ld.lld$ver", want, q.style, mut rejected)
+        }
     }
     if !elf_dir_in_shared_dirs(dir, q.std_dirs, q.style) {
         let h = elf_probe_sibling(dir, "ld.lld", want, q.style, mut rejected)

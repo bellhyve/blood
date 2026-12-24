@@ -3844,12 +3844,12 @@ test "SYNC-02: pool_wait forwards externally cleared wake on exit without waking
 /// A fork waiting for a `max_concurrency` place runs its scope's queued child when no thread is left
 /// to: the pool's only carrier holds the first child, which ends once the second has run.
 test "a fork waiting for a place runs a queued child itself once the only carrier is blocked" {
-    if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     assert sync02_run_child(6u64)? == 0
 }
 
 test "a fork waiting for a place runs another scope's job once every carrier waits for it" {
-    if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     assert sync02_run_child(7u64)? == 0
 }
 
@@ -3883,7 +3883,7 @@ priv fn place_wake_ns() -> u64 {
 /// The owner parks a slice at a time, so a wake that never came would only show as a slow program.
 /// Without one it sleeps a second or more here. A few rounds allow for a busy machine.
 test "a child that ends wakes an owner parked for a place" {
-    if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 { return () }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return () }
     let woken: bool = for _ in 0u64..5u64 { if place_wake_ns() < 500_000_000u64 { break true } } else { false }
     assert woken
 }
@@ -11672,7 +11672,7 @@ test "pool_preempt_scan, bind, wake guard, and flag bits satisfy Track C4 invari
 /// non-yielding tasks run concurrently without lending their runnable token (which deadlocks if
 /// `BLOOD_THREADS > cpus` were clamped back down to `cpus`).
 priv fn blood_threads_width_child(cpus: u64, limit: u64, spin_n: u64) -> i32 fails { std.os.Errno } {
-    if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 { return 0i32 }
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return 0i32 }
     assert (tls_get(TLS_FLAGS) & (POOL_WORKER_BIT | BLK_WORKER_BIT)) == 0u64
     provide { A17WaitUnwindChild } {
         let pid: i32 = A17WaitUnwindChild.fork()

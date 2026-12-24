@@ -50,7 +50,7 @@ priv fn dx_stream(root: str) -> DevStream {
 priv fn dx_write_tool(root: str, bytes: Vec<u8>) -> str needs { std.os.Libc, std.sys.Fs } fails { std.os.Errno, std.sys.IoError } {
     let tool = if std.os.target_os() == 2u8 { "$root/cc.exe" } else { "$root/cc" }
     std.sys.Fs.write(tool, bytes)?
-    if std.os.target_os() < 2u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         let fd = std.os.open(tool, std.os.O_RDONLY, 0u32)?
         defer { std.os.close_quiet(move fd) }
         std.os.fchmod(fd.raw, 493u32)?
@@ -624,7 +624,7 @@ test "x64: x64_provision_modules compiles with in-process libLLVM -O0 and hits w
 priv fn dx_write_named_tool(dir: str, name: str, bytes: Vec<u8>) -> str needs { std.os.Libc, std.sys.Fs } fails { std.os.Errno, std.sys.IoError } {
     let tool = "$dir/$name"
     std.sys.Fs.write(tool, bytes)?
-    if std.os.target_os() < 2u8 {
+    if std.os.target() is .Linux | .MacOs | .FreeBsd {
         let fd = std.os.open(tool, std.os.O_RDONLY, 0u32)?
         defer { std.os.close_quiet(move fd) }
         std.os.fchmod(fd.raw, 493u32)?
