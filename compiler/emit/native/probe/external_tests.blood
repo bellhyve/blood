@@ -2,6 +2,24 @@
 /// bypass when assembly or flag overrides can hide file reads from the depfile scan.
 namespace blood.emit
 
+test "local asm scan allows FreeBSD's single `.symver` directive and nothing beside it" {
+    if !(std.os.target() is .FreeBsd) { return }
+    let libc = std.bytes.of_str("__asm__(\".symver \" \"__qsort_r_compat\" \", \" \"qsort_r\" \"@\" \"FBSD_1.0\");\n")
+    assert np_scan_preprocessed_no_asm_for(libc.view_of(), [], .AllowSafeLocal) is .None
+    assert np_scan_preprocessed_no_asm_for(libc.view_of(), [], .Strict) is .Some(_)
+    let unsafe_cases: Vec<str> = [
+        "asm(\".symver \");\n",
+        "asm(\".symver a, b@V; .incbin \\\"a.bin\\\"\");\n",
+        "asm(\".symver a, b@V\\n.include \\\"a.s\\\"\");\n",
+        "asm(\".symver a, b@V\" : \"=r\"(x));\n",
+        "asm(\".symverx a, b@V\");\n",
+    ]
+    for src in unsafe_cases {
+        let bytes = std.bytes.of_str(src)
+        assert np_scan_preprocessed_no_asm_for(bytes.view_of(), [], .AllowSafeLocal) is .Some(_)
+    }
+}
+
 test "local asm scan allows plain decl labels and empty barriers while strict rejects them" {
     let safe_cases: Vec<str> = [
         "extern int f(void) __asm(\"_f\");\n",

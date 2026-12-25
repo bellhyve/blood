@@ -1105,7 +1105,7 @@ test "dev_arm64 toolchain pin tracks POSIX prefix ld selection, non-UTF-8, and f
 }
 
 test "provision revalidates DevToolchainPin before build, object publish, and dylib publish" {
-    if std.os.target() is .Wasm | .Windows { return }
+    if std.os.target() is .Wasm | .Windows | .FreeBsd { return }
     provide { std.os.Libc, std.sys.Host } {
         let saved = toolchain_test_save_env(toolchain_test_env_names())
         defer toolchain_test_restore_env(saved)

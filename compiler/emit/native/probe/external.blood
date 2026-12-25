@@ -109,6 +109,32 @@ priv enum AsmScanPolicy {
     AllowSafeLocal
 }
 
+/// Skip the string literals of `__asm__(".symver impl, sym@VERSION")`, starting at the first `"`, and
+/// answer the index just past the closing `)`. FreeBSD's `<stdlib.h>` puts one in every C file that
+/// includes it; a single `.symver` directive names symbols only and cannot read a file.
+priv fn skip_symver_asm(bytes: [u8], from: u64, le: u64) -> Option<u64> {
+    let directive: [u8] = ".symver "
+    let i = from
+    let n: u64 = 0
+    while i < le && bytes[i] == '"' {
+        i += 1
+        while i < le && bytes[i] != '"' {
+            let b = bytes[i]
+            if n < directive.len() {
+                if b != directive[n] { return .None }
+            } else if !(np_is_c_ident_cont(b) || b == '@' || b == '.' || b == ',' || b == ' ') {
+                return .None
+            }
+            n += 1
+            i += 1
+        }
+        if i >= le { return .None }
+        i += 1
+        while i < le && np_is_hws(bytes[i]) { i += 1 }
+    }
+    if n > directive.len() && i < le && bytes[i] == ')' { .Some(i + 1) } else { .None }
+}
+
 /// Skip a local-source inline assembly statement that cannot read another file, starting just
 /// after `asm` / `__asm` / `__asm__` (`after_kw`), and answer the index just past its closing
 /// `)`. Accepts non-volatile plain identifier-only string literals (`asm("_open"
@@ -134,6 +160,9 @@ priv fn skip_safe_local_asm(bytes: [u8], after_kw: u64, le: u64) -> Option<u64> 
     if i >= le || bytes[i] != '(' { return .None }
     i += 1
     while i < le && np_is_hws(bytes[i]) { i += 1 }
+    if std.os.target() is .FreeBsd && !saw_qual {
+        if skip_symver_asm(bytes, i, le) is .Some(after) { return .Some(after) }
+    }
     let nlit: u64 = 0
     let all_empty = true
     while i < le && bytes[i] == '"' {

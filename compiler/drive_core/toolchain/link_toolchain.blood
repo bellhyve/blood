@@ -257,12 +257,13 @@ pub fn cc_program() -> str needs { std.os.Libc } {
     if std.os.target() is .Linux { linux_clang(path, physical_host_target(), .Executable, .None) ?? "clang" } else { "clang" }
 }
 
-/// FreeBSD ports install `clangNN` wrappers and put the LLVM toolchain under `/usr/local/llvmNN`.
+/// FreeBSD ports put the LLVM toolchain under `/usr/local/llvmNN`; the `clangNN` they install on
+/// `PATH` is a shell script, which hides the driver's own directory and `argv[0]`, so it comes second.
 pub fn freebsd_clang_in(path: str) -> str needs { std.os.Libc } {
     for ver in HOST_FREEBSD_LLVM_VERSIONS {
-        if link_on_path_style(path, "clang$ver", PathStyle.Posix) is .Some(value) { return value }
         let candidate = "/usr/local/llvm$ver/bin/clang"
         if host_tool_candidate_executable(candidate, PathStyle.Posix) { return candidate }
+        if link_on_path_style(path, "clang$ver", PathStyle.Posix) is .Some(value) { return value }
     }
     link_on_path_style(path, "clang", PathStyle.Posix) ?? "/usr/bin/clang"
 }

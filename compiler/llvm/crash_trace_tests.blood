@@ -1878,9 +1878,14 @@ for tag in none 0 1 2 01 02 12 012 nobt; do
 done
 ./lib_bin 0<&- 1>&- 2>&-
 FAKE_OPEN_MODE=ok ./mock_bin 0<&- >/dev/null 2>/dev/null
-rm -f data_fb
-FAKE_OPEN_MODE=enoent ./mock_bin data_fb 0<&- 1>&- 2>&-
-cmp -s data_fb want_data
+# FreeBSD's pipes carry data both ways: with no /dev/null, writing to the read end that stands in for
+# a closed stdout raises SIGPIPE there instead of failing with EBADF.
+os="$$(uname -s)"
+if test "$$os" != FreeBSD; then
+    rm -f data_fb
+    FAKE_OPEN_MODE=enoent ./mock_bin data_fb 0<&- 1>&- 2>&-
+    cmp -s data_fb want_data
+fi
 FAKE_OPEN_MODE=eintr ./mock_bin 0<&- >/dev/null 2>/dev/null
 FAKE_OPEN_MODE=extra ./mock_bin 0<&- >/dev/null 2>/dev/null
 set +e
@@ -1891,7 +1896,7 @@ rc_cl=$$?
 set -e
 test "$$rc" -gt 128
 test "$$rc_cl" -gt 128
-FAKE_OPEN_MODE=revpipe ./mock_bin </dev/null 1>&- 2>/dev/null
+test "$$os" = FreeBSD || FAKE_OPEN_MODE=revpipe ./mock_bin </dev/null 1>&- 2>/dev/null
 """
         let ran = crash_test_run(run_sh, dir)?
         assert ran.status is .Code { code: 0 }
