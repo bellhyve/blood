@@ -133,26 +133,36 @@ priv fn path_map_dirs<U: std.Portable>(dirs: [str], work: str -> U from {}) -> V
     out
 }
 
-priv fn link_elf_lld_for_android_checked(raw_cc: str, resolved_cc: str) -> LinkLld needs { std.os.Libc } {
-    let blood_cc = env_text("BLOOD_CC")
-    let ndk_clang = if blood_cc == "" && cc_is_bare_default(raw_cc) {
-        android_ndk_clang()
-    } else {
-        Option<str>.None
-    }
-    let style = host_path_style()
-    let extra: Vec<str> = if style is PathStyle.Windows { windows_llvm_dirs() } else { [] }
-    link_elf_lld_for_android_with(raw_cc, resolved_cc, blood_cc, ndk_clang, env_text("PATH"), env_text("PATHEXT"), extra, style)
+/// Whether `(raw_cc, blood_cc)` selects the discovered Android NDK Clang: no `BLOOD_CC`
+/// override and a bare default driver spelling.
+priv fn android_uses_ndk_default(raw_cc: str, blood_cc: str) -> bool {
+    blood_cc == "" && cc_is_bare_default(raw_cc)
 }
 
+priv fn link_elf_lld_for_android_checked(raw_cc: str, resolved_cc: str) -> AndroidLldChoice needs { std.os.Libc } {
+    let blood_cc = env_text("BLOOD_CC")
+    let ndk_clang: Option<str> = if android_uses_ndk_default(raw_cc, blood_cc) {
+        android_ndk_clang()
+    } else {
+        .None
+    }
+    let style = host_path_style()
+    let extra: Vec<str> = if style is .Windows { windows_llvm_dirs() } else { [] }
+    let pathext = if style is .Windows { env_text("PATHEXT") } else { "" }
+    link_elf_lld_for_android_choice_with(raw_cc, resolved_cc, blood_cc, ndk_clang, env_text("PATH"), pathext, extra, style)
+}
+
+/// Resolve the Android `ld.lld` choice once, reporting whether both the driver spelling and its
+/// resolved canonical executable are Clang drivers ([[link_cc_is_clang]]).
+///
 /// The Android `ld.lld` for `(raw_cc, resolved_cc)`: when `blood_cc` is empty and the raw
 /// `raw_cc` is a bare default spelling, use only the discovered `ndk_clang` (and return
 /// [[LinkLld.Absent]] without one, never falling back to a host `clang` on `path_env`);
 /// otherwise (non-empty `blood_cc`, explicit compiler path, or non-default bare name like
 /// `clang-23`) use `resolved_cc` directly. Explicit paths are checked directly and bare names
 /// are searched on `path_env`; `extra` and `pathext_env` apply on [[PathStyle.Windows]] through
-/// [[android_ndk_sibling_lld_in_path_with]].
-priv fn link_elf_lld_for_android_with(
+/// [[android_ndk_sibling_lld_choice_in_path_with]].
+priv fn link_elf_lld_for_android_choice_with(
     raw_cc: str,
     resolved_cc: str,
     blood_cc: str,
@@ -161,13 +171,14 @@ priv fn link_elf_lld_for_android_with(
     pathext_env: str,
     extra: Vec<str>,
     style: PathStyle,
-) -> LinkLld needs { std.os.Libc } {
-    let cc = if blood_cc == "" && cc_is_bare_default(raw_cc) {
-        if ndk_clang is Option.Some(p) { p.clone() } else { return LinkLld.Absent }
+) -> AndroidLldChoice needs { std.os.Libc } {
+    let cc = if android_uses_ndk_default(raw_cc, blood_cc) {
+        let .Some(p) = ndk_clang else { return AndroidLldChoice { lld: .Absent, driver_is_clang: false } }
+        p.clone()
     } else {
         resolved_cc.clone()
     }
-    android_ndk_sibling_lld_in_path_with(cc, path_env, pathext_env, extra, style)
+    android_ndk_sibling_lld_choice_in_path_with(cc, path_env, pathext_env, extra, style)
 }
 
 /// Lowercased program basename after the last `/` or `\`, with at most one optional ASCII
@@ -191,12 +202,47 @@ pub fn link_cc_is_clang(cc_path: str) -> bool {
         || (std.os.target() is .FreeBsd && clang_major(base) is .Some(_))
 }
 
-/// The C compiler's name: `BLOOD_CC` when set; on Windows, `clang.exe` on `PATH` or standard LLVM
-/// locations (`C:\Program Files\LLVM\bin\clang.exe`); on Linux, prefer host Clang over GPU SDKs;
-/// else `clang` on PATH, or `/usr/bin/clang` on POSIX when PATH is empty.
-pub fn cc_program() -> str needs { std.os.Libc } {
+/// Resolve a bare `BLOOD_CC` name on Windows in the same order as the compiler identity probe
+/// (`path_env` first, then `extra_dirs`). Explicit paths (with a separator or drive prefix),
+/// empty strings, and unresolved names stay unchanged so explicit paths remain authoritative
+/// and missing compilers keep their written spelling in diagnostics.
+priv fn cc_resolve_windows_override_in(
+    override_cc: str,
+    path_env: str,
+    pathext_env: str,
+    extra_dirs: Vec<str>,
+) -> str needs { std.os.Libc } {
+    if override_cc == "" || path_has_sep_or_drive(override_cc) {
+        return override_cc.clone()
+    }
+    host_tool_find_in_path_with(override_cc, path_env, pathext_env, extra_dirs, .Windows)
+        ?? override_cc.clone()
+}
+
+priv fn cc_resolve_override(override_cc: str) -> str needs { std.os.Libc } {
+    if !(std.os.target() is .Windows) { return override_cc.clone() }
+    cc_resolve_windows_override_in(
+        override_cc,
+        env_text("PATH"),
+        env_text("PATHEXT"),
+        windows_llvm_dirs(),
+    )
+}
+
+/// Return `BLOOD_CC` when non-empty, resolving bare names on Windows via `PATH` then
+/// [[windows_llvm_dirs]] so compile and link match the identity probe.
+priv fn cc_override_program() -> Option<str> needs { std.os.Libc } {
     let ov = env_text("BLOOD_CC")
-    if ov != "" { return ov }
+    if ov == "" { return .None }
+    .Some(cc_resolve_override(ov))
+}
+
+/// The C compiler's name: `BLOOD_CC` when set (bare names resolved on Windows via `PATH` then
+/// standard LLVM directories); on Windows when unset, `clang.exe` on `PATH` or standard LLVM
+/// locations; on Linux, prefer host Clang over GPU SDKs; else `clang` on `PATH`, or
+/// `/usr/bin/clang` on POSIX when `PATH` is empty.
+pub fn cc_program() -> str needs { std.os.Libc } {
+    if cc_override_program() is .Some(value) { return value }
     let path = env_text("PATH")
     if std.os.target() is .Windows {
         if link_on_path_style(path, "clang", PathStyle.Windows) is .Some(value) { return value }
@@ -227,8 +273,7 @@ pub fn freebsd_clang_in(path: str) -> str needs { std.os.Libc } {
 /// `/opt/homebrew/opt/llvm{@23,}/bin/clang`, `/usr/local/opt/llvm{@23,}/bin/clang`) to match
 /// `link_wasm_ld_program()`; otherwise `cc_program()`.
 pub fn cc_program_for(target: Target) -> str needs { std.os.Libc } {
-    let ov = env_text("BLOOD_CC")
-    if ov != "" { return ov }
+    if cc_override_program() is .Some(value) { return value }
     if target.is_android() {
         if android_ndk_clang() is Option.Some(p) { return p }
     }
@@ -358,20 +403,28 @@ priv fn cc_wasm_posix_candidates() -> Vec<str> {
     ]
 }
 
-/// Include-path and option-override variables Clang would read from the caller's environment.
-/// Shared by `blood.drive_core` probes and `blood.emit` native/LLVM compiles so ambient overrides
-/// such as `CCC_OVERRIDE_OPTIONS` cannot rewrite driver flags or poison probe caches.
-pub const CC_SCRUBBED_ENV: [str; 6] = [
+/// Include-path, config-directory, and option-override variables (including MSVC-style `CL`,
+/// `_CL_`, and `EXTERNAL_INCLUDE`) Clang would read from the caller's environment. Shared by
+/// `blood.drive_core` probes and links and `blood.emit` native/LLVM compiles so ambient overrides
+/// cannot rewrite driver flags or poison caches. `CLANG_NO_DEFAULT_CONFIG` is neither forced nor
+/// stripped, so distro default configs stay honored by default and caller opt-outs stay inherited.
+pub const CC_SCRUBBED_ENV: [str; 12] = [
     "CPATH",
     "C_INCLUDE_PATH",
     "CPLUS_INCLUDE_PATH",
     "OBJC_INCLUDE_PATH",
     "OBJCPLUS_INCLUDE_PATH",
     "CCC_OVERRIDE_OPTIONS",
+    "CLANG_CONFIG_PATH",
+    "CLANG_CONFIG_FILE_USER_DIR",
+    "CLANG_CONFIG_FILE_SYSTEM_DIR",
+    "CL",
+    "_CL_",
+    "EXTERNAL_INCLUDE",
 ]
 
 /// The inherited environment without [[CC_SCRUBBED_ENV]] (names matched ASCII case-insensitively,
-/// as Windows reads them).
+/// as Windows reads them), keeping `CLANG_NO_DEFAULT_CONFIG` inherited.
 pub fn cc_scrubbed_env() -> Vec<str> needs { std.os.Libc } {
     let inherited = provide { std.sys.ProcSys } { std.sys.inherited_env() }
     let out: Vec<str> = []
@@ -391,11 +444,18 @@ priv fn cc_is_bare_default(cc_path: str) -> bool {
     cc_path == "" || cc_path == "clang" || ascii_eq_ignore_case(cc_path, "clang.exe") || cc_path == "/usr/bin/clang"
 }
 
-/// Resolve `cc_path` for `target`: honors `BLOOD_CC` and explicit paths, and upgrades bare default
+/// Resolve `cc_path` for `target`: honors `BLOOD_CC` and explicit paths (resolving bare
+/// `BLOOD_CC` names on Windows via `PATH` then [[windows_llvm_dirs]]), and upgrades bare default
 /// `clang` / `clang.exe` / `/usr/bin/clang` to `cc_program_for(target)` on WebAssembly and Android
 /// targets.
 pub fn cc_resolve_for_target(cc_path: str, target: Target) -> str needs { std.os.Libc } {
-    if (!(target.obj_format() is compiler.ObjFormat.Wasm) && !target.is_android()) || env_text("BLOOD_CC") != "" { return cc_path.clone() }
+    let ov = env_text("BLOOD_CC")
+    if ov != "" {
+        if ascii_eq_ignore_case(cc_path, ov) { return cc_resolve_override(cc_path) }
+        return cc_path.clone()
+    }
+    let is_wasm = target.obj_format() is compiler.ObjFormat.Wasm
+    if !is_wasm && !target.is_android() { return cc_path.clone() }
     if cc_is_bare_default(cc_path) { return cc_program_for(target) }
     cc_path.clone()
 }
@@ -690,7 +750,7 @@ priv const WASM_LD_BITCODE_MARKERS: [str; 18] = [
     "invalid version record",
 ]
 
-/// Whether `stderr` indicates an older `wasm-ld` rejecting newer LLVM (ThinLTO) bitcode.
+/// Whether `stderr` indicates an older `wasm-ld` rejecting newer LLVM bitcode.
 priv fn stderr_is_wasm_ld_bitcode_mismatch(stderr: str) -> bool {
     let low = ascii_lower(stderr)
     for marker in WASM_LD_BITCODE_MARKERS {
@@ -709,9 +769,9 @@ priv fn wasm_ld_upgrade_hint(cc_prog: str, os: std.os.Os, lld_major: Option<u64>
     }
     let env_ex = if os is .Windows { "C:\\Program Files\\LLVM\\bin\\wasm-ld.exe" } else { "/path/to/wasm-ld-$ver" }
     if lld_major is .Some(major) {
-        "hint: found LLD $major (`$cc_prog`), which may be too old for LLVM $ver ThinLTO bitcode. $how, or set `BLOOD_WASM_LD=$env_ex`."
+        "hint: found LLD $major (`$cc_prog`), which may be too old for LLVM $ver bitcode. $how, or set `BLOOD_WASM_LD=$env_ex`."
     } else {
-        "hint: `$cc_prog` may be too old for LLVM $ver ThinLTO bitcode. $how, or set `BLOOD_WASM_LD=$env_ex`."
+        "hint: `$cc_prog` may be too old for LLVM $ver bitcode. $how, or set `BLOOD_WASM_LD=$env_ex`."
     }
 }
 
@@ -908,9 +968,9 @@ priv fn stderr_is_missing_wasm_backend(stderr: str, target: Option<Target>) -> O
 priv fn wasm_ld_missing_datalayout_hint(os: std.os.Os, target: Option<Target>) -> str {
     let triple = target_wasm_triple(target)
     match os {
-        .MacOs => "hint: an input ThinLTO bitcode object has no LLVM datalayout, which typically happens when it was compiled by a Clang without the `wasm32` WebAssembly backend (such as Apple Command Line Tools `clang`) for `$triple`. Install Homebrew LLVM and LLD via `brew install llvm lld` and set `BLOOD_CC=/opt/homebrew/opt/llvm/bin/clang` (on Intel Macs: `/usr/local/opt/llvm/bin/clang`), then rebuild."
-        .Linux | .FreeBsd | .Wasm => "hint: an input ThinLTO bitcode object has no LLVM datalayout, which typically happens when it was compiled by a Clang without the `wasm32` WebAssembly backend for `$triple`. Point `BLOOD_CC=/path/to/clang` at an LLVM Clang built with the `wasm32` target, then rebuild."
-        .Windows => "hint: an input ThinLTO bitcode object has no LLVM datalayout, which typically happens when it was compiled by a Clang without the `wasm32` WebAssembly backend for `$triple`. Point `BLOOD_CC=C:\\Program Files\\LLVM\\bin\\clang.exe` at an LLVM Clang built with the `wasm32` target, then rebuild."
+        .MacOs => "hint: an input LLVM bitcode object has no LLVM datalayout, which typically happens when it was compiled by a Clang without the `wasm32` WebAssembly backend (such as Apple Command Line Tools `clang`) for `$triple`. Install Homebrew LLVM and LLD via `brew install llvm lld` and set `BLOOD_CC=/opt/homebrew/opt/llvm/bin/clang` (on Intel Macs: `/usr/local/opt/llvm/bin/clang`), then rebuild."
+        .Linux | .FreeBsd | .Wasm => "hint: an input LLVM bitcode object has no LLVM datalayout, which typically happens when it was compiled by a Clang without the `wasm32` WebAssembly backend for `$triple`. Point `BLOOD_CC=/path/to/clang` at an LLVM Clang built with the `wasm32` target, then rebuild."
+        .Windows => "hint: an input LLVM bitcode object has no LLVM datalayout, which typically happens when it was compiled by a Clang without the `wasm32` WebAssembly backend for `$triple`. Point `BLOOD_CC=C:\\Program Files\\LLVM\\bin\\clang.exe` at an LLVM Clang built with the `wasm32` target, then rebuild."
     }
 }
 
@@ -979,9 +1039,12 @@ priv struct ClangWasmTargetCacheEntry {
     priv state: ClangWasmCachedState,
 }
 
+/// Subdirectory beneath `TOOLCHAIN_CACHE_LEAF` holding derived toolchain probe and digest memos.
+pub const TOOLCHAIN_DERIVED_LEAF: str = "derived"
+
 priv fn toolchain_derived_cache_path(cache_dir: str, leaf: str) -> str {
     let flavor = std.path.host_flavor()
-    std.path.join_in(flavor, std.path.join_in(flavor, cache_dir, "derived"), leaf)
+    std.path.join_in(flavor, std.path.join_in(flavor, cache_dir, TOOLCHAIN_DERIVED_LEAF), leaf)
 }
 
 /// Whether toolchain probe caches under `cache_dir` may be read or written. An empty `cache_dir`
@@ -994,7 +1057,7 @@ priv fn toolchain_probe_cache_enabled(cache_dir: str) -> bool needs { std.os.Lib
 priv fn clang_wasm_target_cache_path(cache_dir: str, exe: str) -> str {
     let m = std.bytes.Bytes.with_capacity(exe.len() + 21)
     link_cache_field(mut m, exe)
-    let tag = blood.digest("blood.clang-wasm32.path.v1", m.view_of()).hex()
+    let tag = blood.digest("blood.clang-wasm32.path.v2", m.view_of()).hex()
     toolchain_derived_cache_path(cache_dir, "clang-wasm32.v1-$tag.cache")
 }
 
@@ -1074,7 +1137,7 @@ priv fn clang_dumpmachine_cache_key(
     link_cache_field(mut km, cc_prog)
     link_cache_field(mut km, stamp)
     link_cache_field(mut km, canon)
-    .Some((tag, blood.digest("blood.clang-dumpmachine.key.v1", km.view_of()).hex()))
+    .Some((tag, blood.digest("blood.clang-dumpmachine.key.v2", km.view_of()).hex()))
 }
 
 /// Whether `cc_prog` is a Clang driver linking a same-architecture native Linux target.
@@ -1246,6 +1309,72 @@ priv fn link_path_is_abs_for(path: str, style: PathStyle) -> bool {
     }
 }
 
+priv const LINK_PROG_NAME_MAX_BYTES: u64 = 65536u64
+
+/// Whether `path` contains a directory separator (or Windows drive) for `style`, so POSIX
+/// `posix_spawnp` will not search `PATH` for a bare name (including one with a literal `\`).
+priv fn link_path_has_sep_for(path: str, style: PathStyle) -> bool {
+    match style {
+        .Posix => path.contains("/")
+        .Windows => path_has_sep_or_drive(path)
+    }
+}
+
+/// Whether a `-print-prog-name=` probe also passes `-v` and rejects an active Clang default
+/// configuration file (`Configuration file: ...`).
+@derive(Copy)
+priv enum LinkDefaultConfigPolicy { Allow, RejectActive }
+
+/// Run a bounded probe command (using the caller's `timeout_ns`) and return its raw output only
+/// on exit 0 without truncation. (`timed_out` is only set alongside `truncated`; otherwise
+/// `run_bytes` raises `IoKind.TimedOut`.)
+priv fn run_probe_bytes(cmd: std.sys.Command) -> Option<std.sys.BytesOutput> needs { std.os.Libc } {
+    let out: std.sys.BytesOutput = provide { std.sys.SystemProcess } {
+        try { std.sys.run_bytes(cmd, LINK_PROG_NAME_MAX_BYTES)? } catch { std.sys.IoError { .. } => return .None }
+    }
+    if out.truncated || exit_code(out.status) != 0 { return .None }
+    .Some(out)
+}
+
+/// Whether Clang `-v` output reports an active default configuration file.
+priv fn link_output_has_config_file(text: str) -> bool {
+    text.starts_with("Configuration file:") || text.contains("\nConfiguration file:")
+}
+
+/// Query `cc_prog [target_flag] -print-prog-name=<name>` with bounded raw capture (64 KiB):
+/// rejects truncation, non-zero exit, invalid UTF-8, embedded CR/LF/NUL, and output without
+/// a directory separator for `style`, stripping at most one trailing `\r\n` or `\n` while
+/// preserving all other whitespace. Under `.RejectActive`, also passes `-v` and fails closed
+/// when stderr is invalid UTF-8 or reports a `Configuration file:` line.
+priv fn link_print_prog_name(
+    cc_prog: str, target_flag: str, name: str, style: PathStyle, cfg_policy: LinkDefaultConfigPolicy,
+) -> Option<str> needs { std.os.Libc } {
+    let cmd = std.sys.command(cc_prog)
+    cmd.env = .Some(cc_scrubbed_env())
+    cmd.timeout_ns = CLANG_PROBE_TIMEOUT_NS
+    if target_flag != "" { std.sys.arg(mut cmd, target_flag) }
+    std.sys.arg(mut cmd, "-print-prog-name=$name")
+    if cfg_policy is .RejectActive { std.sys.arg(mut cmd, "-v") }
+    let .Some(out) = run_probe_bytes(cmd) else { return .None }
+    if cfg_policy is .RejectActive {
+        let .Some(err) = (try std.bytes.to_str(out.stderr.view_of())).ok() else { return .None }
+        if link_output_has_config_file(err) { return .None }
+    }
+    let .Some(raw) = (try std.bytes.to_str(out.stdout.view_of())).ok() else { return .None }
+    let end = if raw.ends_with("\r\n") {
+        raw.len() - 2u64
+    } else if raw.ends_with("\n") {
+        raw.len() - 1u64
+    } else {
+        raw.len()
+    }
+    let found = raw[0u64..end].clone()
+    if found.contains("\n") || found.contains("\r") || host_tool_has_nul(found) { return .None }
+    // Clang echoes a name it found nowhere; the link would refuse it, so nothing is known.
+    if !link_path_has_sep_for(found, style) { return .None }
+    .Some(found)
+}
+
 priv fn link_linker_program_with_flag(
     cc_prog: str, target_flag: str, ov: LinkerOverride, style: PathStyle,
 ) -> Option<str> needs { std.os.Libc } {
@@ -1260,15 +1389,7 @@ priv fn link_linker_program_with_flag(
     }
     if name == "" { return .None }
     if path_has_sep_or_drive(name) { return .Some(name) }
-    let cmd = std.sys.command(cc_prog)
-    cmd.timeout_ns = CLANG_PROBE_TIMEOUT_NS
-    if target_flag != "" { std.sys.arg(mut cmd, target_flag) }
-    std.sys.arg(mut cmd, "-print-prog-name=$name")
-    let .Some(out) = run_tool_ok(cmd) else { return .None }
-    let found = out.stdout.trim()
-    // Clang echoes a name it found nowhere; the link would refuse it, so nothing is known.
-    if !path_has_sep_or_drive(found) { return .None }
-    .Some(found)
+    link_print_prog_name(cc_prog, target_flag, name, style, .Allow)
 }
 
 /// [[link_linker_program]] using explicit path syntax `style` for `-fuse-ld=` absoluteness.
@@ -1496,9 +1617,12 @@ pub fn diagnose_cc_failure(cc_prog: str, target: Option<Target>, stderr: str, sp
     cc_prereq_hint(cc_prog, std.os.target(), failure)
 }
 
+/// Subdirectory beneath the per-user cache root holding toolchain probe caches.
+pub const TOOLCHAIN_CACHE_LEAF: str = "toolchain"
+
 /// Per-user toolchain probe cache directory (`<cache-root>/toolchain`).
 pub fn toolchain_cache_dir() -> str needs { std.os.Libc } {
-    resolve_cache_path(["toolchain"], .Writable)
+    resolve_cache_path([TOOLCHAIN_CACHE_LEAF], .Writable)
 }
 
 pub fn link_cache_field(mut out: std.bytes.Bytes, text: str) {
@@ -1525,8 +1649,8 @@ pub fn sanitize_triple(target: str) -> str {
 }
 
 /// Tokenize one `clang -###` command line, unescaping backslash-escaped double-quoted arguments
-/// (`\\` -> `\`, `\"` -> `"`).
-pub fn tokenize_clang_dry_run_line(line: str) -> Vec<str> {
+/// (`\\` -> `\`, `\"` -> `"`). Returns `None` when `line` ends inside an unclosed double quote.
+pub fn tokenize_clang_dry_run_line(line: str) -> Option<Vec<str>> {
     let out: Vec<str> = []
     let n = line.len()
     let i: u64 = 0
@@ -1564,11 +1688,12 @@ pub fn tokenize_clang_dry_run_line(line: str) -> Vec<str> {
                 i = i + 1u64
             }
         }
+        if in_quotes { return .None }
         if (try std.bytes.to_str(tok.view_of())).ok() is .Some(s) {
             out.push(s)
         }
     }
-    out
+    .Some(out)
 }
 
 pub fn link_resolve_cc_path_in(cc_path: str, path_env: str, extra_dirs: Vec<str>, style: PathStyle) -> Option<str> needs { std.os.Libc } {

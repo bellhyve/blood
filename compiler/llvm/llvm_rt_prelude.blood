@@ -30,25 +30,15 @@ pub const TRAP_BOUNDS_LOC_FMT: RtCstr = RtCstr { sym: "@.trap_bounds_loc_fmt", t
 /// Boundary hint shared by mid-scalar string slicing and malformed raw UTF-8 from buffers/FFI.
 pub const TRAP_UTF8_HINT: RtCstr = RtCstr { sym: "@.trap_utf8_hint", text: "hint: slice at a character boundary (`s.get_view`, `s.is_char_boundary`, `s.floor_char_boundary`, `s.chars()`, `s.char_indices()`), or validate raw UTF-8 bytes from buffers/FFI with `std.bytes.validate_utf8`\n" }
 
-/// The runtime strings every unit's printers and checks name, so the runtime defines them under
-/// its own linkage rather than `private`.
-pub const RT_FMT_BASE: [RtCstr; 16] = [
+/// The runtime strings every unit's checks and entry helpers name, so the runtime defines them
+/// under its own linkage rather than `private`.
+priv const RT_FMT_BASE: [RtCstr; 6] = [
     RtCstr { sym: "@.arg_err_fmt", text: "blood argument error: %s\n" },
     RtCstr { sym: "@.arg_cnt_msg", text: "wrong CLI argument count" },
     RtCstr { sym: "@.arg_parse_msg", text: "invalid CLI scalar literal" },
     RtCstr { sym: "@.str_true", text: "true" },
     RtCstr { sym: "@.str_false", text: "false" },
-    RtCstr { sym: "@.str_unit", text: "()" },
-    RtCstr { sym: "@.str_fn", text: "<fn>" },
     RtCstr { sym: "@.str_nl", text: "\n" },
-    RtCstr { sym: "@.str_comma", text: ", " },
-    RtCstr { sym: "@.str_lbrace", text: "{ " },
-    RtCstr { sym: "@.str_rbrace", text: " }" },
-    RtCstr { sym: "@.str_lparen", text: "(" },
-    RtCstr { sym: "@.str_rparen", text: ")" },
-    RtCstr { sym: "@.str_lbrack", text: "[" },
-    RtCstr { sym: "@.str_rbrack", text: "]" },
-    RtCstr { sym: "@.fmt_slice", text: "slice(len=%llu)" },
 ]
 
 /// The exit line a failed `test` leaves: the test's own name, the error its result tag carries,
@@ -95,7 +85,6 @@ priv fn push_trap_and_format_strings(mut out: str, link: str) {
     push_cstr_global(mut out, TRAP_BOUNDS_LOC_FMT.sym, TRAP_BOUNDS_LOC_FMT.text)
     push_cstr_global(mut out, TRAP_UTF8_HINT.sym, TRAP_UTF8_HINT.text)
     for i in 0..RT_FMT_BASE.len() { push_cstr_linked(mut out, RT_FMT_BASE[i].sym, RT_FMT_BASE[i].text, link, Option.None) }
-    push_cstr_linked(mut out, "@.fmt_buf_tail", ", ... (%llu total)", link, Option.None)
     for i in 0..RT_FMT_CHECKS.len() { push_cstr_linked(mut out, RT_FMT_CHECKS[i].sym, RT_FMT_CHECKS[i].text, link, Option.None) }
     out.push("\n")
 }
@@ -154,6 +143,7 @@ priv const RT_DECL_GET_STD_HANDLE: str = base_c_decl_for("GetStdHandle", PtrWidt
 priv const RT_DECL_WRITE_FILE: str = base_c_decl_for("WriteFile", PtrWidth.B64)
 priv const RT_DECL_WRITE_B32: str = base_c_decl_for("write", PtrWidth.B32)
 priv const RT_DECL_WRITE_B64: str = base_c_decl_for("write", PtrWidth.B64)
+priv const RT_DECL_WRITE_B64_NONLAZY: str = base_c_decl_nonlazy("write")
 priv const RT_DECL_SNPRINTF: str = base_c_decl_for("snprintf", PtrWidth.B64)
 priv const RT_DECL_P_ENVIRON: str = base_c_decl_for("__p__environ", PtrWidth.B64)
 priv const RT_DECL_RESTORE_ABNORMAL_EXIT: str = base_c_decl_for(RT_HOOK_RESTORE_ABNORMAL_EXIT, PtrWidth.B64)
@@ -173,7 +163,12 @@ pub fn push_err_write_helper(mut out: str, link: str, target: LlvmTarget) {
         ensure_rt_decl(mut out, "@write", RT_DECL_WRITE_B32)
         out.push("define ${link}void @__blood_rt_write_err(ptr %buf, i64 %len) cold noinline #0 {\nentry:\n  %ok = icmp sgt i64 %len, 0\n  br i1 %ok, label %do_write, label %done\ndo_write:\n  %c32 = trunc i64 %len to i32\n  %w = call i32 @write(i32 2, ptr %buf, i32 %c32)\n  br label %done\ndone:\n  ret void\n}\n\n")
     } else {
-        ensure_rt_decl(mut out, "@write", RT_DECL_WRITE_B64)
+        let write_decl = if target_uses_nonlazybind(target) {
+            RT_DECL_WRITE_B64_NONLAZY
+        } else {
+            RT_DECL_WRITE_B64
+        }
+        ensure_rt_decl(mut out, "@write", write_decl)
         out.push("define ${link}void @__blood_rt_write_err(ptr %buf, i64 %len) cold noinline #0 {\nentry:\n  %ok = icmp sgt i64 %len, 0\n  br i1 %ok, label %do_write, label %done\ndo_write:\n  %w = call i64 @write(i32 2, ptr %buf, i64 %len)\n  br label %done\ndone:\n  ret void\n}\n\n")
     }
 }
