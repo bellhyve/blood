@@ -236,7 +236,7 @@ test "r5 same-size resume report forces full redraw after in-band resize" {
     assert e_dup2 is .Resize { inband, .. } && !inband
     assert u.present(1u64) == 0u64
 
-    if std.os.target() is .Linux | .MacOs {
+    if !(std.os.target() is .Windows | .Wasm) {
         let ok: bool = provide { HostSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys } {
             let fds: std.sys.PipePair = std.sys.PipePair { read: -1i32, write: -1i32 }
             let made: bool = try { let _ = std.sys.ProcSys.pipe(mut fds)?; true } catch { std.os.Errno { .. } => false }

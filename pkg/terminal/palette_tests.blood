@@ -311,7 +311,7 @@ test "r5 C256 avoids undecided OSC 4 palette slots including pre-encoded Host.sh
     assert td_color_nearest(mut ef, 0x000000u32, false) < 16u8
     assert td_color_nearest(mut ef, 0xff0000u32, false) < 16u8
 
-    if std.os.target() is .Linux | .MacOs {
+    if !(std.os.target() is .Windows | .Wasm) {
         let ok: bool = provide { HostSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys, std.mem.Arena } {
             let fds: std.sys.PipePair = std.sys.PipePair { read: -1i32, write: -1i32 }
             let pipe_ok: bool = try { let _ = std.sys.ProcSys.pipe(mut fds)?; true } catch { std.os.Errno { .. } => false }

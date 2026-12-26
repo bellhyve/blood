@@ -639,7 +639,7 @@ pub fn WakeChannel.close(move ch: WakeChannel) needs { TermWakeCtlSys, std.os.Li
         if win_lock != 0u64 {
             let _ = TermWakeCtlSys.win_close_handle(win_lock)
         }
-    } else if std.os.target() is .Linux | .MacOs {
+    } else if !(std.os.target() is .Windows | .Wasm) {
         if std.os.TermWakeHandle.is_valid(handle) {
             let _ = std.os.term_wake_close()
         }

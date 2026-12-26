@@ -250,7 +250,7 @@ test "r10 wait_host preserves WAIT_RESUMED, combines ready bits, and respects ho
 
         // Overdue uncommitted ESC with readable continuation bytes must return WAIT_INPUT without
         // expiring the prefix or releasing pending_resume (matching Host.read_from).
-        if std.os.target() is .Linux | .MacOs {
+        if !(std.os.target() is .Windows | .Wasm) {
             provide { std.sys.ProcSys } {
                 let pp = std.sys.PipePair { read: -1i32, write: -1i32 }
                 assert (try std.sys.ProcSys.pipe(mut pp)).is_ok()
