@@ -2055,16 +2055,16 @@ test "SigpipeGuard nests, restores on final drop, preserves inherited SIG_IGN, a
             }
             assert provide { std.sys.ProcSys } { query_sigpipe_handler() } == std.os.SIG_IGN
         }
-    } else if std.os.target_os() == 1u8 {
-        let orig: std.os.DarwinSigaction = std.os.DarwinSigaction { handler: 0u64, mask: 0u32, flags: 0i32 }
-        let _ = provide { std.sys.ProcSys } { darwin_sigaction_retry(std.sys.SIGPIPE, Option.None, mut orig) }
+    } else if std.os.target() is .MacOs | .FreeBsd {
+        let orig: std.sys.FreeBsdSigaction = std.sys.FreeBsdSigaction { handler: 0u64, mask: [0u32; 4], flags: 0i32 }
+        let _ = provide { std.sys.ProcSys } { bsd_sigaction_retry(std.sys.SIGPIPE, Option.None, mut orig) }
         defer {
-            let dummy: std.os.DarwinSigaction = std.os.DarwinSigaction { handler: 0u64, mask: 0u32, flags: 0i32 }
-            let _ = provide { std.sys.ProcSys } { darwin_sigaction_retry(std.sys.SIGPIPE, Option.Some(orig), mut dummy) }
+            let dummy: std.sys.FreeBsdSigaction = std.sys.FreeBsdSigaction { handler: 0u64, mask: [0u32; 4], flags: 0i32 }
+            let _ = provide { std.sys.ProcSys } { bsd_sigaction_retry(std.sys.SIGPIPE, Option.Some(orig), mut dummy) }
         }
-        let dfl: std.os.DarwinSigaction = std.os.DarwinSigaction { handler: std.os.SIG_DFL, mask: 0u32, flags: 0i32 }
-        let dummy0: std.os.DarwinSigaction = std.os.DarwinSigaction { handler: 0u64, mask: 0u32, flags: 0i32 }
-        assert provide { std.sys.ProcSys } { darwin_sigaction_retry(std.sys.SIGPIPE, Option.Some(dfl), mut dummy0) } == 0
+        let dfl: std.sys.FreeBsdSigaction = std.sys.FreeBsdSigaction { handler: std.os.SIG_DFL, mask: [0u32; 4], flags: 0i32 }
+        let dummy0: std.sys.FreeBsdSigaction = std.sys.FreeBsdSigaction { handler: 0u64, mask: [0u32; 4], flags: 0i32 }
+        assert provide { std.sys.ProcSys } { bsd_sigaction_retry(std.sys.SIGPIPE, Option.Some(dfl), mut dummy0) } == 0
         provide { std.sys.SystemProcess } {
             let _: () = {
                 let g1: std.sys.SigpipeGuard = std.sys.ignore_sigpipe_scoped()?
@@ -2086,9 +2086,9 @@ test "SigpipeGuard nests, restores on final drop, preserves inherited SIG_IGN, a
                 assert provide { std.sys.ProcSys } { query_sigpipe_handler() } == std.os.SIG_IGN
             }
             assert provide { std.sys.ProcSys } { query_sigpipe_handler() } == std.os.SIG_DFL
-            let ign: std.os.DarwinSigaction = std.os.DarwinSigaction { handler: std.os.SIG_IGN, mask: 0u32, flags: 0i32 }
-            let dummy1: std.os.DarwinSigaction = std.os.DarwinSigaction { handler: 0u64, mask: 0u32, flags: 0i32 }
-            assert provide { std.sys.ProcSys } { darwin_sigaction_retry(std.sys.SIGPIPE, Option.Some(ign), mut dummy1) } == 0
+            let ign: std.sys.FreeBsdSigaction = std.sys.FreeBsdSigaction { handler: std.os.SIG_IGN, mask: [0u32; 4], flags: 0i32 }
+            let dummy1: std.sys.FreeBsdSigaction = std.sys.FreeBsdSigaction { handler: 0u64, mask: [0u32; 4], flags: 0i32 }
+            assert provide { std.sys.ProcSys } { bsd_sigaction_retry(std.sys.SIGPIPE, Option.Some(ign), mut dummy1) } == 0
             let _: () = {
                 let h: std.sys.SigpipeGuard = std.sys.ignore_sigpipe_scoped()?
                 defer std.sys.SigpipeGuard.restore(move h)

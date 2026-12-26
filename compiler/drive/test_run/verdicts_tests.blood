@@ -1638,7 +1638,7 @@ test "verdicts: -L delegates to link proof, rpath skips unrelated ELF subdirs, a
         // backslash directory) fail closed via `prove_native_inputs`.
         let bs_lib = "$dir/a\\b/lib"
         std.os.mkdir_all(bs_lib)?
-        if std.os.target() is .Linux {
+        if std.os.target() is .Linux | .FreeBsd {
             for leaf in ["libm.so", "libgcc_s.so.1", "libpthread.a"] {
                 std.sys.Fs.write("$bs_lib/$leaf", std.bytes.of_str("stub\n"))?
                 assert native_proof_check(disk, db, host, K2NativeRow { lib_dirs: [bs_lib.clone()], ld_flags: ["-pthread"] }, route, .Writable) is .Unprovable

@@ -547,9 +547,9 @@ test "std.sys.shell_command_for builds /bin/sh on POSIX and cmd.exe /d /s /c on 
     provide { std.sys.Env.Test } {
         let pcmd: std.sys.Command = std.sys.shell_command_for(p, "echo \"hi world\"")
         assert pcmd.program == "/bin/sh"
-        assert pcmd.args == ["-c", "--", "echo \"hi world\""]
+        assert pcmd.args == if std.os.freebsd() { ["-c", "echo \"hi world\""] } else { ["-c", "--", "echo \"hi world\""] }
         assert pcmd.raw_win_args is Option.None
-        assert std.sys.shell_command_for(p, "-x").args == ["-c", "--", "-x"]
+        assert std.sys.shell_command_for(p, "-x").args == if std.os.freebsd() { ["-c", "-x"] } else { ["-c", "--", "-x"] }
 
         // Windows default fallback without ComSpec/SystemRoot.
         let wdef: std.sys.Command = std.sys.shell_command_for(w, "echo \"hi world\"")

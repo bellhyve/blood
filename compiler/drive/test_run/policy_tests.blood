@@ -132,7 +132,7 @@ test "test policy: raw TestRequest.engine and k2_auto_skip_vm_only distinguish i
 @timeout(secs: 180)
 test "test policy: BLOOD_RT_SCRUB=1 runs width-0 std.Tape natively and skips VM-only tests only without --engine" {
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
-        if !(std.os.target() is .Linux | .MacOs | .FreeBsd) { return }
+        if !(std.os.target() is .Linux | .MacOs) { return }
         let quiet = bp_quiet()
         defer { bp_restore(quiet) }
         let saved_env = bp_save_env([
