@@ -115,6 +115,7 @@ priv fn bind_row_set(mut q: Query, sub_i: u64, target: ExprId, probe: ExprId, ki
         }
         if sub.row_op == ROW_OP_BETWEEN { TestKind.RowSubBetween(sub.row_swapped) }
         else if sub.row_op == ROW_OP_CASE { TestKind.RowSubCase(sub.row_arms) }
+        else if sub.row_op == ROW_OP_ASSIGN { fail Error.Corrupt }
         else { TestKind.RowSubCmp(sub.row_op, sub.row_swapped) }
     }
     q.sets.push(Membership {
@@ -320,7 +321,7 @@ priv fn sub_refs_enclosing_alias(mut p: Pager, q: Query, other: Subquery, alias:
         // so outer-column references alongside a local alias do not fail with NotFound.
         for si in 0..q.sources.len() {
             let psrc = q.sources[si]
-            let sname: str = psrc.alias ?? psrc.name
+            let sname: Option<str> = source_qualifier(psrc)
             let scols: Vec<ColSpec> = []
             let without_rid: bool = true
             let rid_alias: Option<u32> = .None
@@ -359,7 +360,7 @@ priv fn sub_refs_enclosing_alias(mut p: Pager, q: Query, other: Subquery, alias:
             }
             let nc: u64 = scols.len()
             probe_extra.push(OuterScope {
-                name: sname.clone(), cols: move scols, vals: Vec.filled(nc, OwnedVal.Null),
+                name: move sname, cols: move scols, vals: Vec.filled(nc, OwnedVal.Null),
                 rowid: 0, without_rowid: without_rid, depth: src_depth, rowid_alias: rid_alias,
                 require_qualifier: false, from_main,
             })
@@ -390,12 +391,12 @@ priv fn sub_refs_enclosing_alias(mut p: Pager, q: Query, other: Subquery, alias:
         if sib_cols.len() > 0 {
             let nc: u64 = sib_cols.len()
             probe_extra.push(OuterScope {
-                name: "", cols: move sib_cols, vals: Vec.filled(nc, OwnedVal.Null),
+                name: .None, cols: move sib_cols, vals: Vec.filled(nc, OwnedVal.Null),
                 rowid: 0, without_rowid: true, depth: src_depth, require_qualifier: false, from_main: false,
             })
         }
         let synth = OuterScope {
-            name: "",
+            name: .None,
             cols: [result_column(alias.clone(), .None, .Binary, 0)],
             vals: [.Null],
             rowid: 0,

@@ -26,6 +26,9 @@ pub enum Role {
     Switch
     Dialog
     Embed
+    @std.Name(text: "radio button")
+    RadioButton
+    Image
 }
 
 /// Wire discriminant of `Role` matching `UI_A11Y_ROLE_*` in `ui_host_abi.h`.
@@ -44,6 +47,8 @@ pub fn Role.raw(r: ui.engine.Role) -> u8 {
         ui.engine.Role.Switch => 9u8
         ui.engine.Role.Dialog => 10u8
         ui.engine.Role.Embed => 11u8
+        ui.engine.Role.RadioButton => 12u8
+        ui.engine.Role.Image => 13u8
     }
 }
 
@@ -382,16 +387,18 @@ priv fn a11y_covered_by_backdrop(
     overlays: Vec<ui.engine.OverlayBackdrop>,
     i: u64,
     area: ui.Rect,
+    mut span: FrameSpan,
 ) -> bool {
     let test_area = backdrop_area(shown, i, area)
     if !(test_area.w > 0.0 && test_area.h > 0.0) { return true }
+    let vp = backdrop_viewport(shown)
     let own_overlay = shown.style[i].overlay
     let i_end = decl.end[i].to_u64()
     for ov in overlays {
         let k = ov.at
         if (i >= k && i < ov.end) || (i < k && k < i_end) { continue }
         if own_overlay && k <= i { continue }
-        if ui.engine.clip_to(ov.cover, test_area) == test_area { return true }
+        if backdrop_covers(decl, shown, i, ov.cover, test_area, vp, mut span) { return true }
     }
     false
 }
@@ -453,9 +460,10 @@ priv fn a11y_edges_to_rect(e: A11yClipEdges) -> ui.Rect {
     }
 }
 
+/// Presented bounds of node `i` for accessibility, insetting `Kind.Text` by `Style.pad`.
 @inline(always)
 @budget(max_heap_allocs: 0)
-priv fn a11y_node_rect(decl: ui.engine.Decl, shown: ui.engine.Shown, i: u64) -> ui.Rect {
+pub fn a11y_node_rect(decl: ui.engine.Decl, shown: ui.engine.Shown, i: u64) -> ui.Rect {
     let raw = shown.presented[i]
     if !(decl.kind[i] is ui.engine.Kind.Text) || !std.f32.is_finite(raw.w) || !std.f32.is_finite(raw.h) {
         return raw
@@ -687,6 +695,7 @@ priv fn visibility_signature(
     let scroll_until: u64 = 0
     let inner_clip_until: u64 = 0
     let clips = A11yClipStack {}
+    let span = FrameSpan {}
     for i in 0..decl.len() {
         if i < hidden_until {
             h = h.wrapping_mul(std.hash.FNV_PRIME)
@@ -718,10 +727,10 @@ priv fn visibility_signature(
             clips.push_clip(shown, i, end)
         }
         let occluded = geom_ok && any_ov && (
-            (i < occluded_until && !decl.is_overlay(i))
-            || a11y_covered_by_backdrop(decl, shown, overlays, i, area)
+            (i < occluded_until && !shown.style[i].overlay)
+            || a11y_covered_by_backdrop(decl, shown, overlays, i, area, mut span)
         )
-        if occluded && is_container(k) {
+        if occluded && is_container(k) && a11y_clips_children(decl, i) {
             let end = decl.end[i].to_u64()
             if end > occluded_until { occluded_until = end }
         }
@@ -860,6 +869,12 @@ priv fn resolve_pending_names(src: Vec<u8>, n_nodes: u64, mut a: ui.engine.Acces
     }
 }
 
+priv fn pop_expired_owners(mut owners: Vec<A11yOwnerFrame>, i: u64) {
+    while owners.len() > 0 && owners[owners.len() - 1].end.to_u64() <= i {
+        owners.truncate(owners.len() - 1)
+    }
+}
+
 /// Pass 2: this frame's nodes in declaration order, then the VoiceOver row when it is no longer
 /// declared: it stays as it was last committed, so scrolling never pulls the cursor away.
 /// Returns the same FNV-1a visibility signature as `visibility_signature`.
@@ -878,17 +893,21 @@ priv fn build(decl: ui.engine.Decl, shown: ui.engine.Shown, voice: ui.Id, mut a:
     let inner_clip_until: u64 = 0
     let clips = A11yClipStack {}
     let origins = A11yOriginStack {}
+    let span = FrameSpan {}
     let saw_voice = false
     let disabled_until: u64 = 0
     let m: u64 = 0
     for i in 0..decl.len() {
         let k = decl.kind[i]
         let is_switch = false
+        let is_radio = false
+        let is_image = false
         let is_heading = false
         let is_dialog = false
         let is_draggable = false
         let is_input_handler = false
         let field_label = Option<(u32, u32)>.None
+        let alt_label = Option<(u32, u32)>.None
         let flags: u8 = 0u8
         let vat: u32 = 0u32
         let vlen: u32 = 0u32
@@ -904,9 +923,14 @@ priv fn build(decl: ui.engine.Decl, shown: ui.engine.Shown, voice: ui.Id, mut a:
                 is_dialog = is_dialog || mk.is_dialog
                 is_draggable = is_draggable || mk.draggable
                 is_input_handler = is_input_handler || mk.input_handler
+                if mk.extra == MARK_RADIO { is_radio = true }
+                if mk.extra == MARK_IMAGE {
+                    is_image = true
+                    if mk.value_len > 0u32 { alt_label = .Some((mk.value_at, mk.value_len)) }
+                }
                 if mk.field_label is .Some(_) { field_label = mk.field_label }
                 flags = flags | mk.flags
-                if mk.value_len > 0u32 {
+                if mk.extra == 0u8 && mk.value_len > 0u32 {
                     vat = mk.value_at
                     vlen = mk.value_len
                 }
@@ -943,13 +967,35 @@ priv fn build(decl: ui.engine.Decl, shown: ui.engine.Shown, voice: ui.Id, mut a:
             clips.push_clip(shown, i, end)
         }
         let occluded = any_ov && (
-            (i < occluded_until && !decl.is_overlay(i))
-            || a11y_covered_by_backdrop(decl, shown, a.overlays, i, area)
+            (i < occluded_until && !shown.style[i].overlay)
+            || a11y_covered_by_backdrop(decl, shown, a.overlays, i, area, mut span)
         )
+        let non_scroll_routes = i >= deco_until && !(k is .Scroll) && decl.has_routes
+        let clickable = non_scroll_routes && (decl.msg[i] is .Some || is_draggable)
+        let is_interactive = clickable
+            || k is .Button
+            || field_label is .Some
+            || is_switch
+            || is_radio
+            || is_dialog
+            || (non_scroll_routes && is_input_handler)
         if occluded {
-            if is_container(k) {
+            if is_container(k) && a11y_clips_children(decl, i) {
                 let end = decl.end[i].to_u64()
                 if end > occluded_until { occluded_until = end }
+            }
+            if i >= deco_until {
+                if i >= disabled_until && (flags & ui.DISABLED) != 0 {
+                    disabled_until = decl.end[i].to_u64()
+                }
+                if decl.has_routes && is_interactive
+                    && decl.end[i].to_u64() > i + 1 && i < ui.NO_NODE.to_u64()
+                {
+                    pop_expired_owners(mut a.active_owners, i)
+                    a.active_owners.push(A11yOwnerFrame {
+                        node: i.to_u32(), end: decl.end[i], pending_ix: ui.NO_NODE,
+                    })
+                }
             }
             vis = vis.wrapping_mul(std.hash.FNV_PRIME)
             continue
@@ -959,9 +1005,7 @@ priv fn build(decl: ui.engine.Decl, shown: ui.engine.Shown, voice: ui.Id, mut a:
         // into `vis` above and skip only `disabled_until` propagation and `Sem` emission.
         if i < deco_until { continue }
         if decl.has_routes {
-            while a.active_owners.len() > 0u64 && a.active_owners[a.active_owners.len() - 1u64].end.to_u64() <= i {
-                a.active_owners.truncate(a.active_owners.len() - 1u64)
-            }
+            pop_expired_owners(mut a.active_owners, i)
             while a.active_stacks.len() > 0u64 && a.active_stacks[a.active_stacks.len() - 1u64].end.to_u64() <= i {
                 a.active_stacks.truncate(a.active_stacks.len() - 1u64)
             }
@@ -969,14 +1013,7 @@ priv fn build(decl: ui.engine.Decl, shown: ui.engine.Shown, voice: ui.Id, mut a:
         if i < disabled_until { flags |= ui.DISABLED }
         else if (flags & ui.DISABLED) != 0 { disabled_until = decl.end[i].to_u64() }
         let seat: Seat = if is_heading { .Header } else if a.seat.len() == 0 { .Plain } else { a.seat[i] }
-        let clickable = !(k is ui.engine.Kind.Scroll) && decl.has_routes && (decl.msg[i] is .Some(_) || is_draggable)
-        let action_click = !(k is ui.engine.Kind.Scroll) && decl.has_routes && (decl.msg[i] is .Some(_))
-        let is_interactive = clickable
-            || k is ui.engine.Kind.Button
-            || field_label is .Some(_)
-            || is_switch
-            || is_dialog
-            || (!(k is ui.engine.Kind.Scroll) && decl.has_routes && is_input_handler)
+        let action_click = non_scroll_routes && decl.msg[i] is .Some
         if decl.has_routes && (k is ui.engine.Kind.Text) && decl.text_len[i] > 0u32 && !is_interactive && a.vis_text.len() < ui.NO_NODE.to_u64() {
             let te = a11y_edges_from_rect(area)
             if !te.empty {
@@ -1009,7 +1046,7 @@ priv fn build(decl: ui.engine.Decl, shown: ui.engine.Shown, voice: ui.Id, mut a:
         if origins.sp > 0u64 { origins.pop_to(i) }
         let role: Option<ui.engine.Role> = match role_of(k, seat, clickable) {
             .Some(v) => .Some(v),
-            .None => if !(k is ui.engine.Kind.Scroll) && decl.has_routes && is_input_handler && (k is ui.engine.Kind.Spacer | ui.engine.Kind.Icon) { .Some(ui.engine.Role.Group) } else { .None }
+            .None => if is_image { .Some(ui.engine.Role.Image) } else if !(k is ui.engine.Kind.Scroll) && decl.has_routes && is_input_handler && (k is ui.engine.Kind.Spacer | ui.engine.Kind.Icon) { .Some(ui.engine.Role.Group) } else { .None }
         }
         let pending_ix: u32 = ui.NO_NODE
         if role is .Some(value) {
@@ -1028,9 +1065,9 @@ priv fn build(decl: ui.engine.Decl, shown: ui.engine.Shown, voice: ui.Id, mut a:
                 a11y_emitted_ancestor_overflow(decl, shown, a.curr.ids, p, origins)
             }
             let raw_llen = if k is ui.engine.Kind.Text || k is ui.engine.Kind.Button { decl.text_len[i] } else { 0u32 }
-            let (label_at, label_len) = field_label ?? (decl.text_at[i], raw_llen)
+            let (label_at, label_len) = field_label ?? (alt_label ?? (decl.text_at[i], raw_llen))
             let (lat, llen) = if label_len != 0u32 { put_text(mut a.curr, decl.bytes, label_at, label_len) } else { (0u32, 0u32) }
-            let final_role = if field_label is .Some(_) { ui.engine.Role.TextField } else if is_switch { ui.engine.Role.Switch } else if is_dialog { ui.engine.Role.Dialog } else { value }
+            let final_role = if field_label is .Some(_) { ui.engine.Role.TextField } else if is_switch { ui.engine.Role.Switch } else if is_radio { ui.engine.Role.RadioButton } else if is_image { ui.engine.Role.Image } else if is_dialog { ui.engine.Role.Dialog } else { value }
             let (vstart, vcopied) = if vlen == 0u32 { (0u32, 0u32) } else { put_text(mut a.curr, decl.bytes, vat, vlen) }
             let pos: u64 = if seat is ui.engine.Seat.Row { pos, of: _ } { pos } else { 0 }
             let of: u64 = if seat is ui.engine.Seat.Row { pos: _, of } { of } else { 0 }
@@ -1059,7 +1096,7 @@ priv fn build(decl: ui.engine.Decl, shown: ui.engine.Shown, voice: ui.Id, mut a:
                 && vlen == 0u32
                 && field_label is .None
                 && !is_dialog
-                && final_role is ui.engine.Role.Button
+                && (final_role is ui.engine.Role.Button || final_role is ui.engine.Role.RadioButton)
                 && !(k is ui.engine.Kind.List { at: _ } | ui.engine.Kind.Grid { at: _, cols: _ })
                 && !ui.engine.is_modal_backdrop(decl, i)
                 && sem_ix < ui.NO_NODE.to_u64()
@@ -1205,7 +1242,12 @@ fn mark_signature(decl: Decl) -> u64 {
             | (if mark.input_handler { 64u64 } else { 0u64 })
             | (if mark.is_heading { 128u64 } else { 0u64 })
         h = (h ^ mark.node.to_u64()).wrapping_mul(std.hash.FNV_PRIME)
-        h = (h ^ ((mark.flags.to_u64() << 8u64) | bits)).wrapping_mul(std.hash.FNV_PRIME)
+        h = (h ^ ((mark.extra.to_u64() << 16u64) | (mark.flags.to_u64() << 8u64) | bits)).wrapping_mul(std.hash.FNV_PRIME)
+        if mark.extra != 0u8 {
+            h = (h ^ mark.aux0.to_u64()).wrapping_mul(std.hash.FNV_PRIME)
+            h = (h ^ mark.aux1.to_u64()).wrapping_mul(std.hash.FNV_PRIME)
+            h = (h ^ mark.aux2.to_u64()).wrapping_mul(std.hash.FNV_PRIME)
+        }
         if mark.field_label is .Some((lat, llen)) {
             h = (h ^ llen.to_u64()).wrapping_mul(std.hash.FNV_PRIME)
             if llen != 0u32 {
