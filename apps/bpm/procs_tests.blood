@@ -262,7 +262,7 @@ test "signals have this host's numbers" {
     assert Signal.Term.number() == 15
     assert Signal.Kill.number() == 9
     if std.os.target() is .Linux { assert Signal.Stop.number() == 19 && Signal.Cont.number() == 18 }
-    if std.os.target() is .MacOs { assert Signal.Stop.number() == 17 && Signal.Cont.number() == 19 }
+    if std.os.target() is .MacOs | .FreeBsd { assert Signal.Stop.number() == 17 && Signal.Cont.number() == 19 }
 }
 
 priv fn seed(path: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
@@ -1225,5 +1225,98 @@ test "windows live backend reads System and self, matches start_time, and resolv
                 assert missing_err == .Some(std.os.ESRCH)
             }
         }
+    }
+}
+
+priv fn put_text(mut b: Vec<u8>, at: u64, s: str) {
+    let from: [u8] = s
+    for k in 0..s.len() { b[at + k] = from[k] }
+}
+
+test "a FreeBSD kinfo_proc decodes, and the idle process reads no CPU" {
+    let rec: Vec<u8> = Vec.filled(FREEBSD_KINFO_SIZE, 0u8)
+    put_le(mut rec, 0, FREEBSD_KINFO_SIZE, 4)
+    put_le(mut rec, 72, 4242, 4)
+    put_le(mut rec, 76, 7, 4)
+    put_le(mut rec, 168, 0, 4)
+    put_le(mut rec, 172, 1001, 4)
+    put_le(mut rec, 264, 3, 8)
+    put_le(mut rec, 328, 2_500_000, 8)
+    put_le(mut rec, 336, 1_700_000_000, 8)
+    put_le(mut rec, 344, 250_000, 8)
+    put_le(mut rec, 388, 3, 1)
+    put_text(mut rec, 447, "idle")
+    put_le(mut rec, 596, 5, 4)
+    put_le(mut rec, 1080, 8, 8)
+    let .Some(p) = freebsd_kinfo(rec, 4096) else { assert false; return }
+    assert p.pid == 4242 && p.ppid == 7 && p.uid == 0 && p.ruid == 1001
+    assert p.name == "idle" && p.kind == Kind.User && p.state == State.Sleeping && p.threads == 5
+    assert p.rss_bytes == 12288 && p.cpu_ns == 2_500_000_000
+    assert p.start() == StartTime { secs: 1_700_000_000, usec: 250_000 }
+    put_le(mut rec, 1080, 0, 8)
+    let .Some(d) = freebsd_kinfo(rec, 4096) else { assert false; return }
+    assert d.state == State.DiskSleep
+    put_le(mut rec, 368, 4, 8)
+    let .Some(k) = freebsd_kinfo(rec, 4096) else { assert false; return }
+    assert k.kind == Kind.Kernel && k.cpu_ns == 0
+    // A record of another size is another layout: refuse it.
+    put_le(mut rec, 0, 1096, 4)
+    assert freebsd_kinfo(rec, 4096) is .None
+    assert freebsd_kinfo(rec[0..100], 4096) is .None
+}
+
+test "FreeBSD kinfo_file records name the cwd, executable, files and listening sockets" {
+    let b: Vec<u8> = Vec.filled(2400, 0u8)
+    // cwd, text, a regular file seen twice, a TCP listener, a connected TCP socket.
+    let kinds: [(u64, u64, str); 6] = [
+        (0xffff_ffff, 1, "/home"), (0xffff_fffb, 1, "/bin/x"), (3, 1, "/tmp/log"), (4, 1, "/tmp/log"), (5, 2, ""), (6, 2, ""),
+    ]
+    let at: u64 = 0
+    for (fd, kind, path) in kinds {
+        let size: u64 = if path == "" { 376 } else { 384 }
+        put_le(mut b, at, size, 4)
+        put_le(mut b, at + 4, kind, 4)
+        put_le(mut b, at + 8, fd, 4)
+        if kind == 1 {
+            put_le(mut b, at + 32, 1, 4)
+            put_text(mut b, at + 368, path)
+        } else {
+            put_le(mut b, at + 36, 2, 4)
+            put_le(mut b, at + 44, 6, 4)
+            put_le(mut b, at + 50, 0x5000, 2)
+            put_le(mut b, at + 52, 0x0100_007f, 4)
+            if fd == 6 { put_le(mut b, at + 178, 0x5000, 2) }
+        }
+        at += size
+    }
+    let d: Detail = freebsd_files(b[0..at])
+    assert d.cwd == .Some("/home") && d.exe == .Some("/bin/x")
+    assert d.files == ["/tmp/log"]
+    assert d.fds == .Some(4)
+    assert d.listening.len() == 1 && d.listening[0].addr == "127.0.0.1:80" && d.listening[0].proto == Proto.Tcp
+    // A record that claims more than is there ends the walk.
+    put_le(mut b, 0, 5000, 4)
+    assert freebsd_files(b[0..at]).fds == .Some(0)
+}
+
+test "a live FreeBSD reading holds this process, and its start and details agree" {
+    if !(std.os.target() is .FreeBsd) { return }
+    provide {
+        std.sys.SystemFs, std.sys.SystemProcess, std.sys.Clock.Live, std.os.Libc, DarwinProcSys,
+    } {
+        let me: u32 = std.os.current_pid()
+        let r: Reading = freebsd_reading(0, 0)?
+        assert r.ncpu > 0 && r.mem_total > 0 && r.boot_unix > 0 && r.load is .Some(_)
+        let seen: bool = false
+        for p in r.procs {
+            if p.pid != me { continue }
+            seen = true
+            assert p.threads > 0 && p.rss_bytes > 0 && p.args.len() > 0
+            assert freebsd_start_time(me) == .Some(p.start())
+        }
+        assert seen
+        let d: Detail = freebsd_detail(me)
+        assert d.cwd is .Some(_) && d.exe is .Some(_)
+        assert freebsd_start_time(std.i32.MAX.to_u32()) is .None
     }
 }

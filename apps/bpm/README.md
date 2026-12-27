@@ -78,6 +78,7 @@ shows it.
 - Linux: `/proc`.
 - macOS: `sysctl`, `proc_pidinfo`, `proc_pidfdinfo` and `proc_pidpath`. Processes another user owns
   show without CPU, memory, threads, arguments or descriptor details unless `bpm` runs as root.
+- FreeBSD: `sysctl` only, so procfs need not be mounted. In a jail, `bpm` shows the processes in that jail.
 - Windows (experimental in 0.x, x86-64): `NtQuerySystemInformation` (`SystemProcessInformation`) for
   process, thread-state, CPU, working-set and start-time data (including protected processes);
   `GlobalMemoryStatusEx`, `GetActiveProcessorCount` and `SystemTimeOfDayInformation` (falling back

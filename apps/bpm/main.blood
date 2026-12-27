@@ -101,9 +101,9 @@ pub fn exec_words(words: Vec<str>) -> u8
     let p: Plan = try { plan_of(c)? } catch {
         Fault.Usage => { std.sys.Stdio.eprintln("bpm: --sort takes cpu, mem, pid, name or start; --json and --once can't go with --tui; --kernel can't go with --no-kernel; --interval must be 1..=${MAX_INTERVAL_MS} ms"); return 2 },
     }
-    // --help and --version answer everywhere; reading processes needs Linux, macOS or Windows.
-    if !(std.os.target() is .Linux | .MacOs | .Windows) {
-        std.sys.Stdio.eprintln("bpm: only Linux, macOS and Windows are supported; this platform has no process table bpm can read")
+    // --help and --version answer everywhere; reading processes needs Linux, macOS, FreeBSD or Windows.
+    if !(std.os.target() is .Linux | .MacOs | .FreeBsd | .Windows) {
+        std.sys.Stdio.eprintln("bpm: only Linux, macOS, FreeBSD and Windows are supported; this platform has no process table bpm can read")
         return 2
     }
     let interactive: bool = match p.out { .Tui => true, .Auto => std.sys.Stdio.is_tty(1), .Plain | .Json => false }

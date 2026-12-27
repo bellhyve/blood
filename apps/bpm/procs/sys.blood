@@ -26,7 +26,8 @@ pub layer SystemProcs: Procs needs { std.sys.Fs, std.sys.Clock, std.sys.Process,
             .Linux => linux_reading(taken, now)?,
             .MacOs => try { darwin_reading(taken, now)? } catch { std.os.Errno { code } => fail std.sys.io_of(code, "sysctl(KERN_PROC_ALL)") },
             .Windows => windows_reading(taken, now)?,
-            .Wasm | .FreeBsd => fail std.sys.io_of(std.os.ENOSYS, "process table"),
+            .FreeBsd => try { freebsd_reading(taken, now)? } catch { std.os.Errno { code } => fail std.sys.io_of(code, "sysctl(KERN_PROC_PROC)") },
+            .Wasm => fail std.sys.io_of(std.os.ENOSYS, "process table"),
         }
     }
     fn users() -> Map<u64, str> {
@@ -62,7 +63,8 @@ pub layer SystemProcs: Procs needs { std.sys.Fs, std.sys.Clock, std.sys.Process,
             .Linux => linux_detail(pid),
             .MacOs => darwin_detail(pid),
             .Windows => windows_detail(pid),
-            .Wasm | .FreeBsd => Detail {},
+            .FreeBsd => freebsd_detail(pid),
+            .Wasm => Detail {},
         }
     }
     fn start_time(pid: u32) -> Option<StartTime> {
@@ -70,7 +72,8 @@ pub layer SystemProcs: Procs needs { std.sys.Fs, std.sys.Clock, std.sys.Process,
             .Linux => linux_start_time(pid),
             .MacOs => match darwin_kinfo_of(pid.to_i32()) { .Some(p) => .Some(p.start()), .None => .None },
             .Windows => windows_start_time(pid),
-            .Wasm | .FreeBsd => .None,
+            .FreeBsd => freebsd_start_time(pid),
+            .Wasm => .None,
         }
     }
 }

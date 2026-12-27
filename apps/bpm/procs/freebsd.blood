@@ -1,0 +1,212 @@
+/// FreeBSD's process table: `sysctl` alone (`KERN_PROC_PROC`, `KERN_PROC_ARGS`,
+/// `KERN_PROC_FILEDESC`, `hw.*`, `vm.loadavg`), so procfs need not be mounted. The decoders are
+/// plain byte arithmetic over the kernel's records (offsets from amd64 `<sys/user.h>`, whose
+/// layout is kept stable and carries its own size), so tests feed them synthetic records on any
+/// host.
+namespace bpm.procs
+
+/// `sizeof(struct kinfo_proc)` on amd64, and where each field this reads sits in it.
+pub const FREEBSD_KINFO_SIZE: u64 = 1088
+priv const FKI_PID: u64 = 72
+priv const FKI_PPID: u64 = 76
+priv const FKI_UID: u64 = 168
+priv const FKI_RUID: u64 = 172
+priv const FKI_RSS_PAGES: u64 = 264
+priv const FKI_RUNTIME_USEC: u64 = 328
+priv const FKI_START: u64 = 336
+priv const FKI_FLAG: u64 = 368
+priv const FKI_STAT: u64 = 388
+priv const FKI_COMM: u64 = 447
+priv const FKI_COMM_LEN: u64 = 20
+priv const FKI_THREADS: u64 = 596
+priv const FKI_TDFLAGS: u64 = 1080
+/// `P_KPROC` in `ki_flag`, and `TDF_SINTR` (a sleep signals can break) in `ki_tdflags`.
+priv const P_KPROC: u32 = 4
+priv const TDF_SINTR: u32 = 8
+
+/// `struct kinfo_file`: records are packed, each `kf_structsize` bytes long.
+priv const KF_TYPE: u64 = 4
+priv const KF_FD: u64 = 8
+priv const KF_VNODE_KIND: u64 = 32
+priv const KF_DOMAIN: u64 = 36
+priv const KF_PROTOCOL: u64 = 44
+priv const KF_LOCAL: u64 = 48
+priv const KF_PEER: u64 = 176
+pub const KF_PATH: u64 = 368
+priv const KF_TYPE_VNODE: u32 = 1
+priv const KF_TYPE_SOCKET: u32 = 2
+priv const KF_VTYPE_VREG: u32 = 1
+/// `kf_fd` below zero names what is not a descriptor: the working directory and the executable.
+priv const KF_FD_CWD: u32 = 0xffff_ffff
+priv const KF_FD_TEXT: u32 = 0xffff_fffb
+priv const FREEBSD_AF_INET: u32 = 2
+priv const FREEBSD_AF_INET6: u32 = 28
+priv const FREEBSD_IPPROTO_TCP: u32 = 6
+priv const FREEBSD_IPPROTO_UDP: u32 = 17
+
+priv const FREEBSD_KERN_PROC_ARGS: i32 = 7
+priv const FREEBSD_KERN_PROC_PROC: i32 = 8
+priv const FREEBSD_KERN_PROC_FILEDESC: i32 = 33
+priv const FREEBSD_HW_PHYSMEM: i32 = 5
+priv const FREEBSD_HW_PAGESIZE: i32 = 7
+/// Where a growing `sysctl` answer starts and stops.
+priv const FREEBSD_TABLE_CAP: u64 = 262_144
+priv const FREEBSD_TABLE_MAX: u64 = 268_435_456
+
+/// `ki_stat`'s `SIDL`..`SLOCK` as a state. A sleep that signals cannot break is a disk sleep.
+pub fn freebsd_state(stat: u8, tdflags: u32) -> State {
+    match stat {
+        1 | 6 => .Idle,
+        2 => .Running,
+        3 => if (tdflags & TDF_SINTR) == 0 { .DiskSleep } else { .Sleeping },
+        4 => .Stopped,
+        5 => .Zombie,
+        7 => .DiskSleep,
+        _ => .Unknown,
+    }
+}
+
+/// One `kinfo_proc` record, without its arguments. The `idle` process holds each core's unused
+/// time, so its CPU reads 0.
+pub fn freebsd_kinfo(rec: [u8], page_size: u64) -> Option<Proc> {
+    if rec.len < FREEBSD_KINFO_SIZE || le_u32(rec, 0).to_u64() != FREEBSD_KINFO_SIZE { return .None }
+    let name: str = darwin_cstr(rec, FKI_COMM, FKI_COMM_LEN) ?? ""
+    let kernel: bool = (le_u32(rec, FKI_FLAG) & P_KPROC) != 0
+    let usec: u32 = le_u32(rec, FKI_START + 8)
+    let state: State = freebsd_state(rec[FKI_STAT], le_u32(rec, FKI_TDFLAGS))
+    .Some(Proc {
+        pid: le_u32(rec, FKI_PID), ppid: le_u32(rec, FKI_PPID), uid: le_u32(rec, FKI_UID), ruid: le_u32(rec, FKI_RUID),
+        kind: if kernel { .Kernel } else { .User },
+        // Kernel threads wait where signals cannot reach them; that is their idle state.
+        state: if kernel && state is .DiskSleep { .Sleeping } else { state },
+        threads: le_u32(rec, FKI_THREADS),
+        cpu_ns: if kernel && name == "idle" { 0 } else { std.u64.saturating_mul(le_u64(rec, FKI_RUNTIME_USEC), 1000) },
+        rss_bytes: std.u64.saturating_mul(le_u64(rec, FKI_RSS_PAGES), page_size),
+        start_unix: le_u64(rec, FKI_START).to_i64(),
+        start_usec: if usec < 1_000_000 { usec } else { 0 },
+        name, args: [],
+    })
+}
+
+/// Reads a whole variable-length `sysctl` answer into `out`, growing it while the kernel says
+/// it does not fit. False when the kernel refuses.
+priv fn freebsd_sysctl(mut mib: [i32], mut out: std.bytes.Bytes) -> bool needs { DarwinProcSys } {
+    if !(std.os.target() is .FreeBsd) { return false }
+    let cap: u64 = if out.len() == 0 { FREEBSD_TABLE_CAP } else { out.len() }
+    loop {
+        out = std.bytes.Bytes.zeroed(cap)
+        let len: u64 = cap
+        let into: [u8] = out.slice_mut(0, cap)
+        let code: i32 = try { let _ = DarwinProcSys.sysctl_bytes(mut mib, mut into, mut len, 0, 0)?; 0 } catch { std.os.Errno { code } => code }
+        if code == 0 { out.truncate(if len < cap { len } else { cap }); return true }
+        if code != std.os.ENOMEM || cap >= FREEBSD_TABLE_MAX { out.clear(); return false }
+        cap *= 2
+    }
+}
+
+/// A small `sysctl` number (`hw.ncpu`, `hw.physmem`, `hw.pagesize`).
+priv fn freebsd_number(a: i32, b: i32) -> u64 needs { DarwinProcSys } {
+    let mib: [i32; 2] = [a, b]
+    let buf: std.bytes.Bytes = std.bytes.Bytes.zeroed(64)
+    if !freebsd_sysctl(mut mib, mut buf) { return 0 }
+    if buf.len() >= 8 { le_u64(buf.view_of(), 0) } else { le_u32(buf.view_of(), 0).to_u64() }
+}
+
+/// One reading of every process on a FreeBSD host, or of every process in this jail.
+pub fn freebsd_reading(taken_ns: u64, now_unix: i64) -> Reading needs { DarwinProcSys } fails { std.os.Errno } {
+    let page_size: u64 = freebsd_number(CTL_HW, FREEBSD_HW_PAGESIZE)
+    let mib: [i32; 3] = [CTL_KERN, KERN_PROC, FREEBSD_KERN_PROC_PROC]
+    let table: std.bytes.Bytes = std.bytes.Bytes.new()
+    if !freebsd_sysctl(mut mib, mut table) { fail std.os.Errno { code: std.os.ENOSYS } }
+    let b: [u8] = table.view_of()
+    let procs: Vec<Proc> = Vec.with_capacity(b.len / FREEBSD_KINFO_SIZE)
+    let at: u64 = 0
+    let args: std.bytes.Bytes = std.bytes.Bytes.new()
+    while at + FREEBSD_KINFO_SIZE <= b.len {
+        let .Some(p) = freebsd_kinfo(b[at..at + FREEBSD_KINFO_SIZE], page_size) else { break }
+        at += FREEBSD_KINFO_SIZE
+        if p.kind is .User && !(p.state is .Zombie) {
+            let argm: [i32; 4] = [CTL_KERN, KERN_PROC, FREEBSD_KERN_PROC_ARGS, p.pid.to_i32()]
+            args = std.bytes.Bytes.zeroed(ARGS_CAP)
+            if freebsd_sysctl(mut argm, mut args) { p.args = parse_cmdline(args.view_of()) }
+        }
+        procs.push(p)
+    }
+    let small: std.bytes.Bytes = std.bytes.Bytes.zeroed(64)
+    let boot: [i32; 2] = [CTL_KERN, KERN_BOOTTIME]
+    let boot_unix: i64 = if freebsd_sysctl(mut boot, mut small) { le_u64(small.view_of(), 0).to_i64() } else { 0 }
+    small = std.bytes.Bytes.zeroed(64)
+    let load: [i32; 2] = [CTL_VM, VM_LOADAVG]
+    Reading {
+        procs, taken_ns, now_unix, ncpu: freebsd_number(CTL_HW, HW_NCPU).to_u32(),
+        mem_total: freebsd_number(CTL_HW, FREEBSD_HW_PHYSMEM), mem_available: .None,
+        // `struct loadavg` is Darwin's.
+        load: if freebsd_sysctl(mut load, mut small) { darwin_loadavg(small.view_of()) } else { .None },
+        boot_unix,
+    }
+}
+
+/// When `pid` started; `None` once it is gone.
+pub fn freebsd_start_time(pid: u32) -> Option<StartTime> needs { DarwinProcSys } {
+    let mib: [i32; 4] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid.to_i32()]
+    let buf: std.bytes.Bytes = std.bytes.Bytes.zeroed(FREEBSD_KINFO_SIZE)
+    if !freebsd_sysctl(mut mib, mut buf) { return .None }
+    .Some(freebsd_kinfo(buf.view_of(), 0)?.start())
+}
+
+/// A listening TCP or bound UDP socket from one `kinfo_file`. The record has no TCP state, so a
+/// TCP socket with a local port and no peer counts as listening.
+priv fn freebsd_socket(rec: [u8]) -> Option<Socket> {
+    let domain: u32 = le_u32(rec, KF_DOMAIN)
+    let protocol: u32 = le_u32(rec, KF_PROTOCOL)
+    let v4: bool = domain == FREEBSD_AF_INET
+    if !v4 && domain != FREEBSD_AF_INET6 { return .None }
+    let tcp: bool = protocol == FREEBSD_IPPROTO_TCP
+    if !tcp && protocol != FREEBSD_IPPROTO_UDP { return .None }
+    if tcp && (rec[KF_PEER + 2] != 0 || rec[KF_PEER + 3] != 0) { return .None }
+    let port: u64 = (rec[KF_LOCAL + 2].to_u64() << 8) | rec[KF_LOCAL + 3].to_u64()
+    if port == 0 { return .None }
+    let addr: str = if v4 {
+        format_ip_port(rec[KF_LOCAL + 4..KF_LOCAL + 8], port)?
+    } else {
+        format_ip_port(rec[KF_LOCAL + 8..KF_LOCAL + 24], port)?
+    }
+    let proto: Proto = if tcp { if v4 { .Tcp } else { .Tcp6 } } else if v4 { .Udp } else { .Udp6 }
+    .Some(Socket { proto, addr, inode: 0 })
+}
+
+/// The detail pane's view of a `KERN_PROC_FILEDESC` answer.
+pub fn freebsd_files(b: [u8]) -> Detail {
+    let d: Detail = Detail {}
+    let fds: u64 = 0
+    let at: u64 = 0
+    while at + KF_PATH < b.len {
+        let size: u64 = le_u32(b, at).to_u64()
+        if size <= KF_PATH || size > b.len - at { break }
+        let rec: [u8] = b[at..at + size]
+        at += size
+        let fd: u32 = le_u32(rec, KF_FD)
+        if fd == KF_FD_CWD { d.cwd = darwin_cstr(rec, KF_PATH, size - KF_PATH) }
+        if fd == KF_FD_TEXT { d.exe = darwin_cstr(rec, KF_PATH, size - KF_PATH) }
+        if fd > std.i32.MAX.to_u32() { continue }
+        fds += 1
+        let kind: u32 = le_u32(rec, KF_TYPE)
+        if kind == KF_TYPE_VNODE && le_u32(rec, KF_VNODE_KIND) == KF_VTYPE_VREG && d.files.len() < DETAIL_FILES {
+            if darwin_cstr(rec, KF_PATH, size - KF_PATH) is .Some(path) {
+                let seen: bool = for f in d.files { if f == path { break true } } else { false }
+                if !seen { d.files.push(path) }
+            }
+        } else if kind == KF_TYPE_SOCKET {
+            if freebsd_socket(rec) is .Some(sock) { d.listening.push(sock) }
+        }
+    }
+    d.fds = .Some(fds)
+    d
+}
+
+/// `pid`'s working directory, executable, open regular files and sockets, where this user may look.
+pub fn freebsd_detail(pid: u32) -> Detail needs { DarwinProcSys } {
+    let mib: [i32; 4] = [CTL_KERN, KERN_PROC, FREEBSD_KERN_PROC_FILEDESC, pid.to_i32()]
+    let buf: std.bytes.Bytes = std.bytes.Bytes.new()
+    if freebsd_sysctl(mut mib, mut buf) { freebsd_files(buf.view_of()) } else { Detail {} }
+}

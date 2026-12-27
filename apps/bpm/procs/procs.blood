@@ -101,7 +101,7 @@ pub struct Reading {
     boot_unix: i64,
 }
 
-/// The signals `bpm` offers. Numbers differ between Linux and Darwin only for `Stop`/`Cont`.
+/// The signals `bpm` offers. Only `Stop`/`Cont` differ: Darwin and FreeBSD keep the BSD numbers.
 @derive(Copy, std.Eq, std.Show)
 pub enum Signal { Term, Kill, Int, Hup, Stop, Cont }
 
@@ -113,11 +113,11 @@ pub fn Signal.name(s: Signal) -> str {
 
 /// The signal's number on this host.
 pub fn Signal.number(s: Signal) -> i32 {
-    let darwin: bool = std.os.target() is .MacOs
+    let bsd: bool = std.os.target() is .MacOs | .FreeBsd
     match s {
         .Term => 15, .Kill => 9, .Int => 2, .Hup => 1,
-        .Stop => if darwin { 17 } else { 19 },
-        .Cont => if darwin { 19 } else { 18 },
+        .Stop => if bsd { 17 } else { 19 },
+        .Cont => if bsd { 19 } else { 18 },
     }
 }
 

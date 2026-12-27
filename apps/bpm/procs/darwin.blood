@@ -122,6 +122,8 @@ pub shareable extern service DarwinProcSys {
     priv fn sysctl_args(mut mib: [i32], mut out: DarwinArgsBuf, mut len: u64, newp: u64, newlen: u64) -> i32 fails { std.os.Errno } = "sysctl";
     @target(os: "macos")
     priv fn sysctl_small(mut mib: [i32], mut out: DarwinSmallBuf, mut len: u64, newp: u64, newlen: u64) -> i32 fails { std.os.Errno } = "sysctl";
+    @target(os: "freebsd")
+    priv fn sysctl_bytes(mut mib: [i32], @ptr mut out: [u8], mut len: u64, newp: u64, newlen: u64) -> i32 fails { std.os.Errno } = "sysctl";
     @target(os: "macos")
     priv fn mach_timebase_info(mut info: DarwinTimebase) -> i32 = "mach_timebase_info";
 }
