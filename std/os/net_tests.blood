@@ -855,11 +855,14 @@ test "unwatched std.os.recv handles sockets, errors, and pipe ENOTSOCK fallback"
             std.os.write_all(pw, b"pipe!")?
             assert std.os.recv(pr, mut buf)? == 5u64
             assert buf[0..5].eq(b"pipe!")
-            let werr: i32 = try {
-                let _ = std.os.recv(pw, mut buf)?
-                0i32
-            } catch { std.os.Errno { code } => code }
-            assert werr == std.os.EBADF
+            // FreeBSD pipes are bidirectional, so reading the write end blocks.
+            if !(std.os.target() is .FreeBsd) {
+                let werr: i32 = try {
+                    let _ = std.os.recv(pw, mut buf)?
+                    0i32
+                } catch { std.os.Errno { code } => code }
+                assert werr == std.os.EBADF
+            }
         }
         assert std.os.recv(pr, mut buf)? == 0u64
     }
@@ -890,16 +893,19 @@ test "unwatched Net.Live recv_upto, send, send_from, and UDP preserve POSIX pari
             assert std.sys.Net.recv_upto(pr, mut rx, 16u64)? == 2u64
             assert rx.view_of().eq(b"pre:hello")
 
-            let pw_err: i32 = try {
-                let _ = std.sys.Net.recv_upto(pw, mut rx, 8u64)?
-                0i32
-            } catch {
-                e => match e.kind {
-                    std.sys.IoKind.Other { code } => code,
-                    _ => -1i32,
-                },
+            // FreeBSD pipes are bidirectional, so reading the write end blocks.
+            if !(std.os.target() is .FreeBsd) {
+                let pw_err: i32 = try {
+                    let _ = std.sys.Net.recv_upto(pw, mut rx, 8u64)?
+                    0i32
+                } catch {
+                    e => match e.kind {
+                        std.sys.IoKind.Other { code } => code,
+                        _ => -1i32,
+                    },
+                }
+                assert pw_err == std.os.EBADF && rx.view_of().eq(b"pre:hello")
             }
-            assert pw_err == std.os.EBADF && rx.view_of().eq(b"pre:hello")
         }
         assert std.sys.Net.recv_upto(pr, mut rx, 8u64)? == 0u64
 
