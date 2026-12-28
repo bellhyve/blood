@@ -11,9 +11,10 @@ blood pkg add <name>
 blood map '<name>.*' --docs
 ```
 
-When a package needs capabilities, FFI, or transitive grants, `blood pkg add` prints the exact
-`--caps`, `--allow-ffi`, and `Grant` lines before modifying files; re-run with those flags
-(and run `blood pkg lock` after adding any `Grant`s; see `blood guide packages`).
+When a package needs capabilities, FFI, callbacks, or transitive grants, `blood pkg add` prints
+the exact `--caps`, `--allow-ffi`, `--allow-callback`, and `Grant` lines without modifying files.
+Add any printed `Grant`s first, then re-run `blood pkg add` with the printed flags (or add both
+the printed `Dep` and `Grant` snippets and run `blood pkg lock`; see `blood guide packages`).
 Inside the Blood workspace itself, add `Dep { name: "<name>" }` with no `source`. Packages marked
 `early` have had less testing and change more often; packages marked `workspace-only` cannot be
 fetched as external `.Blood` dependencies. In the `Authority` column, `ffi` means the package
@@ -56,7 +57,7 @@ for tests), `std.Log` (service; `log` provides sinks), `cli` (`cli.Command` CLI 
 
 | Package | Purpose | Authority |
 |---|---|---|
-| `brotli` | decodes Brotli | pure |
+| `brotli` | Brotli codec | pure |
 | `lz4` (early) | LZ4 blocks and frames | pure |
 | `snappy` (early) | Snappy blocks and frames | pure |
 | `tar` | tar archives (USTAR, PAX and GNU) | pure |
@@ -91,6 +92,7 @@ for tests), `std.Log` (service; `log` provides sinks), `cli` (`cli.Command` CLI 
 | `quic` (early) | QUIC through ngtcp2 and OpenSSL | `Clock`, `Fs`, `Net`, `ffi` |
 | `tls` | TLS 1.3 and certificate checks; only `tls.io` uses sockets | `Fs` |
 | `tls.io` | TLS 1.3 and certificate checks; only `tls.io` uses sockets | `Fs`, `Net` |
+| `tls.openssl` (early) | Linux OpenSSL 3 `tls.Tls` | `Fs`, `Random`, `ffi` |
 
 ## Text and search
 
@@ -108,7 +110,7 @@ for tests), `std.Log` (service; `log` provides sinks), `cli` (`cli.Command` CLI 
 
 | Package | Purpose | Authority |
 |---|---|---|
-| `bitmap` (early) | dense and Roaring bitmaps | pure |
+| `bitmap` (early) | Roaring bitmaps | pure |
 | `blas` (early) | vector and matrix routines, in Blood or on Accelerate and OpenBLAS | pure |
 | `blas.cblas` (early) | vector and matrix routines, in Blood or on Accelerate and OpenBLAS | `ffi` |
 | `cache` (early) | bounded LRU/TinyLFU caches with TTL/TTI and single-flight loading | pure |
@@ -130,6 +132,8 @@ for tests), `std.Log` (service; `log` provides sinks), `cli` (`cli.Command` CLI 
 | Package | Purpose | Authority |
 |---|---|---|
 | `bls` (early) | BLS12-381 signatures, through the native `blst` library | `ffi` |
+| `crypto` (early) | swappable `Crypto` service | pure |
+| `crypto.openssl` (early) | Linux OpenSSL 3 `crypto.Crypto` | `ffi` |
 | `kzg` (early) | KZG polynomial commitments, through `blst` | `ffi` |
 | `merkle` (early) | Merkle trees and inclusion proofs | pure |
 | `secp256k1` (early) | ECDSA verification and key recovery, through `libsecp256k1` | `ffi` |
@@ -189,6 +193,7 @@ for tests), `std.Log` (service; `log` provides sinks), `cli` (`cli.Command` CLI 
 | `metrics` (early) | Prometheus counters, gauges and histograms | pure |
 | `objc` (workspace-only) | Objective-C interop | `ffi` |
 | `otel` (early) | OpenTelemetry tracing and codecs | `Clock`, `Env`, `Random` |
+| `otel.grpc` (early) | OTLP/gRPC export for traces, metrics and logs | `Clock`, `Env`, `Fs`, `Net`, `Process`, `Random`, `Scheduler` |
 | `otel.http` (early) | OTLP/HTTP export and `std.Log` sink | `Clock`, `Env`, `Fs`, `Net`, `Process`, `Random`, `Scheduler`, `Stdio` |
 | `verify` | property tests, model checking and simulation | pure |
 | `walk` | walks directories, following `.gitignore` | `Env`, `Fs`, `ffi` |

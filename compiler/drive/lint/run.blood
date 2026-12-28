@@ -442,6 +442,7 @@ pub fn dispatch_lint_v2(inv: CliInvocation, identity: blood.emit.BinaryIdentity,
             exec_lint_v2(inv, root, mut lib, identity, mut prof)?
         }
     } catch {
+        CheckoutRootMismatch { text, .. } => cli_usage_refusal(text, inv.format)
         blood.drive_core.BackingRefused { dir, .. } => qv2_b2b_host_fault("$dir: backing refused", inv.format)
         blood.drive_core.IoFailed { path, code } => qv2_b2b_host_fault(blood.drive_core.io_code_text(path, code), inv.format)
         blood.drive_core.Corrupt { what, at } => qv2_b2b_host_fault("corrupt $what at $at", inv.format)
@@ -465,7 +466,7 @@ priv fn lint_load_config_in(mut disk: blood.drive_core.Disk, flavor: std.path.Pa
     let allow_backslash = flavor is std.path.PathFlavor.Windows
     let cfg_paths: Vec<str> = []
     for t in targets {
-        if t.ends_with(".blood") {
+        if blood.host.has_blood_source_ext(t) {
             let rel = qv2_target(root, t)
             if !blood.drive_core.pkg_external_dir(rel) { cfg_paths.push(cli_disk_for_rel(root, rel)) }
         } else if t.contains("/") || (allow_backslash && t.contains("\\")) {
@@ -596,7 +597,10 @@ priv fn exec_lint_v2_hooked(
             cached_cfg = Option.Some(loaded.clone())
             Option.Some(loaded)
         } else { Option.None }
-        let sowner = match lint_open_owner(inv) {
+        let s_stale = admit_stale_policy(
+            mut disk, inv.db, inv.branch, root, query_std_upstream(lib),
+        )
+        let sowner = match lint_open_owner(inv, query_std_backing(lib), s_stale) {
             Result.Ok(value) => value
             Result.Err(error) => return qv2_host_refused(HostRefusal { text: "the store cannot be opened: $error" }, fmt, 2u8)
         }
@@ -661,7 +665,10 @@ priv fn exec_lint_v2_hooked(
                 }
             }
             let probe = blood.drive_core.start_span(mut prof, .ReceiptRead)
-            let opened = lint_open_owner(inv)
+            let f_stale = admit_stale_policy(
+                mut disk, inv.db, inv.branch, root, query_std_upstream(lib),
+            )
+            let opened = lint_open_owner(inv, query_std_backing(lib), f_stale)
             let owner = match opened {
                 Result.Ok(value) => value
                 Result.Err(error) => { let _ = blood.drive_core.finish_span(mut prof, probe); return qv2_host_refused(HostRefusal { text: "the store cannot be opened: $error" }, fmt, 2u8) }

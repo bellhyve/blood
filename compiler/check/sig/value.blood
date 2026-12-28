@@ -205,8 +205,14 @@ priv fn sv_elem_expected(deps: blood.Sigs, types: blood.Types, expected: Option<
     let Option.Some(eid) = expected else { return Option<blood.TyId>.None }
     let idx = blood.Ordinal.index(eid)
     if idx >= types.nodes.len() { return Option<blood.TyId>.None }
-    match types.nodes[idx] {
-        .Array { elem, .. } | .Slice { elem } => .Some(elem)
+    let (target, peeled) = if types.nodes[idx] is .View { elem } {
+        let inner = blood.Ordinal.index(elem)
+        if inner >= types.nodes.len() { return .None }
+        (inner, true)
+    } else { (idx, false) }
+    match types.nodes[target] {
+        .Array { elem, .. } => .Some(elem)
+        .Slice { elem } if !peeled => .Some(elem)
         blood.TyNode.Named { slot, args } if allow_vec && args.len() == 1 => {
             let Option.Some(row) = sv_row(deps, slot, mut wants) else { return Option<blood.TyId>.None }
             let sig = deps.sig_view(row.to_u64())
@@ -397,11 +403,6 @@ pub fn sv_list(d: blood.Def, deps: blood.Sigs, items: Vec<std.meta.ListItem>, ex
 }
 
 /// Remember a direct function call by callee slot and closed arguments.
-priv fn sv_call(d: blood.Def, deps: blood.Sigs, callee: std.meta.Def, type_args: Vec<std.meta.Ty>, args: Vec<std.meta.CallArg>, expected: Option<blood.TyId>, mut types: blood.Types, mut ix: TypeInterner, mut values: Vec<blood.SigValue>, depth: u64) -> Option<blood.SigValue> fails { blood.Rejected, blood.Unsupported } {
-    let wants: Vec<blood.SlotPath> = []
-    sv_call_wants(d, deps, callee, type_args, args, expected, mut types, mut ix, mut values, depth, mut wants)?
-}
-
 priv fn sv_call_wants(d: blood.Def, deps: blood.Sigs, callee: std.meta.Def, type_args: Vec<std.meta.Ty>, args: Vec<std.meta.CallArg>, expected: Option<blood.TyId>, mut types: blood.Types, mut ix: TypeInterner, mut values: Vec<blood.SigValue>, depth: u64, mut wants: Vec<blood.SlotPath>) -> Option<blood.SigValue> fails { blood.Rejected, blood.Unsupported } {
     if sv_is_open_ref(d, callee) { return Option.None }
     let path = sig_type_path(d, deps, callee)?
@@ -533,11 +534,6 @@ priv fn sv_wants_expected_at(d: blood.Def, deps: blood.Sigs, e: std.meta.Expr, d
         std.meta.ExprNode.ArrayRepeat { value, .. } => sv_wants_expected_at(d, deps, value, depth + 1, mut wants)
         _ => false
     }
-}
-
-priv fn sv_wants_expected(d: blood.Def, deps: blood.Sigs, e: std.meta.Expr) -> bool {
-    let unused_wants: Vec<blood.SlotPath> = []
-    sv_wants_expected_at(d, deps, e, 0, mut unused_wants)
 }
 
 priv fn sv_wants_expected_wants(d: blood.Def, deps: blood.Sigs, e: std.meta.Expr, mut wants: Vec<blood.SlotPath>) -> bool {

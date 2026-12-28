@@ -972,6 +972,25 @@ test "resolve item deriver trait clauses stay lexical-only on dotted traits" {
     )?.def
     assert root_d.slots.len() == 1
     assert root_d.slots[0].target == spec_hash(1)
+    // Non-empty namespace reaches `has_distinct_bind_ns` instead of returning early at root lookup:
+    // `.Lexical` skips the `bind_ns` bare-leaf `SelfRef` and `bind_ns` prelude-prefix shadows.
+    let ns_src = "namespace demo\n@deriver(expand_derives: [Group]) pub trait Foo.Group {}"
+    let ns_root = spec_resolve(ns_src, spec_names(["Group"]))?.def
+    assert ns_root.slots.len() == 1 && ns_root.slots[0].target == spec_hash(1)
+    assert try { let _ = spec_resolve(ns_src, spec_names([]))?; false } catch {
+        blood.Rejected { diags } => diags[0].code is .UnboundName
+        blood.Unsupported => false
+    }
+    let ns_pre = spec_resolve(
+        "namespace demo\n@deriver(expand_derives: [Default]) pub trait Foo.Default {}",
+        spec_names(["std.Default"]),
+    )?.def
+    assert ns_pre.slots.len() == 1 && ns_pre.slots[0].target == spec_hash(1)
+    let ns_pre_prefix = spec_resolve(
+        "namespace demo\n@deriver(expand_derives: [Vec.Mark]) pub trait Foo.Group {}",
+        spec_names(["demo.Foo.Vec", "std.Vec.Mark"]),
+    )?.def
+    assert ns_pre_prefix.slots.len() == 1 && ns_pre_prefix.slots[0].target == spec_hash(2)
 }
 
 test "struct and enum headers resolve trait attributes and promote iface slots" {
@@ -1577,5 +1596,32 @@ test "fails row refuses primitive types and type parameters as invalid_error_typ
         }
         assert rt_code is .UnboundName
         assert rt_word == want_word
+    }
+}
+
+test "items refuses bare and empty @repr on structs and enums" {
+    for src in [
+        "namespace t; @repr struct S { a: u8 }",
+        "namespace t; @repr() struct S { a: u8 }",
+        "namespace t; @repr enum E { A, B }",
+        "namespace t; @repr() enum E { A, B }",
+    ] {
+        assert repr_rejects(src)
+    }
+    let names = spec_names(["t.Tag", "t.Svc"])
+    for (src, owner) in [
+        ("namespace t; test \"a\"(@Tag x: u8) { let _ = x }", "a test parameter"),
+        ("namespace t; prop \"p\"(@Tag x: u8) { let _ = x }", "a prop parameter"),
+        ("namespace t; layer L(@Tag x: u8): Svc {}", "a layer constructor parameter"),
+        ("namespace t; trait Tr { @Tag fn f() }", "a trait operation"),
+    ] {
+        let want = "attribute `@Tag` is not allowed on ${owner}; remove it"
+        let rej = try { let _ = spec_resolve(src, names)?; false } catch {
+            blood.Rejected { diags } => diags.len() == 1 && diags[0].code is .Syntax
+                && diags[0].args.len() == 1
+                && diags[0].args[0] is .Word { text } && text == want
+            blood.Unsupported => false
+        }
+        assert rej
     }
 }

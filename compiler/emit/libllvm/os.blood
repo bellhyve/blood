@@ -397,16 +397,15 @@ priv fn libllvm_freebsd_open_first(raw: i32, move key: LibllvmFileKey, path: str
         } else {
             let probed = blood.dev.posix_fdlopen(raw, probe_flags)
             if probed == 0u64 || probed == anywhere {
-                return .FailedClean { err: LlvmFault { msg: "an already-loaded libLLVM does not match $path" } }
+                return .FailedClean { err: LlvmFault { msg: "a different libLLVM is already loaded; refusing to load $path" } }
             }
             probed
         }
         let symbol = provide { LibllvmOs } { LibllvmOs.dlsym(handle, "LLVMGetVersion") }
         if !libllvm_freebsd_owns_symbol(handle, symbol) || (!newly_loaded && symbol != seen) {
-            let err = LlvmFault { msg: "$path does not define the expected LLVMGetVersion" }
-            if newly_loaded { return .FailedPoisoned { err } }
+            if newly_loaded { return .FailedPoisoned { err: LlvmFault { msg: "$path does not define LLVMGetVersion" } } }
             libllvm_release_module_handle(handle)
-            return .FailedClean { err }
+            return .FailedClean { err: LlvmFault { msg: "a different libLLVM is already loaded; refusing to load $path" } }
         }
         return libllvm_finish_open(handle, move key, path, newly_loaded)
     }

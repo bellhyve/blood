@@ -22,10 +22,25 @@ priv fn RowFilter.matches(f: RowFilter, is_dir: bool) -> bool {
     match f { RowFilter.Dirs => is_dir, RowFilter.Files => !is_dir, RowFilter.All => true }
 }
 
-/// How a `du`-style size field is counted: a fixed unit for `-b`/`-k`/`-m`, `Human` for `-h`,
-/// and `Blocks` for `-B SIZE`, which carries the multiplier the command line named.
+/// Scale prefix for a `K`..`E` unit, shared by unit parsing and bare `-B UNIT` formatting.
 @derive(std.Eq, std.Show, Copy)
-pub enum BlockUnit { Bytes, KiB, MiB, Human, Blocks { size: u64 } }
+priv enum UnitPrefix { K, M, G, T, P, E }
+
+/// Canonical output suffix for a bare `-B UNIT` scale prefix (for example `K`, `kB`, or `KiB`).
+@derive(std.Eq, std.Show, Copy)
+priv enum BlockSuffix { Short(UnitPrefix), Decimal(UnitPrefix), Binary(UnitPrefix) }
+
+/// How a `du`-style size field is counted: a fixed unit for `-b`/`-k`/`-m`, `Human` for `-h`,
+/// `Blocks` for a counted `-B SIZE`, and `Suffixed` for a bare `-B UNIT` that keeps its suffix.
+@derive(std.Eq, std.Show, Copy)
+pub enum BlockUnit {
+    Bytes,
+    KiB,
+    MiB,
+    Human,
+    Blocks { size: u64 },
+    priv Suffixed(BlockSuffix),
+}
 
 @derive(Copy)
 pub struct ReportOpts {
@@ -1224,7 +1239,7 @@ priv fn node_du_mtime(t: Tree, id: NodeId, n: Node) -> Option<i64> {
 /// `du`-compatible renderer supporting `-S`/`--separate-dirs`, `--inodes`, and `--time` (alone or
 /// combined) in a single O(N) post-order traversal. Matches GNU `du 9.4`: `-S` excludes child
 /// directories from each row's value and mtime, while `total` always reports the full subtree.
-pub fn render_du_tree_ext(t: Tree, opts: ReportOpts, with_total: bool, mut out: std.bytes.Bytes) -> DuTreeTotals needs { std.os.Libc, std.sys.Clock } {
+pub fn render_du_tree_ext(t: Tree, opts: ReportOpts, with_total: bool, mut out: std.bytes.Bytes) -> DuTreeTotals needs { std.sys.Clock } {
     let pbuf: std.bytes.Bytes = std.bytes.Bytes.with_capacity(t.root_path.len + 64u64)
     if !t.is_dir(ROOT_ID) {
         let rn: Node = t.nodes[0]
@@ -1332,7 +1347,7 @@ pub fn render_du_tree_ext(t: Tree, opts: ReportOpts, with_total: bool, mut out: 
     DuTreeTotals { total: tree_total, max_mtime: tree_mt }
 }
 
-pub fn render_forest_du_ext(f: Forest, opts: ReportOpts, mut out: std.bytes.Bytes) needs { std.os.Libc, std.sys.Clock } {
+pub fn render_forest_du_ext(f: Forest, opts: ReportOpts, mut out: std.bytes.Bytes) needs { std.sys.Clock } {
     let grand: u64 = 0u64
     let has_mt: bool = false
     let grand_mt: i64 = 0i64

@@ -561,15 +561,17 @@ priv struct SpliceCall {
     priv evs: Vec<blood.EvidenceId>
     priv forwarded_caps: u32
     priv site_evidence: Vec<blood.EvidenceId>
+    priv own_def: blood.Hash
 }
 
 /// Each block literal handed to the call brings the places it captured: the closure's own first
 /// parameters, which `blood.own` judges beside the call's arguments (`CallAliases`). Snapshots each
 /// distinct capturing closure once per spliced call into `x.capture_facts` and returns its `SplicedCapture` rows.
 /// All live nested call frames travel with `x_copy` and share this expansion's flat fact table.
-priv fn x_splice_capture_facts(mut x: XOut, d: XG, args: Vec<Arg>) -> Vec<blood.cfg.SplicedCapture> fails { ExpandCfgStop } {
+priv fn x_splice_capture_facts(mut x: XOut, d: XG, args: Vec<Arg>, own_def: blood.Hash) -> Vec<blood.cfg.SplicedCapture> fails { ExpandCfgStop } {
     let scaps: Vec<blood.cfg.SplicedCapture> = []
     let facts: Map<blood.ClosureId, u32> = Map.new<blood.ClosureId, u32>()
+    let seen: Vec<bool> = []
     for arg in args {
         let Option.Some { value: lit } = x_closure_arg(d, arg) else { continue }
         if d.g.ops.rows[blood.Ordinal.index(lit.0)] is Op.Closure { captures: uses } {
@@ -581,6 +583,9 @@ priv fn x_splice_capture_facts(mut x: XOut, d: XG, args: Vec<Arg>) -> Vec<blood.
             let fact: u32 = match facts.lookup(lit.1) {
                 Option.Some { value: id } => id,
                 Option.None => {
+                    // Expand splice-added literals before reading `x.capture_facts.len()`, since
+                    // inner splices may append their own snapshots to `x.capture_facts`.
+                    x_expand_reachable(mut x, [lit.1], 0, own_def, mut seen)?
                     let id = x.capture_facts.len().to_u32()
                     let snapshot = x_capture_facts(x, ci)?
                     x.capture_facts.push(snapshot)
@@ -656,7 +661,7 @@ priv fn x_splice_map_locals(mut x: XOut, mut d: XG, mut m: XMap, bi: u64, src: C
 
 /// Splices callee `src` (call-site inputs `sc`) at op `k` of block `bi`.
 priv fn x_splice(mut x: XOut, mut d: XG, bi: u64, k: u64, remaining: u64, body: ExpandCfgBody, src: Cfg, move sc: SpliceCall) -> BlockId fails { ExpandCfgStop } {
-    let SpliceCall { at, targs, evs, forwarded_caps, site_evidence } = move sc
+    let SpliceCall { at, targs, evs, forwarded_caps, site_evidence, own_def } = move sc
     let call = d.blocks[bi].ops[k]
     let suppress_all = d.g.suppressed_calls.contains(call)
     let Op.Call { dst, callee, args, conventions, .. } = d.g.ops.rows[blood.Ordinal.index(call)].clone() else { fail x_bad() }
@@ -664,7 +669,11 @@ priv fn x_splice(mut x: XOut, mut d: XG, bi: u64, k: u64, remaining: u64, body: 
     let site = x_site(span)
     let label = x_callee_label(body.name)
     if !x_overflow_compatible(src.header.overflow, d.g.header.overflow) { fail x_needs_callee(body.def, "${label} picks a different @overflow mode than this caller, so its arithmetic cannot expand here", site) }
-    if x.spliced.len() >= X_SPLICE_CAP { fail x_needs_callee(body.def, "${label} takes a block and reaches itself; a recursive block-taking function cannot be expanded", site) }
+    if x.in_flight >= X_SPLICE_DEPTH_CAP || x.spliced.len() >= X_SPLICE_CAP || x.in_flight >= X_SPLICE_CAP - x.spliced.len() {
+        fail x_needs_callee(body.def, "${label} takes a block and reaches itself; a recursive block-taking function cannot be expanded", site)
+    }
+    x.in_flight += 1
+    defer { x.in_flight -= 1 }
     let pc = src.header.param_count.to_u64()
     let need_state: u64 = 0
     let ev_counts: Vec<u64> = []
@@ -684,7 +693,7 @@ priv fn x_splice(mut x: XOut, mut d: XG, bi: u64, k: u64, remaining: u64, body: 
             Arg.Temp { temp } => SplicedArg { binder, temp: .Some(temp) }
         })
     }
-    let scaps = x_splice_capture_facts(mut x, d, args)?
+    let scaps = x_splice_capture_facts(mut x, d, args, own_def)?
     let caller_ev_places: Vec<Vec<PlaceId>> = []
     let caller_ev_locals: Vec<Vec<Option<blood.LocalId>>> = []
     let s_at: u64 = pc

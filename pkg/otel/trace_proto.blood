@@ -143,8 +143,29 @@ priv fn size_link(l: Link) -> u64 {
     n
 }
 
+priv fn status_code_to_i32(c: std.log.SpanStatus) -> i32 {
+    match c {
+        .Unset => 0i32,
+        .Ok => 1i32,
+        .Error => 2i32,
+    }
+}
+
+priv fn status_code_from_i32(v: i32) -> std.log.SpanStatus {
+    match v {
+        1i32 => .Ok,
+        2i32 => .Error,
+        _ => .Unset,
+    }
+}
+
 priv fn size_status(st: SpanStatus) -> u64 {
-    size_str_if_nonempty(2u32, st.message) + size_enum_if_nonzero(3u32, st.code.to_i32())
+    match st {
+        .Unset => 0u64,
+        .Ok => size_enum_if_nonzero(3u32, status_code_to_i32(.Ok)),
+        .Error(msg) => size_str_if_nonempty(2u32, msg)
+            + size_enum_if_nonzero(3u32, status_code_to_i32(.Error)),
+    }
 }
 
 priv fn size_span(s: SpanData) -> u64 {
@@ -351,10 +372,22 @@ priv fn write_span_field_sized(mut w: proto.Writer, s: SpanData, span_len: u64) 
     let st_len: u64 = size_status(s.status)
     if st_len > 0u64 {
         w.write_message_header(15u32, st_len)
-        w.string(2u32, s.status.message)
-        w.enum_i32(3u32, s.status.code.to_i32())
+        match s.status {
+            .Unset => (),
+            .Ok => w.enum_i32(3u32, status_code_to_i32(.Ok)),
+            .Error(msg) => {
+                w.string(2u32, msg)
+                w.enum_i32(3u32, status_code_to_i32(.Error))
+            },
+        }
     }
     w.fixed32(16u32, s.otlp_flags())
+}
+
+priv fn write_attributes(mut w: proto.Writer, field: proto.FieldNumber, attributes: [Attribute]) {
+    for attribute in attributes {
+        write_key_value_field(mut w, field, attribute)
+    }
 }
 
 priv fn write_scope_field(mut w: proto.Writer, sc: Scope) {
@@ -384,7 +417,7 @@ priv const SCOPE_GROUP_STACK_SPANS: u64 = 512u64
 priv const SCOPE_GROUP_STACK_MAX: u64 = 32u64
 
 priv fn scopes_match(a: Scope, b: Scope) -> bool {
-    a.name == b.name && a.version == b.version && a.schema_url == b.schema_url && a.attributes == b.attributes
+    a == b
 }
 
 /// Groups span indices by matching scope in first-seen order using stack buffers.
@@ -764,23 +797,43 @@ priv fn scope_clone_bytes(sc: Scope) -> u64 {
     n
 }
 
-priv fn merge_array_attr(move prev_opt: Option<AttrValue>, move next: AttrValue) -> Option<AttrValue> {
-    let next_empty: bool = match next {
-        .StrArray(a) => a.len() == 0u64,
-        .BoolArray(a) => a.len() == 0u64,
-        .IntArray(a) => a.len() == 0u64,
-        .FloatArray(a) => a.len() == 0u64,
-        _ => false,
+/// Decoded state of an OTLP `AnyValue` across merged repeated submessages.
+/// `UnsupportedArray` keeps later `array_value` chunks from reviving a mixed or
+/// unsupported array, while any other `oneof` arm replaces it.
+priv enum DecodedAnyValue {
+    Unset,
+    Value(AttrValue),
+    UnsupportedArray,
+}
+
+priv fn is_empty_array_attr(val: AttrValue) -> bool {
+    match val {
+        .StrArray(a) => a.len() == 0,
+        .BoolArray(a) => a.len() == 0,
+        .IntArray(a) => a.len() == 0,
+        .FloatArray(a) => a.len() == 0,
+        .Bool | .Int | .Float | .Str | .Bytes => false,
     }
-    match move prev_opt {
-        .Some(prev) => {
-            if next_empty {
+}
+
+priv fn merge_array_attr(
+    move prev_state: DecodedAnyValue,
+    move next: AttrValue,
+) -> DecodedAnyValue {
+    match move prev_state {
+        .Unset => .Value(move next),
+        .UnsupportedArray => .UnsupportedArray,
+        .Value(prev) => {
+            if is_empty_array_attr(prev) {
+                return .Value(move next)
+            }
+            if is_empty_array_attr(next) {
                 match move prev {
-                    .BoolArray(a) => .Some(.BoolArray(move a)),
-                    .IntArray(a) => .Some(.IntArray(move a)),
-                    .FloatArray(a) => .Some(.FloatArray(move a)),
-                    .StrArray(a) => .Some(.StrArray(move a)),
-                    _ => .Some(move next),
+                    .BoolArray(a) => .Value(.BoolArray(move a)),
+                    .IntArray(a) => .Value(.IntArray(move a)),
+                    .FloatArray(a) => .Value(.FloatArray(move a)),
+                    .StrArray(a) => .Value(.StrArray(move a)),
+                    .Bool | .Int | .Float | .Str | .Bytes => .Value(move next),
                 }
             } else {
                 match move prev {
@@ -788,63 +841,66 @@ priv fn merge_array_attr(move prev_opt: Option<AttrValue>, move next: AttrValue)
                         .BoolArray(b) => {
                             let out: Vec<bool> = move a
                             for x in move b { out.push(x) }
-                            .Some(.BoolArray(move out))
+                            .Value(.BoolArray(move out))
                         },
-                        other => .Some(move other),
+                        _ => .UnsupportedArray,
                     },
                     .IntArray(a) => match move next {
                         .IntArray(b) => {
                             let out: Vec<i64> = move a
                             for x in move b { out.push(x) }
-                            .Some(.IntArray(move out))
+                            .Value(.IntArray(move out))
                         },
-                        other => .Some(move other),
+                        _ => .UnsupportedArray,
                     },
                     .FloatArray(a) => match move next {
                         .FloatArray(b) => {
                             let out: Vec<f64> = move a
                             for x in move b { out.push(x) }
-                            .Some(.FloatArray(move out))
+                            .Value(.FloatArray(move out))
                         },
-                        other => .Some(move other),
+                        _ => .UnsupportedArray,
                     },
                     .StrArray(a) => match move next {
                         .StrArray(b) => {
                             let out: Vec<str> = move a
                             for x in move b { out.push(move x) }
-                            .Some(.StrArray(move out))
+                            .Value(.StrArray(move out))
                         },
-                        other => .Some(move other),
+                        _ => .UnsupportedArray,
                     },
-                    _ => .Some(move next),
+                    .Bool | .Int | .Float | .Str | .Bytes => .Value(move next),
                 }
             }
         },
-        .None => .Some(move next),
     }
 }
 
-priv fn decode_any_value_into(mut r: proto.Reader, data: [u8], move prev: Option<AttrValue>) -> Option<AttrValue> fails { proto.Error } {
-    let out: Option<AttrValue> = move prev
+priv fn decode_any_value_into(
+    mut r: proto.Reader,
+    data: [u8],
+    move prev: DecodedAnyValue,
+) -> DecodedAnyValue fails { proto.Error } {
+    let out = move prev
     while r.next(data)? is .Some(f) {
         match f.number() {
-            1u32 => out = .Some(.Str(r.string(data, f)?)),
-            2u32 => out = .Some(.Bool(r.bool(data, f)?)),
-            3u32 => out = .Some(.Int(r.int64(data, f)?)),
-            4u32 => out = .Some(.Float(r.double(data, f)?)),
+            1u32 => out = .Value(.Str(r.string(data, f)?)),
+            2u32 => out = .Value(.Bool(r.bool(data, f)?)),
+            3u32 => out = .Value(.Int(r.int64(data, f)?)),
+            4u32 => out = .Value(.Float(r.double(data, f)?)),
             5u32 => {
                 let sub: proto.Reader = r.child(data, f)?
                 if decode_array_value(mut sub, data)? is .Some(arr) {
                     out = merge_array_attr(move out, move arr)
                 } else {
-                    out = .None
+                    out = .UnsupportedArray
                 }
             },
             6u32 => {
                 let _ = r.child(data, f)?
-                out = .None
+                out = .Unset
             },
-            7u32 => out = .Some(.Bytes(r.bytes(data, f)?)),
+            7u32 => out = .Value(.Bytes(r.bytes(data, f)?)),
             _ => (),
         }
     }
@@ -853,16 +909,22 @@ priv fn decode_any_value_into(mut r: proto.Reader, data: [u8], move prev: Option
 
 priv fn decode_array_value(mut r: proto.Reader, data: [u8]) -> Option<AttrValue> fails { proto.Error } {
     let items: Vec<AttrValue> = []
+    let unsupported = false
     while r.next(data)? is .Some(f) {
         match f.number() {
             1u32 => {
                 let sub: proto.Reader = r.child(data, f)?
-                if decode_any_value_into(mut sub, data, .None)? is .Some(v) {
-                    items.push(move v)
+                if decode_any_value_into(mut sub, data, .Unset)? is .Value(v) {
+                    if !unsupported { items.push(move v) }
+                } else {
+                    unsupported = true
                 }
             },
             _ => (),
         }
+    }
+    if unsupported {
+        return .None
     }
     if items.len() == 0u64 {
         return .Some(.StrArray([]))
@@ -871,28 +933,28 @@ priv fn decode_array_value(mut r: proto.Reader, data: [u8]) -> Option<AttrValue>
         .Bool(_) => {
             let out: Vec<bool> = Vec.with_capacity<bool>(items.len())
             for i in 0..items.len() {
-                if items[i] is .Bool(b) { out.push(b) }
+                if items[i] is .Bool(b) { out.push(b) } else { return .None }
             }
             .Some(.BoolArray(move out))
         },
         .Int(_) => {
             let out: Vec<i64> = Vec.with_capacity<i64>(items.len())
             for i in 0..items.len() {
-                if items[i] is .Int(n) { out.push(n) }
+                if items[i] is .Int(n) { out.push(n) } else { return .None }
             }
             .Some(.IntArray(move out))
         },
         .Float(_) => {
             let out: Vec<f64> = Vec.with_capacity<f64>(items.len())
             for i in 0..items.len() {
-                if items[i] is .Float(fv) { out.push(fv) }
+                if items[i] is .Float(fv) { out.push(fv) } else { return .None }
             }
             .Some(.FloatArray(move out))
         },
         .Str(_) => {
             let out: Vec<str> = Vec.with_capacity<str>(items.len())
             for i in 0..items.len() {
-                if items[i] is .Str(s) { out.push(s.clone()) }
+                if items[i] is .Str(s) { out.push(s.clone()) } else { return .None }
             }
             .Some(.StrArray(move out))
         },
@@ -902,7 +964,7 @@ priv fn decode_array_value(mut r: proto.Reader, data: [u8]) -> Option<AttrValue>
 
 priv fn decode_key_value(mut r: proto.Reader, data: [u8]) -> Option<Attribute> fails { proto.Error } {
     let key: str = ""
-    let val: Option<AttrValue> = .None
+    let val: DecodedAnyValue = .Unset
     while r.next(data)? is .Some(f) {
         match f.number() {
             1u32 => key = r.string(data, f)?,
@@ -913,9 +975,9 @@ priv fn decode_key_value(mut r: proto.Reader, data: [u8]) -> Option<Attribute> f
             _ => (),
         }
     }
-    match val {
-        .Some(v) => .Some(Attribute { key, value: move v }),
-        .None => .None,
+    match move val {
+        .Value(v) => .Some(Attribute { key, value: move v }),
+        .Unset | .UnsupportedArray => .None,
     }
 }
 
@@ -989,11 +1051,16 @@ priv fn decode_link(mut r: proto.Reader, data: [u8]) -> Link fails { proto.Error
     }
 }
 
-priv fn decode_status_into(mut r: proto.Reader, data: [u8], mut st: SpanStatus) fails { proto.Error } {
+priv fn decode_status_into(
+    mut r: proto.Reader,
+    data: [u8],
+    mut code: std.log.SpanStatus,
+    mut msg: str,
+) fails { proto.Error } {
     while r.next(data)? is .Some(f) {
         match f.number() {
-            2u32 => st.message = r.string(data, f)?,
-            3u32 => st.code = StatusCode.from_i32(r.enum_i32(data, f)?),
+            2u32 => msg = r.string(data, f)?,
+            3u32 => code = status_code_from_i32(r.enum_i32(data, f)?),
             _ => (),
         }
     }
@@ -1014,7 +1081,8 @@ priv fn decode_span(mut r: proto.Reader, data: [u8]) -> SpanData fails { proto.E
     let dropped_events_count: u32 = 0u32
     let links: Vec<Link> = []
     let dropped_links_count: u32 = 0u32
-    let status: SpanStatus = SpanStatus.unset()
+    let status_code: std.log.SpanStatus = .Unset
+    let status_msg: str = ""
     let flags: u32 = 0u32
     while r.next(data)? is .Some(f) {
         match f.number() {
@@ -1055,7 +1123,7 @@ priv fn decode_span(mut r: proto.Reader, data: [u8]) -> SpanData fails { proto.E
             14u32 => dropped_links_count = r.uint32(data, f)?,
             15u32 => {
                 let sub: proto.Reader = r.child(data, f)?
-                decode_status_into(mut sub, data, mut status)?
+                decode_status_into(mut sub, data, mut status_code, mut status_msg)?
             },
             16u32 => flags = r.fixed32(data, f)?,
             _ => (),
@@ -1065,6 +1133,11 @@ priv fn decode_span(mut r: proto.Reader, data: [u8]) -> SpanData fails { proto.E
     let sid = span_id ?? fail Error.InvalidSpanId { detail: "span span_id is missing or all-zero" }
     let parent_is_remote: bool = (flags & 0x0000_0300u32) == 0x0000_0300u32
     let span = std.log.SpanContext { trace_id: tid, span_id: sid, flags: (flags & 0xFFu32).to_u8(), is_remote: false }
+    let status: SpanStatus = match status_code {
+        .Unset => .Unset,
+        .Ok => .Ok,
+        .Error => .Error(move status_msg),
+    }
     SpanData {
         context: TraceContext { span, trace_state },
         parent_span_id,
@@ -1166,6 +1239,8 @@ priv fn decode_resource_spans(mut r: proto.Reader, data: [u8]) -> ResourceSpans 
 /// Fails with `Error.InvalidTraceId` or `Error.InvalidSpanId` on missing, all-zero, or wrong-length
 /// span/link IDs (16 B `trace_id`, 8 B `span_id`), or a `parent_span_id` whose length is neither 0
 /// nor 8 bytes (absent, 0-byte, and all-zero 8-byte `parent_span_id` decode as `.None`).
+/// Mixed or unsupported `ArrayValue` attributes are omitted with `dropped_attributes_count`
+/// unchanged, matching `kvlist_value` and bytes-array decoding.
 pub fn decode_export_trace_request(
     data: [u8],
     options: proto.Options = proto.Options.standard(),
@@ -1214,14 +1289,36 @@ pub fn decode_export_trace_request(
     req
 }
 
-priv fn decode_partial_success_into(mut r: proto.Reader, data: [u8], mut ps: TracePartialSuccess) fails { proto.Error } {
-    while r.next(data)? is .Some(f) {
-        match f.number() {
-            1u32 => ps.rejected_spans = r.int64(data, f)?,
-            2u32 => ps.error_message = r.string(data, f)?,
-            _ => (),
+/// Decodes and merges every repeated field-1 partial-success submessage. Later occurrences
+/// replace earlier singular fields, so an explicit zero with no message yields full success.
+priv fn partial_success(
+    data: [u8],
+    options: proto.Options,
+) -> Option<(i64, str)> fails { Error } {
+    if data.len() == 0u64 { return .None }
+    let rejected: i64 = 0i64
+    let error_message: str = ""
+    try {
+        let reader: proto.Reader = proto.Reader.new(data, options)?
+        while reader.next(data)? is .Some(field) {
+            if field.number() == 1u32 {
+                let child: proto.Reader = reader.child(data, field)?
+                while child.next(data)? is .Some(partial_field) {
+                    match partial_field.number() {
+                        1u32 => rejected = child.int64(data, partial_field)?,
+                        2u32 => error_message = child.string(data, partial_field)?,
+                        _ => (),
+                    }
+                }
+            }
         }
+    } catch {
+        err => fail Error.Proto { err },
     }
+    if rejected == 0i64 && error_message.len() == 0u64 {
+        return .None
+    }
+    .Some((rejected, move error_message))
 }
 
 /// Decodes an OTLP/Protobuf `ExportTraceServiceResponse` (including `partial_success`).
@@ -1229,25 +1326,14 @@ pub fn decode_export_trace_response(
     data: [u8],
     options: proto.Options = proto.Options.standard(),
 ) -> ExportTraceResponse fails { Error } {
-    let resp: ExportTraceResponse = ExportTraceResponse {}
-    if data.len() == 0u64 { return resp }
-    let ps: TracePartialSuccess = TracePartialSuccess {}
-    try {
-        let r: proto.Reader = proto.Reader.new(data, options)?
-        while r.next(data)? is .Some(f) {
-            match f.number() {
-                1u32 => {
-                    let sub: proto.Reader = r.child(data, f)?
-                    decode_partial_success_into(mut sub, data, mut ps)?
-                },
-                _ => (),
-            }
-        }
-    } catch {
-        err => fail Error.Proto { err },
+    let decoded: Option<(i64, str)> = partial_success(data, options)?
+    match move decoded {
+        .Some((rejected, error_message)) => ExportTraceResponse {
+            partial_success: .Some(TracePartialSuccess {
+                rejected_spans: rejected,
+                error_message: move error_message,
+            }),
+        },
+        .None => ExportTraceResponse {},
     }
-    if ps.rejected_spans != 0i64 || ps.error_message.len() > 0u64 {
-        resp.partial_success = .Some(move ps)
-    }
-    resp
 }

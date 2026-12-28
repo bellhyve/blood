@@ -683,7 +683,7 @@ test "a 46-block loop graph plans and emits to the same packed function" {
     let env = writer_fixture().env.clone()
     let first = bench_loop_once(g, layout, env)?
     assert first.blocks.len() == g.blocks.rows.len()
-    assert bench_digest(compiler.pack_function(first, Option.None)) == 8473608120701607743
+    assert bench_digest(compiler.pack_function(first, Option.None)) == 1920746147942528228
     for k in 0..20 { assert (bench_loop_once(g, layout, env)?).blocks.len() == first.blocks.len() }
 }
 
@@ -1828,7 +1828,7 @@ priv fn lbc_sigs(move sigs: Vec<blood.Sig>, move edges: Vec<Vec<Option<u32>>>) -
 priv fn lbc_rejects(types: blood.Types, sigs: blood.Sigs, ty: u64) -> bool {
     let seen: Set<u64> = Set.new()
     let seen_sigs: Set<u32> = Set.new()
-    lower_block_cap_may_escape(types, sigs, blood.Ordinal.of(ty), mut seen, mut seen_sigs)
+    lower_block_cap_may_escape(types, sigs, blood.Ordinal.of(ty), mut seen, mut seen_sigs) is .Some
 }
 
 priv fn lbc_block_refused(nodes: Vec<blood.TyNode>, cap_tys: Vec<u64>, sigs: blood.Sigs) -> bool {
@@ -1930,8 +1930,12 @@ test "lower_block_cap checks type arguments before deduplicating nominal sigs" {
     // Shared visited sets across consecutive captures must still reject `Box<view i32>` after `Box<i32>`.
     let seen: Set<u64> = Set.new()
     let seen_sigs: Set<u32> = Set.new()
-    assert !lower_block_cap_may_escape(types, sigs, blood.Ordinal.of(2), mut seen, mut seen_sigs)
-    assert lower_block_cap_may_escape(types, sigs, blood.Ordinal.of(3), mut seen, mut seen_sigs)
+    assert lower_block_cap_may_escape(
+        types, sigs, blood.Ordinal.of(2), mut seen, mut seen_sigs,
+    ) is .None
+    assert lower_block_cap_may_escape(
+        types, sigs, blood.Ordinal.of(3), mut seen, mut seen_sigs,
+    ) is .Some
     // Same scenario through `lower_closures` with two separate captures on one escaping `CParam.Block`.
     assert lbc_block_refused(types.nodes, [2, 3], sigs)
 }
@@ -1993,10 +1997,14 @@ test "lower_block_cap rejects root Param, out-of-range TyId, arity mismatch, and
     }
     let seen: Set<u64> = Set.new()
     let seen_sigs: Set<u32> = Set.new()
-    assert !lower_block_cap_may_escape(types, sigs, blood.Ordinal.of(0), mut seen, mut seen_sigs)
+    assert lower_block_cap_may_escape(
+        types, sigs, blood.Ordinal.of(0), mut seen, mut seen_sigs,
+    ) is .None
     // Leaf capture and direct reject must neither insert into nor allocate `seen` or `seen_sigs`.
     assert seen.is_empty() && seen_sigs.is_empty() && seen.capacity() == 0 && seen_sigs.capacity() == 0
-    assert lower_block_cap_may_escape(types, sigs, blood.Ordinal.of(1), mut seen, mut seen_sigs)
+    assert lower_block_cap_may_escape(
+        types, sigs, blood.Ordinal.of(1), mut seen, mut seen_sigs,
+    ) is .Some
     assert seen.is_empty() && seen_sigs.is_empty() && seen.capacity() == 0 && seen_sigs.capacity() == 0
     assert lbc_rejects(types, sigs, 1)
     assert lbc_rejects(types, sigs, 99)
@@ -4254,6 +4262,41 @@ test "write_intrinsic emits LaneOp for SimdUsdot and SimdCompress and rejects wr
         let out_bad: Vec<compiler.BirInst> = []
         assert try {
             write_intrinsic(IntrinsicCtx { env: fx.env, g: fx.graph, plan: fx.plan, oi, dst: 3u32, args: bad, type_args: no_targs, regs: comp_regs, origin: orig }, blood.intrinsics.IntrinsicId.SimdCompress, mut memo, mut out_bad)?
+            false
+        } catch { WriteGap.Shape => true, _ => ? }
+        assert out_bad.len() == 0
+    }
+
+    let u32_ty = fx.env.module.types.len().to_u32()
+    fx.env.module.types.push(.Scalar { scalar: .U32 })
+    let fb_regs: Vec<u32> = [u32_ty, u32_ty, u32_ty, mask_ty]
+    let fb_args1: Vec<Arg> = [a0]
+    let fb_args2: Vec<Arg> = [a0, a1]
+    let out_fb: Vec<compiler.BirInst> = []
+    write_intrinsic(IntrinsicCtx { env: fx.env, g: fx.graph, plan: fx.plan, oi, dst: 3u32, args: fb_args1, type_args: no_targs, regs: fb_regs, origin: orig }, .SimdFromBitmask, mut memo, mut out_fb)?
+    assert out_fb.len() == 1 && out_fb[0].origin == orig && out_fb[0].ownership is .None
+    assert out_fb[0].op is .LaneOp { dst: .Some(3u32), ty: dt_f, kind: .FromBitmask, args: fa, place: .None, bounds: .Proved } && dt_f == mask_ty && fa == [0u32]
+    let args0: Vec<Arg> = []
+    for bad in [args0, fb_args2] {
+        let out_bad: Vec<compiler.BirInst> = []
+        assert try {
+            write_intrinsic(IntrinsicCtx { env: fx.env, g: fx.graph, plan: fx.plan, oi, dst: 3u32, args: bad, type_args: no_targs, regs: fb_regs, origin: orig }, .SimdFromBitmask, mut memo, mut out_bad)?
+            false
+        } catch { WriteGap.Shape => true, _ => ? }
+        assert out_bad.len() == 0
+    }
+
+    let bc_regs: Vec<u32> = [u8_ty, u8_ty, u8_ty, vec_ty]
+    let out_bc: Vec<compiler.BirInst> = []
+    write_intrinsic(IntrinsicCtx { env: fx.env, g: fx.graph, plan: fx.plan, oi, dst: 3u32, args: fb_args1, type_args: no_targs, regs: bc_regs, origin: orig }, .SimdBitcast, mut memo, mut out_bc)?
+    assert out_bc.len() == 1 && out_bc[0].origin == orig && out_bc[0].ownership is .None
+    assert out_bc[0].op is .LaneOp { dst: .Some(3u32), ty: dt_b, kind: .Bitcast, args: ba, place: .None, bounds: .Proved } && dt_b == vec_ty && ba == [0u32]
+    let bc_args0: Vec<Arg> = []
+    let bc_args2: Vec<Arg> = [a0, a1]
+    for bad in [bc_args0, bc_args2] {
+        let out_bad: Vec<compiler.BirInst> = []
+        assert try {
+            write_intrinsic(IntrinsicCtx { env: fx.env, g: fx.graph, plan: fx.plan, oi, dst: 3u32, args: bad, type_args: no_targs, regs: bc_regs, origin: orig }, .SimdBitcast, mut memo, mut out_bad)?
             false
         } catch { WriteGap.Shape => true, _ => ? }
         assert out_bad.len() == 0

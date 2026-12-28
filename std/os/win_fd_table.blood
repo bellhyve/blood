@@ -49,7 +49,9 @@ priv const WFD_GEN_SHIFT: u64 = 32u64;
 priv const WFD_SLOT_NEXT_FREE: u64 = 24
 priv const WFD_SLOT_FLOCK: u64 = 28
 
-/// `WinFdSlot.flock_state` bitfield: `waiters1 | busy1 | mode2`.
+/// `WinFdSlot.flock_state` bitfield: `waiters1 | busy1 | mode2`. Used by `File` slots for
+/// whole-file lock transitions and by `Socket` slots to serialize UDP `connect` with its
+/// `SIO_UDP_CONNRESET` update (always releasing with `Unlocked`).
 priv const WFD_FLOCK_UNLOCKED: u32 = 0
 priv const WFD_FLOCK_SHARED: u32 = 1
 priv const WFD_FLOCK_EXCLUSIVE: u32 = 2
@@ -331,7 +333,13 @@ priv fn wfd_finalize_slot(root: u64, fd_idx: u64, slot_addr: u64, prev_state: u6
                 if handle != 0u64 && handle != WFD_INVALID_HANDLE {
                     let rc: i32 = std.rt.win_closesocket(handle);
                     if rc != 0 {
-                        err_code = std.os.EBADF;
+                        let wsa = std.rt.win_wsa_last_error_code()
+                        let mapped = std.rt.wsa_err_to_errno(wsa)
+                        err_code = if wsa == 0 || mapped == std.os.ENOTSOCK {
+                            std.os.EBADF
+                        } else {
+                            mapped
+                        }
                     }
                 }
             } else if kind_tag == 2u64 || kind_tag == 3u64 || kind_tag == 4u64 {

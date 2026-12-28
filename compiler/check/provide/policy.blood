@@ -165,7 +165,11 @@ priv fn provide_bridge_extra_caps(env: Env, path: blood.SlotPath) -> u32 {
 priv fn provide_entry_caps(env: Env, entry: Provided, at: blood.Site) -> (u32, u32) fails { blood.Unsupported } {
     let mask = match entry.exposure {
         .All => std.u32.MAX
-        .Only(svc) => provide_caps_of(env, svc, at)?
+        .Only(svcs) => {
+            let bits = 0u32
+            for svc in svcs { bits |= provide_caps_of(env, svc, at)? }
+            bits
+        }
     }
     (provide_caps_of(env, entry.path, at)? & mask, provide_bridge_extra_caps(env, entry.path) & mask)
 }
@@ -214,25 +218,12 @@ fn provide_row_trusted(env: Env, path: blood.SlotPath, std_name: bool) -> bool {
     provide_row_vouched(env, row, if std_name { .Std } else { .Compiler })
 }
 
-/// Whether `id` can identify a vouched `Compiler` package (`compiler` or `compiler/<subpkg>`).
-/// `PackageId` hashes the root without keeping it, so `pkg_vouched_trust` (and `qt_pkg_trust` in
-/// query) verify the root lies under `compiler/`; this rejects the empty-root sentinel and `std`'s
-/// root so neither can borrow `Compiler` trust.
-priv fn provide_compiler_id_ok(id: blood.PackageId) -> bool {
-    id != blood.PackageId.of_root("") && id != blood.PackageId.of_root("std")
-}
-
 /// A row belongs to a platform package only when both its package id and trust are present.
 priv fn provide_row_vouched(env: Env, row: u32, expected: blood.PackageTrust) -> bool {
     let r = row.to_u64()
     if r >= env.row_pkgs.len() || r >= env.row_trusts.len() { return false }
-    let id = env.row_pkgs[r]
-    if env.row_trusts[r] != expected { return false }
-    match expected {
-        .Std => id == blood.PackageId.of_root("std")
-        .Compiler => provide_compiler_id_ok(id)
-        .User => false
-    }
+    env.row_trusts[r] == expected
+        && blood.resolve.privacy_target_platform_vouched(env.row_pkgs[r], expected)
 }
 
 /// Law S1: whether `path` is a platform bridge row, a `std.os.Libc` or `std.sys.*` foreign

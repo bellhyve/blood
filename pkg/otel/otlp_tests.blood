@@ -62,7 +62,7 @@ priv fn sample_rich_span(scope_name: str, span_name: str) -> SpanData fails { No
             },
         ],
         dropped_links_count: 1u32,
-        status: SpanStatus.error("downstream failed"),
+        status: .Error("downstream failed"),
         scope: Scope.new(scope_name, "1.2.3", "https://opentelemetry.io/schemas/1.26.0"),
     }
 }
@@ -123,6 +123,15 @@ test "otlp json encodes valid rfc8259 json with hex ids and quoted int64 timesta
     assert json_text.contains("\"intValue\":\"-42\"")
     assert json_text.contains("\"boolValue\":false")
     assert json_text.contains("\"bytesValue\":\"AQID/w==\"")
+    assert json_text.contains("\"status\":{\"message\":\"downstream failed\",\"code\":2}")
+
+    let st_spans: Vec<SpanData> = [sample_rich_span("web", "st")?]
+    st_spans[0u64].status = .Unset
+    assert !encode_spans_json(res, st_spans.view_of()).contains("\"status\":")
+    st_spans[0u64].status = .Ok
+    assert encode_spans_json(res, st_spans.view_of()).contains("\"status\":{\"code\":1}")
+    st_spans[0u64].status = .Error("")
+    assert encode_spans_json(res, st_spans.view_of()).contains("\"status\":{\"code\":2}")
 }
 
 test "gzip compress with reusable scratch emits valid rfc1952 streams across repeated batches" {
@@ -551,4 +560,38 @@ test "resource_from_env parses standard OTEL env vars and skips malformed entrie
         assert res.attributes[1u64] == Attribute.str("deployment.environment", "staging eu+1")
         assert res.dropped_attributes_count == 0u32
     }
+}
+
+test "Resource.new deduplicates keys in place and ignores empty keys on OTLP export" {
+    let res = Resource.new(
+        [
+            Attribute.str("service.name", "old"),
+            Attribute.str("", "ignored"),
+            Attribute.int("service.instance.id", 1),
+            Attribute.str("service.name", "new"),
+            Attribute.str("service.instance.id", "two"),
+        ],
+        "https://opentelemetry.io/schemas/1.26.0",
+    )
+    assert res.dropped_attributes_count == 0
+    assert res.attributes.len() == 2
+    assert res.attributes[0] == Attribute.str("service.name", "new")
+    assert res.attributes[1] == Attribute.str("service.instance.id", "two")
+
+    let span = sample_rich_span("http.server", "GET /health")?
+    let spans: Vec<SpanData> = [move span]
+    let wire = encode_spans_proto(res, spans.view_of())
+    let dec = decode_export_trace_request(wire.view_of())?
+    let got = dec.resource_spans[0].resource.attributes.view_of()
+    assert got.len() == 2
+    assert got[0] == Attribute.str("service.name", "new")
+    assert got[1] == Attribute.str("service.instance.id", "two")
+
+    let js = encode_spans_json(res, spans.view_of())
+    let doc = std.json.Doc.parse(js)?
+    let .Some(rs_arr) = doc.root().get("resourceSpans") else { assert false; return }
+    let .Some(rs0) = rs_arr.at(0) else { assert false; return }
+    let .Some(res_node) = rs0.get("resource") else { assert false; return }
+    let .Some(attrs) = res_node.get("attributes") else { assert false; return }
+    assert attrs.len() == 2
 }
