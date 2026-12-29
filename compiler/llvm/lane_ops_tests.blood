@@ -621,7 +621,7 @@ priv fn f16_fma_host_harness_c() -> str {
 test "host f16x{2,4,8} FMA links and preserves single rounding across installed clangs" {
     if std.os.windows() { return }
     let host = ir_judge_host_target()
-    if host != "x86_64-unknown-linux-gnu" && host != "aarch64-unknown-linux-gnu" && host != "aarch64-apple-darwin" && host != "x86_64-unknown-freebsd" {
+    if host != "x86_64-unknown-linux-gnu" && host != "aarch64-unknown-linux-gnu" && host != "aarch64-apple-darwin" && host != "x86_64-unknown-freebsd14.5" {
         return
     }
     provide { std.os.Libc } {

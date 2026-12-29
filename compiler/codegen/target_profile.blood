@@ -118,7 +118,7 @@ pub enum AppleTripleRejection {
     Unrecognized,
 }
 
-/// The version an Apple OS token names (`watchos26.0` -> 26.0), or `None` when it names none or
+/// The version an OS token names (`watchos26.0` -> 26.0), or `None` when it names none or
 /// its major or minor exceeds `u16`. Components after minor are validated but do not affect it.
 priv fn triple_os_version(part: str) -> Option<AppleVersion> {
     let at: u64 = 0
@@ -375,7 +375,7 @@ priv fn target_names(t: LlvmTarget) -> (str, str) {
         LlvmTarget.Aarch64WatchosSimulator =>
             ("watchos-sim-arm64", "arm64-apple-watchos10.4-simulator"),
         LlvmTarget.Aarch64Android => ("android-arm64", "aarch64-unknown-linux-android28"),
-        LlvmTarget.X86_64FreeBsd => ("freebsd-x64", "x86_64-unknown-freebsd"),
+        LlvmTarget.X86_64FreeBsd => ("freebsd-x64", "x86_64-unknown-freebsd14.5"),
     }
 }
 
@@ -845,9 +845,14 @@ priv fn triple_os_named(part: str) -> Option<TargetOsKind> {
     for (prefix, os) in APPLE_OS_PREFIXES {
         if part.starts_with(prefix) && triple_is_version_suffix(part, prefix.len, SuffixEmpty.Allow) { return Option.Some(os) }
     }
+    if part == "freebsd" { return .Some(.FreeBsd) }
+    if part.starts_with("freebsd") && triple_is_version_suffix(part, 7, .Require) {
+        let .Some(version) = triple_os_version(part) else { return .None }
+        if version.major > 14 || (version.major == 14 && version.minor >= 5) { return .Some(.FreeBsd) }
+        return .None
+    }
     if part == "linux" { Option.Some(TargetOsKind.Linux) }
     else if part == "windows" { Option.Some(TargetOsKind.Windows) }
-    else if part.starts_with("freebsd") && triple_is_version_suffix(part, 7, SuffixEmpty.Allow) { Option.Some(TargetOsKind.FreeBsd) }
     else if part == "wasi"
         || (part.starts_with("wasip") && triple_is_version_suffix(part, 5, SuffixEmpty.Require))
         || (part.starts_with("wasi") && triple_is_version_suffix(part, 4, SuffixEmpty.Require))
