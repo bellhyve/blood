@@ -529,12 +529,14 @@ covered() {
   return 1
 }
 is_git_workspace_manifest() {
-  _mode=$(git ls-tree "$head" -- "$1" 2>/dev/null | awk 'NR == 1 { print $1 }')
+  git ls-tree "$head" -- "$1" > "$tmp/ws_ls" || die "git ls-tree failed for $head:$1"
+  _mode=$(awk 'NR == 1 { print $1 }' "$tmp/ws_ls")
   case $_mode in
     100644 | 100755) ;;
     *) return 1 ;;
   esac
-  git cat-file blob "$head:$1" 2>/dev/null | is_workspace_manifest_stream
+  git cat-file blob "$head:$1" > "$tmp/ws_manifest" || die "git cat-file failed for $head:$1"
+  is_workspace_manifest_stream < "$tmp/ws_manifest"
 }
 
 nl='
@@ -695,6 +697,9 @@ while IFS= read -r f; do
     compiler/link/plan_unit/refs_types.blood) pick "compiler/link/plan_unit_tests.blood"; pick "compiler/link/plan_nominal_tests.blood"; pick "compiler/link/nominal_tests.blood"; pick "compiler/drive/generic_recursive_e2e_tests.blood"; pick "compiler/emit/cdylib_header_tests.blood" ;;
     compiler/link/types.blood) pick "compiler/link/types_tests.blood"; pick "compiler/link/nominal_tests.blood"; pick "compiler/link/const_handoff_tests.blood"; pick "compiler/drive/generic_recursive_e2e_tests.blood"; pick "compiler/emit/cdylib_header_tests.blood" ;;
     compiler/link/rt.blood|compiler/link/reloc.blood|compiler/link/link.blood|compiler/link/prepare_direct.blood|compiler/link/prepare_direct/finish.blood|compiler/link/prepare_direct/leaves.blood|std/rt/task_box.blood) pick "compiler/link/fork_rt_tests.blood" ;;
+    compiler/link/lift_cfg.blood|compiler/link/inst_cfg.blood|compiler/cfg/renames.blood)
+      pick "compiler/drive/recursive_closure_e2e_tests.blood"
+      ;;
     compiler/eval/plan.blood|compiler/query/stage/sig.blood|compiler/query/stage/expand.blood) pick "compiler/drive/derive_phantom_discard_e2e_tests.blood" ;;
     compiler/eval/plan/types.blood) pick "compiler/drive/derive_phantom_discard_e2e_tests.blood"; pick "compiler/eval/plan_type_tests.blood" ;;
     compiler/eval/plan/effects.blood) pick "compiler/eval/plan_effect_tests.blood" ;;
@@ -709,6 +714,7 @@ while IFS= read -r f; do
     compiler/check/call/materialize.blood|compiler/check/types/generic.blood|compiler/check/types/infer.blood|compiler/check/types/traits/evidence.blood) pick "compiler/check/aggregate_tests.blood" ;;
     compiler/resolve/pat.blood) pick "compiler/check/pattern_bare_tests.blood"; pick "compiler/resolve/pat_bare_tests.blood" ;;
     compiler/check/pattern.blood) pick "compiler/check/pattern_bare_tests.blood" ;;
+    compiler/syntax/parse_foreign.blood) pick "compiler/syntax/foreign_tests.blood" ;;
     compiler/syntax/parse/control.blood)
       for _pt in parse_pat parse_let_mut parse_if_chain parse_while parse_empty_body parse_words; do
         pick "compiler/syntax/${_pt}_tests.blood"
@@ -783,7 +789,8 @@ while IFS= read -r f; do
     # map non-identical stems back to those root suites (specific paths before folder globs,
     # test-file arms excluded above so nested test edits stay direct-only).
     compiler/llvm/*_tests.blood|compiler/llvm/*_test.blood|compiler/llvm/*_spec.blood|compiler/llvm/*/tests.blood|compiler/llvm/tests.blood) ;;
-    compiler/llvm/crypto/sha256.blood) pick "compiler/llvm/llvm_simd_tests.blood"; pick "compiler/llvm/sha256_avx2_tests.blood" ;;
+    compiler/llvm/crypto/sha256.blood) pick "compiler/llvm/llvm_simd_tests.blood"; pick "compiler/llvm/sha256_avx2_tests.blood"; pick "compiler/llvm/volatile_zero_tests.blood" ;;
+    compiler/llvm/ir.blood|compiler/llvm/crypto/sha256_avx2.blood) pick "compiler/llvm/volatile_zero_tests.blood" ;;
     compiler/llvm/crypto/probes.blood)
       for _ct in aes_gcm cpu_features crc32 sha1 sha256_avx2 sha512; do
         pick "compiler/llvm/${_ct}_tests.blood"
@@ -839,8 +846,8 @@ while IFS= read -r f; do
       fi
       ;;
     compiler/llvm/llvm_rt_glue.blood) pick "compiler/llvm/llvm_type_glue_tests.blood"; pick "compiler/llvm/llvm_rt_views_tests.blood"; pick "compiler/llvm/llvm_str_byte_tests.blood"; pick "compiler/llvm/llvm_str_push_tests.blood" ;;
-    compiler/llvm/llvm_rt_views.blood) pick "compiler/llvm/llvm_rt_views_tests.blood"; pick "compiler/llvm/llvm_str_byte_tests.blood"; pick "compiler/llvm/llvm_str_push_tests.blood"; pick "compiler/llvm/llvm_rt_region_tests.blood" ;;
-    compiler/llvm/llvm_crash_unwind.blood|compiler/llvm/runtime/symbolize.blood|compiler/llvm/runtime/export_frame.blood) pick "compiler/llvm/llvm_unit_unwind_tests.blood"; pick "compiler/llvm/llvm_unit_rt_tests.blood"; pick "compiler/llvm/crash_trace_tests.blood"; pick "compiler/llvm/stack_cap_unwind_tests.blood"; pick "compiler/llvm/llvm_hot_unwind_tests.blood"; pick "compiler/llvm/llvm_mutex_unwind_tests.blood"; pick "compiler/llvm/llvm_sanitizer_tests.blood" ;;
+    compiler/llvm/llvm_rt_views.blood) pick "compiler/llvm/llvm_rt_views_tests.blood"; pick "compiler/llvm/llvm_str_byte_tests.blood"; pick "compiler/llvm/llvm_str_push_tests.blood"; pick "compiler/llvm/llvm_rt_region_tests.blood"; pick "compiler/llvm/volatile_zero_tests.blood" ;;
+    compiler/llvm/llvm_crash_unwind.blood|compiler/llvm/runtime/symbolize.blood|compiler/llvm/runtime/export_frame.blood) pick "compiler/llvm/llvm_unit_unwind_tests.blood"; pick "compiler/llvm/llvm_unit_rt_tests.blood"; pick "compiler/llvm/crash_trace_tests.blood"; pick "compiler/llvm/stack_cap_unwind_tests.blood"; pick "compiler/llvm/llvm_hot_unwind_tests.blood"; pick "compiler/llvm/llvm_mutex_unwind_tests.blood"; pick "compiler/llvm/llvm_sanitizer_tests.blood"; pick "compiler/llvm/volatile_zero_tests.blood" ;;
     compiler/llvm/llvm_unit_rt.blood|compiler/llvm/llvm_unit.blood|compiler/llvm/llvm_body.blood|compiler/llvm/llvm_unit/decls.blood|compiler/llvm/llvm_unit_input.blood|compiler/codegen/sanitizer.blood) pick "compiler/llvm/llvm_sanitizer_tests.blood" ;;
     compiler/llvm/llvm_unit/batch.blood) pick "compiler/llvm/llvm_buf_take_tests.blood" ;;
     compiler/codegen/unit_input.blood) pick "compiler/llvm/llvm_sanitizer_tests.blood"; pick "compiler/llvm/llvm_unit_input_tests.blood"; pick "compiler/llvm/llvm_unit_keys_tests.blood"; pick "compiler/llvm/llvm_consts_tests.blood"; pick "compiler/llvm/llvm_unit_rt_tests.blood"; pick "compiler/llvm/llvm_rt_sigs_tests.blood"; pick "compiler/llvm/llvm_r2_ssot_tests.blood"; pick "compiler/llvm/llvm_unit_tests.blood"; pick "compiler/llvm/clmul_x86_tests.blood"; pick "compiler/prove/verify_bir_unit_leaves_tests.blood" ;;
@@ -851,7 +858,7 @@ while IFS= read -r f; do
     compiler/llvm/variables.blood) pick "compiler/llvm/llvm_metadata_tests.blood" ;;
     compiler/llvm/metadata/loops.blood|compiler/llvm/metadata/sibling_buf.blood) pick "compiler/llvm/llvm_metadata_tests.blood"; pick "compiler/llvm/llvm_sibling_buf_noalias_tests.blood" ;;
     compiler/lint/*_tests.blood|compiler/lint/*_test.blood|compiler/lint/*_spec.blood|compiler/lint/*/tests.blood|compiler/lint/tests.blood) ;;
-    compiler/lint/rules/*) pick "compiler/lint/lint_tests.blood"; pick "compiler/drive/cli/eval_dx_tests.blood" ;;
+    compiler/lint/rules/*|compiler/lint/copy_rules/*) pick "compiler/lint/lint_tests.blood"; pick "compiler/drive/cli/eval_dx_tests.blood" ;;
     compiler/lint/*) pick "compiler/drive/cli/eval_dx_tests.blood" ;;
     # pkg/verify/ suites do not all match module stems (e.g. shrink_cursor_tests,
     # sweep_tests, walk_tests, conc_models_tests); expand any
@@ -1080,6 +1087,17 @@ while IFS= read -r cf; do
     compiler/query/stage/sig.blood|compiler/query/stage/types.blood|compiler/query/stage/types/*|\
     compiler/check/types/generic.blood|compiler/check/types/traits.blood|compiler/check/types/traits/*)
       pick "compiler/drive/trait_defaults_tests.blood"
+      ;;
+    # lint_tests checks call-argument copy/move acceptance (e.g. RedundantSelfCopy).
+    compiler/check/call/*)
+      pick "compiler/lint/lint_tests.blood"
+      ;;
+    compiler/rewrite/*)
+      pick "compiler/rewrite/surface_pass_tests.blood"
+      pick "compiler/drive/rewrite_tests.blood"
+      pick "compiler/drive/cli/rewrite/hints_tests.blood"
+      pick "compiler/drive/cli/rewrite/leading_dot_tests.blood"
+      pick "compiler/drive/cli/rewrite/release_tests.blood"
       ;;
   esac
 done < "$tmp/changed"

@@ -67,7 +67,8 @@ test "link pre-admission: stable-topology Selection body edit finishes in <= 2 p
                 lr_cold_matches(mut warm_leaf, edited_leaf.clone(), req.clone())?
                 warm_leaf.close()
 
-                // Caller-only body edit: non-adjacent callees stay restored (only direct callee `c11` replays for ABI).
+                // Caller-only body edit: all callees stay out of `wave.computed`; direct callee
+                // `c11` serves only its `.Abi` and `.Failure` facets via `serve_facet`.
                 let edited_top = std.text.replace(edited_leaf, "c11() + 1 }", "c11() + 5 }")
                 let warm_top = real_check(edited_top.clone(), req.clone())?
                 assert warm_top.is_clean() && !warm_top.reader.wave.reconcile
@@ -79,7 +80,11 @@ test "link pre-admission: stable-topology Selection body edit finishes in <= 2 p
                     let callee = member_product(blood_core.DefId { hi: IMAGE_WRITER, lo }, .Instance)
                     if warm_top.reader.wave.computed.contains(callee) { replayed += 1 }
                 }
-                assert replayed == 1
+                assert replayed == 0
+                let c11_id = lr_find_id(mut warm_top, IMAGE_WRITER, "c11", 16)?
+                let c11_inst = member_product(c11_id, .Instance)
+                assert warm_top.reader.wave.memo.digests.contains(output_key(c11_inst, .Abi))
+                assert warm_top.reader.wave.memo.digests.contains(output_key(c11_inst, .Failure))
                 lr_cold_matches(mut warm_top, edited_top, req)?
                 warm_top.close()
             }
@@ -478,7 +483,9 @@ test "link pre-admission: lazy facet Cache fault propagates without stripping la
 
             let spec_i = f.enqueue_as(member_product(blood_core.DefId { hi: IMAGE_WRITER, lo: 3 }, .Unit), 1, true)
             let wait_fault = try {
-                frontier_wait(mut f, mut cache, mut owner, mut wave, spec_i, [.Output(lazy_key)], 0)?
+                let read_scope = blood.store_v2.Session.ReadScope.new()
+                defer blood.store_v2.Session.ReadScope.close(move read_scope)
+                frontier_wait(mut f, mut cache, mut owner, mut read_scope, mut wave, spec_i, [.Output(lazy_key)], 0)?
                 false
             } catch {
                 QueryFault.Cache(.Missing) => true
@@ -912,7 +919,7 @@ test "link pre-admission: compact_memo keeps lifted Binding and Present Output h
         let retain_wave = Wave { selection: true, domains: request.domains, parameters: Map.new() }
         retain_wave.computed.insert(cert_inst, [cert_calls_out])
         retain_wave.computed.insert(plain_inst, [plain_calls_out])
-        retain_operands(mut cache, retain_wave, .None, mut memo, entry.key.reads)?
+        retain_operands_unsaved(mut cache, retain_wave, .None, mut memo, entry.key.reads)?
         assert memo.operands.len() == 2
 
         // Keeping exact ordinals for `.Link` must not overwrite `obs` high-read slots for peers.

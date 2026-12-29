@@ -228,6 +228,27 @@ pub fn link_cc_is_clang(cc_path: str) -> bool {
         || (std.os.target() is .FreeBsd && clang_major(base) is .Some(_))
 }
 
+/// Whether `cc_path` names a C++-mode compiler driver: matches any basename stem (after stripping
+/// Windows `.exe`/`.com`) containing `++` at the end or immediately followed by an ASCII digit,
+/// `-`, or `.` (covering `clang++`, `c++`, `g++`, `<triple>-`-prefixed and attached-version aliases
+/// such as `arm64-apple-darwin-clang++21`, `clang-g++21`, `g++14`, and `clang++-mp-18`, while
+/// excluding tools such as `c++filt` and `g++filt`).
+pub fn link_cc_is_cxx(cc_path: str) -> bool {
+    let base = win_native_basename_stem(cc_path)
+    let n = base.len()
+    let i: u64 = 0u64
+    while i + 1u64 < n {
+        if base.byte(i) == '+' && base.byte(i + 1u64) == '+' {
+            let after = i + 2u64
+            if after == n { return true }
+            let c = base.byte(after)
+            if c == '-' || c == '.' || std.text.is_ascii_digit(c) { return true }
+        }
+        i += 1u64
+    }
+    false
+}
+
 /// Resolve a bare `BLOOD_CC` name on Windows in the same order as the compiler identity probe
 /// (`path_env` first, then `extra_dirs`). Explicit paths (with a separator or drive prefix),
 /// empty strings, and unresolved names stay unchanged so explicit paths remain authoritative
@@ -567,7 +588,7 @@ pub fn cc_scrubbed_env() -> Vec<str> needs { std.os.Libc } {
 
 /// Whether `cc_path` is a bare default Clang spelling: empty, `clang`, `clang.exe`, or `/usr/bin/clang`.
 priv fn cc_is_bare_default(cc_path: str) -> bool {
-    cc_path == "" || cc_path == "clang" || ascii_eq_ignore_case(cc_path, "clang.exe") || cc_path == "/usr/bin/clang"
+    cc_path == "" || cc_path == "clang" || std.text.eq_ignore_ascii_case(cc_path, "clang.exe") || cc_path == "/usr/bin/clang"
 }
 
 /// Resolve `cc_path` for `target`: honors `BLOOD_CC` and explicit paths (resolving bare
@@ -577,7 +598,7 @@ priv fn cc_is_bare_default(cc_path: str) -> bool {
 pub fn cc_resolve_for_target(cc_path: str, target: Target) -> str needs { std.os.Libc } {
     let ov = env_text("BLOOD_CC")
     if ov != "" {
-        if ascii_eq_ignore_case(cc_path, ov) { return cc_resolve_override(cc_path) }
+        if std.text.eq_ignore_ascii_case(cc_path, ov) { return cc_resolve_override(cc_path) }
         return cc_path.clone()
     }
     let is_wasm = target.obj_format() is compiler.ObjFormat.Wasm
@@ -1694,7 +1715,7 @@ priv fn run_tool_version(exe: str) -> Option<std.sys.Output> needs { std.os.Libc
     run_tool_version_with_timeout(exe, CLANG_PROBE_TIMEOUT_NS)
 }
 
-/// Probe `<cc_prog> --version` ONLY on error paths to report Clang < 16 with its actual major version.
+/// Probe `<cc_prog> --version` for its major version (error diagnostics and earlier plain `clang` on Linux `PATH`).
 pub fn probe_clang_major(cc_prog: str) -> Option<u64> needs { std.os.Libc } {
     if !link_cc_is_clang(cc_prog) { return .None }
     let .Some(out) = run_tool_version(cc_prog) else { return .None }

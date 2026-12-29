@@ -857,25 +857,6 @@ pub fn pkg_cached_status(cache: str, hash: str) -> PkgCacheEntry needs { std.os.
     pkg_cached_status_at("$cache/${hash[7..hash.len()]}", hash)?
 }
 
-/// Puts directory `a` at `b` and what stood at `b` at `a`: atomically where the host can. FreeBSD
-/// has no exchange, so there `b` steps aside to `$a.displaced` first and is put back if `a` cannot
-/// take its place; `b` is missing for that moment, and an interrupted swap leaves both trees whole.
-priv fn pkg_swap_trees(a: str, b: str) needs { std.os.Libc } fails { std.os.Errno } {
-    if !(std.os.target() is .FreeBsd) {
-        std.os.exchange(a, b)?
-        return
-    }
-    let aside = "$a.displaced"
-    std.os.rename(b, aside)?
-    try { std.os.rename(a, b)? } catch {
-        std.os.Errno { code } => {
-            std.os.rename(aside, b)?
-            fail std.os.Errno { code }
-        }
-    }
-    std.os.rename(aside, a)?
-}
-
 priv const PKG_SEAL_MAX_DEPTH: u64 = 64u64
 priv const PKG_SEAL_DIR_MODE: u32 = 0o700
 priv const PKG_SEAL_FILE_MODE: u32 = 0o400

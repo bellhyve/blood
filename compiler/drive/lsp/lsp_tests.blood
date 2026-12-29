@@ -362,7 +362,7 @@ test "lsp_backend: symlinked root preserves client URI and UTF-16/UTF-8 non-ASCI
         assert p16.character == 10u32 && p8.character == 13u32
 
         lt_put("$real_root/src/utf.blood", "$line_text\nsecond line\n")?
-        let cache: Map<str, (str, blood.lsp.LineIndex)> = Map.new()
+        let cache: Map<str, Option<(str, blood.lsp.LineIndex)>> = Map.new()
         let wd_col = ws.Diagnostic {
             code: "E0",
             stage: .Check,
@@ -2335,7 +2335,7 @@ test "lsp_backend: normalized URI aliases, dangling final symlink rejection, and
         let _ = lsp_backend_handle(mut be, .DidClose { uri: enc_uri })
 
         // 2. Final dangling symlink directly inside pkg_a/src (where package membership alone cannot
-        // exclude it) is rejected cleanly and never leaks `leaked_link` into defs, symbols, or diags.
+        // exclude it) is rejected with a discovery diagnostic and never leaks `leaked_link` into defs, symbols, or diags.
         let main_uri = blood.lsp.path_to_uri("$ws/pkg_a/src/main.blood")?
         let _ = lsp_backend_handle(mut be, .DidOpen { doc: lt_doc(main_uri.clone(), 1i64, main_src) })
         assert be.has_indexed
@@ -2343,13 +2343,9 @@ test "lsp_backend: normalized URI aliases, dangling final symlink rejection, and
         std.sys.Fs.symlink("$outside/missing_target.blood", dangling_path)?
         let dangling_uri = blood.lsp.path_to_uri(dangling_path)?
         let r_dang = lsp_backend_handle(mut be, .DidOpen { doc: lt_doc(dangling_uri.clone(), 1i64, "namespace pkg_a\npub fn leaked_link() -> u8 { \"wrong\" }\n") })
-        match r_dang {
-            .None => ()
-            .Diagnostics { batch, .. } => for p in batch {
-                if p.uri == dangling_uri { assert p.diagnostics.len() == 0u64 }
-            }
-            _ => assert false
-        }
+        let .Some((_, dang_diags)) = lt_diags_for(r_dang, dangling_uri) else { assert false; return }
+        assert dang_diags.len() == 1 && dang_diags[0].code == .Some("manifest_refused")
+        assert dang_diags[0].message.contains("symbolic link") && !dang_diags[0].message.contains("leaked_link")
         for d in be.defs { assert d.name != "leaked_link" }
         assert !be.defs_by_path.contains_str("pkg_a/src/dangling_final.blood")
         match lsp_backend_handle(mut be, .WorkspaceSymbols { id: id_rpc.clone(), query: "leaked_link", docs: [], token: 9u64 }) {
@@ -5118,5 +5114,393 @@ pub fn other() {}
             lt_def_at(mut be, main_uri, 1, src, plain_call),
             main_uri, src, plain_def, 5,
         )
+    }
+}
+
+test "lsp_backend: trait impl symbol labels, workspace ranking, and stale open outline" {
+    if std.os.target() is .Windows | .Wasm { return }
+    provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
+        let dir = std.os.temp_dir(sse_tmp(), "lsp-sym-rank-outline")?
+        defer { std.os.remove_all(dir) ?? () }
+        let root = "$dir/probe"
+        std.os.mkdir_all(root)?
+        lt_put("$root/package.blood", "Package { name: \"probe\" }\n")?
+        let a_v1 = """
+            namespace probe
+            pub trait Show { fn show(x: Self) -> u64 }
+            pub struct Line { pub n: u64 }
+            impl Show for Line { fn show(x: Self) -> u64 { x.n } }
+            pub trait Hide {}
+            priv impl Hide for Line {}
+            """
+        let b_v1 = "pub fn first() -> u64 { 1 }\npub fn second() -> u64 { 2 }\n"
+        let many = std.text.with_capacity(6400)
+        many.push("namespace probe\n")
+        for i in 0..205 {
+            let pad = if i < 10 { "00$i" } else if i < 100 { "0$i" } else { "$i" }
+            many.push("pub fn a_${pad}_needle() -> u64 { 0 }\n")
+        }
+        many.push("pub struct Z {}\npub fn Z.needle() -> u64 { 1 }\n")
+        many.push("pub fn needle() -> u64 { 1 }\npub fn needle_more() -> u64 { 2 }\n")
+        lt_put("$root/a.blood", a_v1)?
+        lt_put("$root/b.blood", b_v1)?
+        lt_put("$root/many.blood", many)?
+        let a_uri = blood.lsp.path_to_uri("$root/a.blood")?
+        let b_uri = blood.lsp.path_to_uri("$root/b.blood")?
+        let m_uri = blood.lsp.path_to_uri("$root/many.blood")?
+        let be = lsp_backend_new(LspBackendConfig { identity: k2r_identity()? })
+        defer lsp_backend_close(mut be)
+        let id = blood.lsp.RpcId.Int { value: 1 }
+        let root_uri = blood.lsp.path_to_uri(root)?
+        let _ = lsp_backend_handle(
+            mut be, .Initialize { root_uri: .Some(root_uri), root_path: .None, encoding: .Utf8 },
+        )
+        let _ = lsp_backend_handle(mut be, .DidOpen { doc: lt_doc(a_uri.clone(), 1, a_v1.clone()) })
+
+        // #9036: trait impls show readable headers with Interface kind, never `_for_`.
+        let a_syms = lt_doc_syms(mut be, a_uri, 1, a_v1)
+        assert !lt_sym_has(a_syms, "_for_")
+        let iface = blood.lsp.SYMBOL_INTERFACE
+        let has_show = a_syms.any { s =>
+            s.name == "impl Show for probe.Line" && s.kind == iface && s.detail is .None
+        }
+        let hide_det = Option.Some("priv impl Hide for probe.Line")
+        let has_hide = a_syms.any { s =>
+            s.name == "impl Hide for probe.Line" && s.kind == iface && s.detail == hide_det
+        }
+        assert has_show
+        assert has_hide
+        let .WorkspaceSymbols { result: ws_impl, .. } = lsp_backend_handle(
+            mut be, .WorkspaceSymbols { id: id.clone(), query: "Show for", docs: [], token: 2 },
+        ) else { assert false; return }
+        assert ws_impl.len() == 1
+        assert ws_impl[0].name == "impl Show for probe.Line"
+        assert ws_impl[0].kind == iface
+        let .WorkspaceSymbols { result: ws_raw, .. } = lsp_backend_handle(
+            mut be, .WorkspaceSymbols { id: id.clone(), query: "_for_", docs: [], token: 3 },
+        ) else { assert false; return }
+        assert ws_raw.is_empty()
+        let stub = be.defs[0].clone()
+        stub.tag = "impl"
+        stub.display = "probe.Show_for_Line"
+        stub.sig = "impl probe.Show_for_Line"
+        assert lsp_impl_symbol(stub) == .Some(("impl", .None))
+        stub.sig = ""
+        assert lsp_impl_symbol(stub) == .Some(("impl", .None))
+
+        // #9119: exact, companion-method, and prefix matches survive the 200-entry cap.
+        let .WorkspaceSymbols { result: ws_n, .. } = lsp_backend_handle(
+            mut be, .WorkspaceSymbols { id: id.clone(), query: "needle", docs: [], token: 4 },
+        ) else { assert false; return }
+        assert ws_n.len() == blood.lsp.WORKSPACE_SYMBOL_CAP
+        assert ws_n[0].name == "probe.Z.needle"
+        assert ws_n[1].name == "probe.needle"
+        assert ws_n[2].name == "probe.needle_more"
+        assert ws_n[3].name == "probe.a_000_needle"
+
+        // #9185: break a.blood, then open, edit, and save b.blood; outline shifts to live lines.
+        let _ = lsp_backend_handle(mut be, .DidChange { doc: lt_doc(a_uri.clone(), 2, ")\n") })
+        let _ = lsp_backend_handle(mut be, .DidOpen { doc: lt_doc(b_uri.clone(), 1, b_v1.clone()) })
+        let b_v2 = "\n\n\n$b_v1"
+        let b_d2 = lt_doc(b_uri.clone(), 2, b_v2.clone())
+        let _ = lsp_backend_handle(mut be, .DidChange { doc: b_d2 })
+        lt_put("$root/b.blood", b_v2)?
+        let _ = lsp_backend_handle(mut be, .DidSave { uri: b_uri.clone() })
+        let b_syms = lt_doc_syms(mut be, b_uri, 2, b_v2)
+        assert b_syms.len() == 2
+        assert b_syms[0].name == "first"
+        assert b_syms[0].range.start.line == 3
+        assert b_syms[0].selection_range.start.character == 7
+        assert b_syms[0].selection_range.end.character == 12
+        assert b_syms[1].range.start.line == 4
+        // Shared baseline also remaps workspace/symbol spans via lsp_with_file_text_range.
+        let .WorkspaceSymbols { result: ws_b, .. } = lsp_backend_handle(
+            mut be, .WorkspaceSymbols { id: id.clone(), query: "first", docs: [], token: 5 },
+        ) else { assert false; return }
+        assert ws_b.len() == 1
+        assert ws_b[0].location.uri == b_uri
+        assert ws_b[0].location.range.start.line == 3
+        assert ws_b[0].location.range.start.character == 7
+        assert ws_b[0].location.range.end.character == 12
+        // Closing b.blood after edit+save while a.blood is broken retains open_base_text for
+        // reopening, but suppresses stale closed-file line-0 coordinates against changed disk.
+        let _ = lsp_backend_handle(mut be, .DidClose { uri: b_uri.clone() })
+        assert be.open_base_text.contains("b.blood")
+        let .WorkspaceSymbols { result: ws_closed, .. } = lsp_backend_handle(
+            mut be, .WorkspaceSymbols { id: id.clone(), query: "first", docs: [], token: 7 },
+        ) else { assert false; return }
+        assert ws_closed.is_empty()
+        // Reopening via a percent-encoded URI still remaps against the retained baseline.
+        let pct_uri = "${blood.lsp.path_to_uri(root)?}/%62.blood"
+        let pct_d1 = lt_doc(pct_uri.clone(), 1, b_v2.clone())
+        let _ = lsp_backend_handle(mut be, .DidOpen { doc: pct_d1 })
+        let .WorkspaceSymbols { result: ws_pct, .. } = lsp_backend_handle(
+            mut be, .WorkspaceSymbols { id: id.clone(), query: "first", docs: [], token: 8 },
+        ) else { assert false; return }
+        assert ws_pct.len() == 1
+        assert ws_pct[0].location.uri == pct_uri
+        assert ws_pct[0].location.range.start.line == 3
+        let _ = lsp_backend_handle(mut be, .DidClose { uri: pct_uri })
+        // Opening via a symlink URI while a.blood is broken records the baseline and remaps edits.
+        be.open_base_text.clear()
+        let alias = "$dir/alias_b.blood"
+        std.sys.Fs.symlink("$root/b.blood", alias)?
+        let alias_uri = blood.lsp.path_to_uri(alias)?
+        let alias_d1 = lt_doc(alias_uri.clone(), 1, b_v1.clone())
+        let _ = lsp_backend_handle(mut be, .DidOpen { doc: alias_d1 })
+        let alias_d2 = lt_doc(alias_uri.clone(), 2, b_v2.clone())
+        let _ = lsp_backend_handle(mut be, .DidChange { doc: alias_d2 })
+        let .WorkspaceSymbols { result: ws_alias, .. } = lsp_backend_handle(
+            mut be, .WorkspaceSymbols { id: id.clone(), query: "first", docs: [], token: 9 },
+        ) else { assert false; return }
+        assert ws_alias.len() == 1
+        assert ws_alias[0].location.uri == alias_uri
+        assert ws_alias[0].location.range.start.line == 3
+        let _ = lsp_backend_handle(mut be, .DidClose { uri: alias_uri })
+        let _ = lsp_backend_handle(mut be, .DidOpen { doc: lt_doc(b_uri.clone(), 2, b_v2.clone()) })
+        // Closed file changed on disk before DidOpen has no verified baseline: suppress stale rows.
+        lt_put("$root/many.blood", "\n$many")?
+        let _ = lsp_backend_handle(mut be, .DidOpen { doc: lt_doc(m_uri.clone(), 1, "\n$many") })
+        assert lt_doc_syms(mut be, m_uri, 1, "\n$many").is_empty()
+        let .WorkspaceSymbols { result: ws_m, .. } = lsp_backend_handle(
+            mut be, .WorkspaceSymbols { id: id.clone(), query: "needle", docs: [], token: 6 },
+        ) else { assert false; return }
+        assert ws_m.is_empty()
+        // Failed baseline lookups are negative-cached per request (no repeat disk read).
+        let neg_cache: Map<str, Option<(str, blood.lsp.LineIndex)>> = Map.new()
+        let neg_uris = lsp_open_uri_by_rel(be)
+        let probe_span = blood.lsp.ByteSpan.new(0, 1)
+        let miss1 = lsp_cached_snapshot_range(be, neg_uris, "many.blood", probe_span, mut neg_cache)
+        assert miss1 is .None
+        assert neg_cache.get_view_str("s:many.blood") is .Some(.None)
+        lt_put("$root/many.blood", many)?
+        let miss2 = lsp_cached_snapshot_range(be, neg_uris, "many.blood", probe_span, mut neg_cache)
+        assert miss2 is .None
+        lt_put("$root/many.blood", "\n$many")?
+
+        // Fixing a.blood re-indexes b.blood into snapshots and clears temporary base text.
+        let ok_doc = lt_doc(a_uri.clone(), 3, "pub fn ok() {}\n")
+        let _ = lsp_backend_handle(mut be, .DidChange { doc: ok_doc })
+        assert be.open_base_text.is_empty()
+        assert be.snapshots.get_cloned(b_uri) is .Some
+        // Close b.blood (indexed with unsaved overlay) while a.blood is broken, then reopen b_v1.
+        let _ = lsp_backend_handle(mut be, .DidChange { doc: lt_doc(b_uri.clone(), 3, "\n$b_v1") })
+        let _ = lsp_backend_handle(mut be, .DidChange { doc: lt_doc(a_uri, 4, ")\n") })
+        // Opening a lower-sorting alias while indexed b_uri stays open switches the winner to it
+        // while still remapping from b_uri's owned indexed snapshot.
+        let pct_win = "${blood.lsp.path_to_uri(root)?}/%62.blood"
+        let pct_wd = lt_doc(pct_win.clone(), 1, b_v2.clone())
+        let _ = lsp_backend_handle(mut be, .DidOpen { doc: pct_wd })
+        assert lt_doc_syms(mut be, b_uri, 3, "\n$b_v1").is_empty()
+        let win_syms = lt_doc_syms(mut be, pct_win, 1, b_v2)
+        assert win_syms.len() == 2
+        assert win_syms[0].range.start.line == 3
+        let .WorkspaceSymbols { result: ws_win, .. } = lsp_backend_handle(
+            mut be, .WorkspaceSymbols { id: id.clone(), query: "first", docs: [], token: 10 },
+        ) else { assert false; return }
+        assert ws_win.len() == 1
+        assert ws_win[0].location.uri == pct_win
+        assert ws_win[0].location.range.start.line == 3
+        let _ = lsp_backend_handle(mut be, .DidClose { uri: pct_win })
+        let _ = lsp_backend_handle(mut be, .DidClose { uri: b_uri.clone() })
+        let _ = lsp_backend_handle(mut be, .DidOpen { doc: lt_doc(b_uri.clone(), 4, b_v1.clone()) })
+        let b_re = lt_doc_syms(mut be, b_uri, 4, b_v1)
+        assert b_re.len() == 2
+        assert b_re[0].range.start.line == 0
+        assert b_re[1].range.start.line == 1
+        // DidClose rejects unmapped/non-winning URIs and snapshots with a mismatched digest.
+        assert be.open_base_text.contains("b.blood")
+        be.open_base_text.clear()
+        let link = "$root/link.blood"
+        std.sys.Fs.symlink("$root/b.blood", link)?
+        let link_uri = blood.lsp.path_to_uri(link)?
+        let same_doc = lt_doc(link_uri.clone(), 1, "\n$b_v1")
+        be.snapshots.record_doc(same_doc.clone(), blood.lsp.FileIndex.build([]))
+        let _ = lsp_backend_handle(mut be, .DidClose { uri: link_uri.clone() })
+        assert !be.open_base_text.contains("b.blood")
+        be.uri_by_rel.insert("b.blood", b_uri.clone())
+        be.snapshots.record_doc(same_doc, blood.lsp.FileIndex.build([]))
+        let _ = lsp_backend_handle(mut be, .DidClose { uri: link_uri.clone() })
+        assert !be.open_base_text.contains("b.blood")
+        let bad_doc = lt_doc(b_uri.clone(), 5, "pub fn wrong() {}\n")
+        be.snapshots.record_doc(bad_doc, blood.lsp.FileIndex.build([]))
+        let _ = lsp_backend_handle(mut be, .DidClose { uri: b_uri })
+        assert !be.open_base_text.contains("b.blood")
+        // Snapshot lookup requires indexed path ownership (e.g. after a symlink is retargeted).
+        let other_doc = lt_doc(link_uri.clone(), 2, "pub fn other() {}\n")
+        be.snapshots.record_doc(other_doc.clone(), blood.lsp.FileIndex.build([]))
+        be.uri_by_rel.insert("a.blood", link_uri.clone())
+        assert lsp_verified_baseline(be, "b.blood", .Open) is .None
+        let .Some(other_snap) = be.snapshots.get_cloned(link_uri) else { assert false; return }
+        let first_di: Option<u64> = .None
+        for di in be.defs_by_path.get_cloned_str("b.blood") ?? [] {
+            if be.defs[di].name == "first" { first_di = .Some(di) }
+        }
+        let .Some(fdi) = first_di else { assert false; return }
+        be.open_docs.insert(link_uri.clone(), other_doc.clone())
+        let retarget_uris = lsp_open_uri_by_rel(be)
+        assert retarget_uris.get_view_str("b.blood") is .Some(ru) && ru == link_uri
+        let def_cache: Map<str, Option<(str, blood.lsp.LineIndex)>> = Map.new()
+        assert lsp_def_location_for_doc(
+            be, retarget_uris, other_snap, other_doc, be.defs[fdi], mut def_cache,
+        ) is .None
+        lt_put("$root/b.blood", "\n$b_v1")?
+        let .Some((disk_base, _)) = lsp_verified_baseline(be, "b.blood", .Open) else {
+            assert false
+            return
+        }
+        assert disk_base == "\n$b_v1"
+        let live_b = lt_doc(link_uri.clone(), 3, "\n$b_v1")
+        be.open_docs.insert(link_uri.clone(), live_b.clone())
+        let def_cache2: Map<str, Option<(str, blood.lsp.LineIndex)>> = Map.new()
+        let .Some(retarget_loc) = lsp_def_location_for_doc(
+            be, retarget_uris, other_snap, live_b, be.defs[fdi], mut def_cache2,
+        ) else { assert false; return }
+        assert retarget_loc.uri == link_uri
+        assert retarget_loc.range.start.line == 1
+        assert retarget_loc.range.start.character == 7
+        assert retarget_loc.range.end.character == 12
+    }
+}
+
+test "lsp_backend: malformed package.blood publishes manifest diagnostic, clears stale open diagnostics, and clears on repair" {
+    if std.os.target() is .Windows | .Wasm { return }
+    provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
+        let dir = std.os.temp_dir(sse_tmp(), "lsp-bad-manifest")?
+        defer { std.os.remove_all(dir) ?? () }
+        let root = "$dir/app"
+        std.os.mkdir_all(root)?
+        let good_manifest = "Package {\n    name: \"app\"\n    deps: []\n}\n"
+        let bad_manifest = "Package {\n    name: \"app\"\n    deps: [\n}\n"
+        let good_main = "namespace app\npub fn add(x: u64) -> u64 { x + 1 }\npub fn run() -> u64 { add(1) }\n"
+        let bad_main = "namespace app\npub fn add(x: u64) -> u64 { x + 1 }\npub fn run() -> u64 { add(1, 2) }\n"
+        lt_put("$root/package.blood", good_manifest)?
+        lt_put("$root/main.blood", good_main)?
+        let pkg_uri = blood.lsp.path_to_uri("$root/package.blood")?
+        let main_uri = blood.lsp.path_to_uri("$root/main.blood")?
+        let root_uri = blood.lsp.path_to_uri(root)?
+
+        let be = lsp_backend_new(LspBackendConfig { identity: k2r_identity()? })
+        defer lsp_backend_close(mut be)
+        let _ = lsp_backend_handle(mut be, .Initialize { root_uri: .Some(root_uri), root_path: .None, encoding: .Utf16 })
+        let r_open = lsp_backend_handle(mut be, .DidOpen { doc: lt_doc(main_uri.clone(), 1, good_main.clone()) })
+        let .Some((.Some(1), open_diags)) = lt_diags_for(r_open, main_uri) else { assert false; return }
+        assert open_diags.is_empty()
+
+        let r_err = lsp_backend_handle(mut be, .DidChange { doc: lt_doc(main_uri.clone(), 2, bad_main.clone()) })
+        let .Some((.Some(2), err_diags)) = lt_diags_for(r_err, main_uri) else { assert false; return }
+        assert err_diags.len() == 1 && err_diags[0].code == .Some("argument_arity_mismatch")
+
+        // Break package.blood on disk: publish manifest_refused on package.blood and clear stale main.blood.
+        lt_put("$root/package.blood", bad_manifest)?
+        let r_bad = lsp_backend_handle(mut be, .DidChange { doc: lt_doc(main_uri.clone(), 3, "$bad_main\n") })
+        let .Some((.Some(3), cleared_main)) = lt_diags_for(r_bad, main_uri) else { assert false; return }
+        assert cleared_main.is_empty()
+        let .Some((.None, pkg_diags)) = lt_diags_for(r_bad, pkg_uri) else { assert false; return }
+        assert pkg_diags.len() == 1
+        assert pkg_diags[0].code == .Some("manifest_refused")
+        assert pkg_diags[0].severity == .Some(blood.lsp.DIAG_ERROR)
+        assert pkg_diags[0].range.start.line == 0 && pkg_diags[0].range.start.character == 0
+        assert pkg_diags[0].message.contains("unclosed delimiter")
+        let .Diagnostics { active_uris: .Some(bad_active), .. } = r_bad else { assert false; return }
+        assert bad_active.contains_str(main_uri) && bad_active.contains_str(pkg_uri)
+        assert be.has_indexed
+
+        // Repair package.blood and fix main.blood: package.blood drops out of active_uris so Server clears it.
+        lt_put("$root/package.blood", good_manifest)?
+        let r_fix = lsp_backend_handle(mut be, .DidChange { doc: lt_doc(main_uri.clone(), 4, good_main) })
+        let .Some((.Some(4), fixed_main)) = lt_diags_for(r_fix, main_uri) else { assert false; return }
+        assert fixed_main.is_empty()
+        assert lt_diags_for(r_fix, pkg_uri) is .None
+        let .Diagnostics { active_uris: .Some(fix_active), .. } = r_fix else { assert false; return }
+        assert fix_active.contains_str(main_uri) && !fix_active.contains_str(pkg_uri)
+
+        // Unmappable discovery path falls back to the open file instead of dropping the diagnostic.
+        lt_put("$root/workspace.blood", "Workspace { members: [\".blood/pkgs/foo\"] }\n")?
+        let r_unmap = lsp_backend_handle(mut be, .DidSave { uri: main_uri.clone() })
+        let .Some((.Some(4), unmap_diags)) = lt_diags_for(r_unmap, main_uri) else { assert false; return }
+        assert unmap_diags.len() == 1 && unmap_diags[0].code == .Some("manifest_refused")
+        assert unmap_diags[0].message.contains("package cache")
+    }
+}
+
+test "lsp_backend: closed-file baseline and live reads refuse symlinks and non-regular files" {
+    if std.os.target() is .Windows | .Wasm { return }
+    provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess, CheckoutTestFs } {
+        let dir = std.os.temp_dir(sse_tmp(), "lsp-checkout-read")?
+        defer { std.os.remove_all(dir) ?? () }
+        let root = "$dir/app"
+        let outside = "$dir/outside"
+        std.os.mkdir_all("$root/sub")?
+        std.os.mkdir_all("$outside/sub")?
+        let a_src = "namespace app\npub fn entry() -> u64 { 1 }\n"
+        let keep_src = "namespace app\npub fn keep_sym() -> u64 { 2 }\n"
+        let leaf_src = "namespace app\npub fn leaf_sym() -> u64 { 3 }\n"
+        let nested_src = "namespace app\npub fn nested_sym() -> u64 { 4 }\n"
+        let pipe_src = "namespace app\npub fn pipe_sym() -> u64 { 5 }\n"
+        let dir_src = "namespace app\npub fn dir_sym() -> u64 { 6 }\n"
+        lt_put("$root/package.blood", "Package {\n    name: \"app\"\n    deps: []\n}\n")?
+        lt_put("$root/a.blood", a_src)?
+        lt_put("$root/keep.blood", keep_src)?
+        lt_put("$root/leaf.blood", leaf_src)?
+        lt_put("$root/sub/nested.blood", nested_src)?
+        lt_put("$root/pipe.blood", pipe_src)?
+        lt_put("$root/dirf.blood", dir_src)?
+        // Identical bytes outside the workspace ensure symlink refusal does not rely on the digest.
+        lt_put("$outside/leaf.blood", leaf_src)?
+        lt_put("$outside/sub/nested.blood", nested_src)?
+
+        let root_uri = blood.lsp.path_to_uri(root)?
+        let a_uri = blood.lsp.path_to_uri("$root/a.blood")?
+        let be = lsp_backend_new(LspBackendConfig { identity: k2r_identity()? })
+        defer lsp_backend_close(mut be)
+        let _ = lsp_backend_handle(
+            mut be,
+            .Initialize { root_uri: .Some(root_uri), root_path: .None, encoding: .Utf16 },
+        )
+        let _ = lsp_backend_handle(mut be, .DidOpen { doc: lt_doc(a_uri.clone(), 1, a_src) })
+        assert be.has_indexed
+        // Keep the index stale while the other indexed files remain closed.
+        let _ = lsp_backend_handle(mut be, .DidChange { doc: lt_doc(a_uri, 2, ")\n") })
+
+        std.sys.Fs.remove("$root/leaf.blood")?
+        std.sys.Fs.symlink("$outside/leaf.blood", "$root/leaf.blood")?
+        std.sys.Fs.remove_tree("$root/sub")?
+        std.sys.Fs.symlink("$outside/sub", "$root/sub")?
+        std.sys.Fs.remove("$root/pipe.blood")?
+        let _ = CheckoutTestFs.mkfifo("$root/pipe.blood", 384u32)?
+        std.sys.Fs.remove("$root/dirf.blood")?
+        std.os.mkdir_all("$root/dirf.blood")?
+
+        let id = blood.lsp.RpcId.Int { value: 1 }
+        let .WorkspaceSymbols { result: kept, .. } = lsp_backend_handle(
+            mut be, .WorkspaceSymbols { id: id.clone(), query: "keep_sym", docs: [], token: 1 },
+        ) else { assert false; return }
+        assert kept.len() == 1 && kept[0].name == "app.keep_sym"
+        let tok: u64 = 2
+        for q in ["leaf_sym", "nested_sym", "pipe_sym", "dir_sym"] {
+            let .WorkspaceSymbols { result, .. } = lsp_backend_handle(
+                mut be, .WorkspaceSymbols { id: id.clone(), query: q.clone(), docs: [], token: tok },
+            ) else { assert false; return }
+            assert result.is_empty()
+            tok += 1
+        }
+
+        // Both the verified baseline helper and the live disk fallback share the same reader.
+        assert lsp_verified_disk_text(be, "keep.blood") == .Some(keep_src)
+        assert lsp_read_checkout_text("", "keep.blood") is .None
+        let uris = lsp_open_uri_by_rel(be)
+        let live_cache: Map<str, Option<(str, blood.lsp.LineIndex)>> = Map.new()
+        let probe = blood.lsp.ByteSpan.new(0, 1)
+        assert lsp_with_file_text_range(be, uris, "keep.blood", mut live_cache, .Live) { t, ix =>
+            probe.to_range(ix, t, .Utf16)
+        } is .Some
+        for rel in ["leaf.blood", "sub/nested.blood", "pipe.blood", "dirf.blood", "../outside/leaf.blood"] {
+            assert lsp_verified_disk_text(be, rel) is .None
+            assert lsp_with_file_text_range(be, uris, rel, mut live_cache, .Live) { t, ix =>
+                probe.to_range(ix, t, .Utf16)
+            } is .None
+            assert live_cache.get_view_str("l:$rel") is .Some(.None)
+        }
     }
 }

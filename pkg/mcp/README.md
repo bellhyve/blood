@@ -15,7 +15,8 @@ mutable local state, and `std.mem.Arena`.
   - *Modern era (`2026-07-28`, `Version.Era.Modern`):* stateless and handshake-free. Every request
     carries `params._meta["io.modelcontextprotocol/protocolVersion"]` and required
     `params._meta["io.modelcontextprotocol/clientCapabilities"]` (plus optional `clientInfo` and
-    `logLevel`, surfaced on `RequestMetadata`). Discovery uses `server/discover`; removed methods
+    `logLevel`, surfaced on `RequestMetadata` alongside `client_capabilities` and verbatim compact
+    `raw`). Discovery uses `server/discover`; removed methods
     (`initialize`, `ping`, `logging/setLevel`) return `-32601`. Unknown or handshake-era versions
     sent in `_meta` return `ERROR_UNSUPPORTED_PROTOCOL_VERSION` (`-32022`) with
     `data: {"supported":[...],"requested":"..."}` (newest to oldest).
@@ -32,15 +33,19 @@ mutable local state, and `std.mem.Arena`.
   and `_meta["io.modelcontextprotocol/serverInfo"]`. `CacheableResult` methods (`server/discover`,
   `tools/list`, `resources/list`, `resources/templates/list`, `resources/read`, `prompts/list`)
   also include `ttlMs` and `cacheScope` configured session-wide via `Session.Config.cache`
-  (`CachePolicy` and `CachePolicy.Scope`, defaulting to `ttl: .None` / `"ttlMs":0` and `.Private`).
-  Negative durations fail `Session.new` with `Error.Kind.InvalidConfig`; sub-millisecond durations
+  (`CachePolicy` and `CachePolicy.Scope`, defaulting to `ttl: .None` / `"ttlMs":0` and `.Private`),
+  or overridden for one `resources/read` reply via `Session.reply_resource_contents`'s optional
+  `cache` parameter. Negative durations fail `Session.new` and `Session.reply_resource_contents`
+  with `Error.Kind.InvalidConfig` (leaving the call pending on reply); sub-millisecond durations
   truncate toward zero. Because this setting covers dynamic `resources/read` contents as well as
   discovery and lists, set `.Public` only when no cacheable response is user-specific (it allows
   shared caches to reuse responses across authorization contexts). `tools/call` and `prompts/get`
   are uncached.
 - **Primitives:** tools (`inputSchema`, `outputSchema`, `structuredContent`, `Tool.Annotations`,
-  `isError`), resources (static or dynamic), static URI templates, prompts (static or dynamic, with
-  `Vec<(str, str)>` arguments to avoid unseeded map HashDoS), and cursor-based `Page<T>`. On modern
+  `isError`, `_meta` on `Tool` and `Tool.Result`), resources (static or dynamic, with per-item
+  `_meta` on `Resource.Contents` including embedded `Content.Resource`), static URI templates,
+  prompts (static or dynamic, with `Vec<(str, str)>` arguments to avoid unseeded map HashDoS), and
+  cursor-based `Page<T>` (static `*/list` requests reject any `cursor` with `-32602`). On modern
   `resources/read` calls, `ERROR_RESOURCE_NOT_FOUND` (`-32002`) is translated automatically to
   `-32602` (`jsonrpc.ERR_INVALID_PARAMS`) per SEP-2164 while preserving `message` and `data`.
 - **Notifications & hooks:** inbound `notifications/cancelled` (with bounded FIFO
@@ -59,7 +64,7 @@ mutable local state, and `std.mem.Arena`.
 - **Framing & safety:** `id: null` and JSON-RPC batches are rejected with `-32600` (malformed
   batches such as `[1, bad` return `-32700`). Invalid UTF-8 and lone UTF-16 surrogates return
   `-32700`. Error responses with an unreadable `id` omit `"id"` once `2025-11-25` is negotiated or
-  a modern `_meta["io.modelcontextprotocol/protocolVersion"]` string has been seen (and emit
+  any `_meta["io.modelcontextprotocol/protocolVersion"]` string has been seen (and emit
   `"id":null` otherwise, such as while `Uninitialized` or on `2025-06-18`). `Schema` and
   `JsonObject` are sealed, validated, and compacted with no `\r` or `\n` while preserving exact
   number lexemes. `Schema` validates strict JSON syntax (UTF-8, no lone surrogates) and top-level
@@ -76,6 +81,14 @@ mutable local state, and `std.mem.Arena`.
 stdout pipe yields `StopReason.BrokenPipe` instead of terminating the process with `SIGPIPE` on
 POSIX. Callers do not need `std.sys.Process` or `ignore_sigpipe()`. `Runner` never writes to
 stderr.
+
+To send unsolicited notifications while waiting for stdin without widening `caps: [.Stdio]`, create
+a bounded `mcp.stdio.Inbox`, bind `let sink = inbox.sink()`, move `sink` into a caller-spawned
+thread that calls `mcp.stdio.pump_stdin(sink)` and then `std.sync.Sink.release(move sink)`, drive
+`runner.next_from(mut session, inbox)`, and call `Waker.wake()` from notifier threads (wakes
+coalesce and are not dropped when the inbox is full). Note that `read_in_max` blocks and retries
+`EINTR` and `std.sys.Thread` has no `detach`, so joining the reader thread waits for stdin EOF if
+the client keeps stdin open.
 
 ## Minimal stdio example
 

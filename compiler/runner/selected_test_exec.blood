@@ -482,23 +482,37 @@ pub fn selected_test_binary(mut disk: blood.drive_core.Disk, move prog: blood.qu
     let _ = blood.emit.link_native_test_package(link, native, dir, cc_path, cc, mut disk, t.name)?
 }
 
-/// Formats the bounded, terminal-safe detail for a timed-out native test case.
-/// Strips internal test-output markers once via [[strip_expect_markers]] before escaping so raw
-/// `0x1e`/`0x1f` expect records are dropped rather than rendered as `\x1e`/`\x1f` or counted
-/// against the cap. Returns `"case timed out after <limit_ms> ms"` when the result is empty or
-/// ASCII-whitespace-only; otherwise trims trailing ASCII whitespace and appends it escaped and
-/// bounded via [[blood.format_fail_msg]] (`blood.FAIL_MSG_MAX_OUT_BYTES` plus truncation suffix).
-pub fn format_timeout_detail(limit_ms: u64, stderr: str) -> str {
-    let head = "case timed out after $limit_ms ms"
-    if has_expect_marker(stderr) {
-        let stripped = strip_expect_markers(stderr)
+/// Strips internal test-output markers once, trims trailing ASCII whitespace, and escapes/bounds
+/// one timed-out child stream via [[blood.format_fail_msg]]. Returns `""` when empty.
+priv fn format_timeout_stream(stream: str) -> str {
+    if has_expect_marker(stream) {
+        let stripped = strip_expect_markers(stream)
         let trimmed = stripped.trim_end_view()
-        if trimmed.len() == 0 { return head }
-        return "$head\n${blood.format_fail_msg(trimmed)}"
+        if trimmed.len() == 0 { return "" }
+        return blood.format_fail_msg(trimmed)
     }
-    let trimmed = stderr.trim_end_view()
-    if trimmed.len() == 0 { return head }
-    "$head\n${blood.format_fail_msg(trimmed)}"
+    let trimmed = stream.trim_end_view()
+    if trimmed.len() == 0 { return "" }
+    blood.format_fail_msg(trimmed)
+}
+
+/// Formats the bounded, terminal-safe detail for a timed-out native test case.
+/// Processes `stdout` and `stderr` independently: strips internal test-output markers once via
+/// [[strip_expect_markers]] before escaping so raw `0x1e`/`0x1f` expect records are dropped rather
+/// than rendered as `\x1e`/`\x1f`, counted against the cap, or matched across the stream boundary;
+/// trims trailing ASCII whitespace; and escapes and bounds each non-empty stream via
+/// [[blood.format_fail_msg]] (`blood.FAIL_MSG_MAX_OUT_BYTES` plus truncation suffix per stream, so
+/// a large `stdout` cannot drop `stderr`). Returns `"case timed out after <limit_ms> ms"` when
+/// both streams are empty or ASCII-whitespace-only; otherwise appends the non-empty formatted
+/// streams joined by `"\n"` (`stdout` first).
+pub fn format_timeout_detail(limit_ms: u64, stdout: str, stderr: str) -> str {
+    let head = "case timed out after $limit_ms ms"
+    let out = format_timeout_stream(stdout)
+    let err = format_timeout_stream(stderr)
+    if out.len() == 0 && err.len() == 0 { return head }
+    if out.len() == 0 { return "$head\n$err" }
+    if err.len() == 0 { return "$head\n$out" }
+    "$head\n$out\n$err"
 }
 
 /// Prefix emitted by `guard_warn_once` in `std/rt/guard.blood` on allocator fallback.
@@ -560,6 +574,21 @@ pub fn TestObservation.append_guard_warnings(mut out: TestObservation, stderr: s
     }
 }
 
+priv fn push_child_output(mut out: TestObservation, row: std.sys.Output) {
+    out.stdout.push(row.stdout)
+    out.stderr.push(row.stderr)
+}
+
+priv fn push_pass_output(
+    mut out: TestObservation,
+    row: std.sys.Output,
+    p: TestPolicy,
+    guard: GuardMode,
+) {
+    if p.output { push_child_output(mut out, row) }
+    else { out.append_guard_warnings(row.stderr, guard) }
+}
+
 priv fn observe_child(mut out: TestObservation, t: SelectedTest, seed: u64, result: blood.drive_core.TestOutcome, row: std.sys.Output, output: bool, guard: GuardMode, sanitizer: compiler.Sanitizer, case_limit: u64 = 1) {
     match result {
         .Pass { stdout, stderr, .. } => {
@@ -571,7 +600,7 @@ priv fn observe_child(mut out: TestObservation, t: SelectedTest, seed: u64, resu
             if case_index < case_limit {
                 out.stop = .Skipped
                 out.detail = reason.clone()
-                if output { out.stdout.push(row.stdout); out.stderr.push(row.stderr) }
+                if output { push_child_output(mut out, row) }
                 else { out.append_guard_warnings(row.stderr, guard) }
                 return
             }
@@ -579,7 +608,10 @@ priv fn observe_child(mut out: TestObservation, t: SelectedTest, seed: u64, resu
             out.detail = skip_case_index_detail(case_index, case_limit)
         }
         .Refused { .. } => { out.stop = .Gap; out.detail = "native test did not start"; return }
-        .Timeout { limit_ms, .. } => { out.stop = .Timeout; out.detail = format_timeout_detail(limit_ms, row.stderr) }
+        .Timeout { limit_ms, .. } => {
+            out.stop = .Timeout
+            out.detail = format_timeout_detail(limit_ms, row.stdout, row.stderr)
+        }
         .Fail { message, exit_code, expect_frame, .. } => {
             out.stop = .Failed
             if message == "" {
@@ -594,10 +626,7 @@ priv fn observe_child(mut out: TestObservation, t: SelectedTest, seed: u64, resu
     }
     // The detail above is a bounded summary. A caller that asked for output gets the
     // child's own streams too: a truncated diagnostic must never be the only evidence.
-    if output {
-        out.stdout.push(row.stdout)
-        out.stderr.push(row.stderr)
-    }
+    if output { push_child_output(mut out, row) }
     observed_failure(mut out, t, seed, guard, sanitizer)
 }
 
@@ -778,36 +807,11 @@ priv fn prop_trial_seed(seed: u64, zero_probe: u64, trial: u64) -> u64 {
 /// against the child invocation parameters and `nonce`. Returns `.None` on
 /// any I/O error, malformed record, or inconsistent counter.
 priv fn read_prop_slot(path: str, nonce: u64, seed: u64, target_accepted: u64, max_attempts: u64, zero_probe: u64) -> Option<std.rt.PropSlot> needs { std.os.Libc } {
-    let flags: i32 = std.os.O_RDONLY | std.os.O_NONBLOCK | std.os.o_nofollow()
-    let fd: std.os.Fd = try { std.os.open(path, flags, 0u32)? } catch {
-        std.os.Errno { .. } => return .None
-    }
-    let st: std.sys.CStat = try { fd.fstat()? } catch {
-        std.os.Errno { .. } => {
-            std.os.close_quiet(move fd)
-            return .None
-        }
-    }
-    let held = std.sys.stat_meta(st)
-    if !(held.kind is .File) {
-        std.os.close_quiet(move fd)
-        return .None
-    }
-    let buf: [u8; 65] = [0u8; 65]
-    let total: u64 = 0u64
-    let failed = false
-    while total < 65u64 {
-        let n: u64 = try { fd.read(mut buf[total..65u64])? } catch {
-            std.os.Errno { .. } => { failed = true; 0u64 }
-        }
-        if n == 0u64 { break }
-        total += n
-    }
-    std.os.close_quiet(move fd)
-    if failed || total != std.rt.PROP_SLOT_BYTES { return .None }
-    let slot = try { std.rt.PropSlot.decode(buf[0..64])? } catch {
-        std.Malformed { .. } => return .None
-    }
+    let raw = provide { std.sys.SystemFs } {
+        (try std.sys.Fs.read_regular_bounded_nofollow(path, std.rt.PROP_SLOT_BYTES)).ok()
+    } ?? return .None
+    if raw.len() != std.rt.PROP_SLOT_BYTES { return .None }
+    let slot = (try std.rt.PropSlot.decode(raw.view_of())).ok() ?? return .None
     if slot.nonce != nonce { return .None }
     // Live native campaigns never set strict-replay `exact` or a `fails` `error_tag` yet.
     if slot.exact || slot.error_tag != 0 { return .None }
@@ -930,6 +934,20 @@ priv fn finish_native_prop_zero_probe(mut out: TestObservation, t: SelectedTest,
     out.rerun = if out.stop is .Timeout { format_timeout_rerun_flag(cmd, t.name, t.limit_ms) } else { cmd }
 }
 
+priv fn finish_prop_gap(
+    move out: TestObservation,
+    ran: u64,
+    move detail: str,
+    row: std.sys.Output,
+    p: TestPolicy,
+) -> TestObservation {
+    out.stop = .Gap
+    out.ran = ran
+    out.detail = detail
+    if p.output { push_child_output(mut out, row) }
+    out
+}
+
 priv fn run_native_prop(
     move out: TestObservation,
     t: SelectedTest,
@@ -993,12 +1011,7 @@ priv fn run_native_prop(
         if res is .Pass {
             if slot is .Some(s) {
                 if s.kind is .Done {
-                    if p.output {
-                        out.stdout.push(row.stdout)
-                        out.stderr.push(row.stderr)
-                    } else {
-                        out.append_guard_warnings(row.stderr, guard)
-                    }
+                    push_pass_output(mut out, row, p, guard)
                     total_trial += s.trial
                     total_accepted += s.accepted
                     total_rejected += s.rejected
@@ -1008,10 +1021,7 @@ priv fn run_native_prop(
                     out.stop = .Failed
                     out.ran = total_trial + s.trial + 1u64
                     out.detail = "native property child exited 0 without completing its progress slot (active trial ${total_trial + s.trial})"
-                    if p.output {
-                        out.stdout.push(row.stdout)
-                        out.stderr.push(row.stderr)
-                    }
+                    if p.output { push_child_output(mut out, row) }
                     if s.zero_probe {
                         finish_native_prop_zero_probe(mut out, t, guard, sanitizer)
                     } else {
@@ -1025,42 +1035,22 @@ priv fn run_native_prop(
             out.detail = "native property child exited 0 without a valid Done progress slot"
             out.seed = .None
             out.rerun = native_prop_campaign_rerun(t, p, out.engine, guard, sanitizer)
-            if p.output {
-                out.stdout.push(row.stdout)
-                out.stderr.push(row.stderr)
-            }
+            if p.output { push_child_output(mut out, row) }
             return out
         }
         if is_prop_slot_error(res) {
-            out.stop = .Gap
-            out.ran = total_trial
-            out.detail = "native property child failed to publish its progress slot (${range_outcome_detail(res)})"
-            if p.output {
-                out.stdout.push(row.stdout)
-                out.stderr.push(row.stderr)
-            }
-            return out
+            let why = range_outcome_detail(res)
+            let detail = "native property child failed to publish its progress slot ($why)"
+            return finish_prop_gap(move out, total_trial, move detail, row, p)
         }
         if slot is .Some(s) {
             if s.kind is .Drift {
-                out.ran = total_trial
-                out.stop = .Gap
-                out.detail = "native property child reported drift outside replay"
-                if p.output {
-                    out.stdout.push(row.stdout)
-                    out.stderr.push(row.stderr)
-                }
-                return out
+                let detail = "native property child reported drift outside replay"
+                return finish_prop_gap(move out, total_trial, move detail, row, p)
             }
             if s.kind is .Error {
-                out.ran = total_trial + s.trial
-                out.stop = .Gap
-                out.detail = "native property harness error (${range_outcome_detail(res)})"
-                if p.output {
-                    out.stdout.push(row.stdout)
-                    out.stderr.push(row.stderr)
-                }
-                return out
+                let detail = "native property harness error (${range_outcome_detail(res)})"
+                return finish_prop_gap(move out, total_trial + s.trial, move detail, row, p)
             }
             if s.kind is .Active {
                 let local_trial = s.trial
@@ -1088,15 +1078,8 @@ priv fn run_native_prop(
                                 total_trial += s.trial + ds.trial
                                 total_accepted += s.accepted + ds.accepted
                                 total_rejected += s.rejected + ds.rejected
-                                if p.output {
-                                    out.stdout.push(row.stdout)
-                                    out.stderr.push(row.stderr)
-                                    out.stdout.push(irow.stdout)
-                                    out.stderr.push(irow.stderr)
-                                } else {
-                                    out.append_guard_warnings(row.stderr, guard)
-                                    out.append_guard_warnings(irow.stderr, guard)
-                                }
+                                push_pass_output(mut out, row, p, guard)
+                                push_pass_output(mut out, irow, p, guard)
                                 chunk_cap = chunk_attempts / 2u64
                                 continue
                             }
@@ -1107,10 +1090,7 @@ priv fn run_native_prop(
                             out.detail = "trial $global_trial (seed $fail_seed) failed in batch (${range_outcome_detail(res)}) but $iso_verb when rerun in isolation (non-deterministic or cross-trial state)"
                             out.seed = .Some(fail_seed)
                             out.rerun = native_prop_campaign_rerun(t, p, out.engine, guard, sanitizer)
-                            if p.output {
-                                out.stdout.push(row.stdout)
-                                out.stderr.push(row.stderr)
-                            }
+                            if p.output { push_child_output(mut out, row) }
                             return out
                         }
                         // An isolated rerun that returned Pass without a valid Done slot (even with an Active slot)
@@ -1129,37 +1109,24 @@ priv fn run_native_prop(
                 if fail_zp { finish_native_prop_zero_probe(mut out, t, guard, sanitizer) }
                 return out
             }
-            if s.kind is .Done {
-                out.ran = total_trial + s.trial
-                observe_child(mut out, t, chunk_seed, res, row, p.output, guard, sanitizer)
-                if out.stop is .Skipped {
-                    out.stop = .Failed
-                    out.detail = range_outcome_detail(res)
-                }
-                out.detail = "${out.detail} (after completing progress slot)"
-                out.seed = .None
-                let cmd = native_prop_campaign_rerun(t, p, out.engine, guard, sanitizer)
-                out.rerun = if out.stop is .Timeout { format_timeout_rerun_scoped(cmd, t.name, t.limit_ms) } else { cmd }
-                return out
-            }
         }
-        if res is .Fail { exit_code: 2u32, .. } {
-            out.stop = .Gap
-            out.ran = total_trial
-            out.detail = "native property child exited 2 without writing a progress slot (${range_outcome_detail(res)})"
-            if p.output {
-                out.stdout.push(row.stdout)
-                out.stderr.push(row.stderr)
+        let (ran, note) = if slot is .Some(s) && s.kind is .Done {
+            (total_trial + s.trial, "after completing progress slot")
+        } else {
+            if res is .Fail { exit_code: 2u32, .. } {
+                let why = range_outcome_detail(res)
+                let msg = "native property child exited 2 without writing a progress slot ($why)"
+                return finish_prop_gap(move out, total_trial, move msg, row, p)
             }
-            return out
+            (total_trial, "no progress slot written")
         }
-        out.ran = total_trial
+        out.ran = ran
         observe_child(mut out, t, chunk_seed, res, row, p.output, guard, sanitizer)
         if out.stop is .Skipped {
             out.stop = .Failed
             out.detail = range_outcome_detail(res)
         }
-        out.detail = "${out.detail} (no progress slot written)"
+        out.detail = "${out.detail} ($note)"
         out.seed = .None
         let cmd = native_prop_campaign_rerun(t, p, out.engine, guard, sanitizer)
         out.rerun = if out.stop is .Timeout { format_timeout_rerun_scoped(cmd, t.name, t.limit_ms) } else { cmd }
@@ -1507,14 +1474,6 @@ pub fn validate_selected_test_slot(prog: blood.query.ClosedBundle, t: SelectedTe
     ValidatedCohortIndex.lookup_bundle(index, prog, t)
 }
 
-/// Validate `t` against a canonical sorted `LinkInputs` (singleton or cohort batch) and return
-/// its exact dispatch slot matching `finish_closed_program`'s `close_sort_lineages` order.
-pub fn validate_selected_test_link(link: blood.query.LinkInputs, t: SelectedTest) -> Option<ValidatedNativeCase> {
-    if link.request.target != t.target { return .None }
-    let index = ValidatedCohortIndex.from_link(link) ?? return .None
-    ValidatedCohortIndex.lookup_link(index, link, t)
-}
-
 /// Validated lineage-to-dispatch-slot index for a multi-test cohort (`ClosedBundle` or
 /// `LinkInputs`). Building it checks all cohort-wide invariants once in O(N) (non-empty `.Tests`,
 /// in-bounds `dispatch_unit` and `unit_by_id` membership for bundles, aligned `cones`/`cases`,
@@ -1739,18 +1698,25 @@ pub fn extract_fail_tag(detail: str) -> Option<u64> {
 /// The cursor proposes; the test itself decides. Even the first replay must
 /// consume the exact tape. A smaller failure at a *different* assert is not a
 /// witness for this one. A returned error has no such site, so keep its original.
-fn shrink_failure(mut out: TestObservation, t: SelectedTest, p: TestPolicy, m: compiler.BirModule, mut ix: blood.eval.TestIndex, budget: blood.eval.Budget, draws: Vec<u64>, kind: compiler.BirTrapKind, at: Option<(u32, Option<u32>)>, detail: str, want_sites: Vec<(u32, u32)>, move spans: Vec<std.tape.Span>) {
+priv fn shrink_failure(
+    mut out: TestObservation, t: SelectedTest, p: TestPolicy, m: compiler.BirModule,
+    mut ix: blood.eval.TestIndex, budget: blood.eval.Budget, draws: Vec<u64>,
+    kind: compiler.BirTrapKind, at: Option<(u32, Option<u32>)>, detail: str,
+    want_sites: Vec<(u32, u32)>, move spans: Vec<std.tape.Span>,
+) -> Option<blood.eval.TraceCapture> {
     let limit = if t.prop is .Some { p.prop_shrink_probes ?? p.shrink_probes } else { p.shrink_probes }
-    if p.source is .Replay || p.trace || draws.len() == 0 || limit == 0 { return }
-    let seed = out.seed ?? return
-    let .SeedRing { widths, .. } = t.abi.kind else { return }
-    let .Some((f, .Some(s))) = at else { return }
+    if p.source is .Replay || p.trace || draws.len() == 0 || limit == 0 { return .None }
+    let seed = out.seed ?? return .None
+    let .SeedRing { widths, .. } = t.abi.kind else { return .None }
+    let .Some((f, .Some(s))) = at else { return .None }
     let target_os = vm_target_os(t.target)
     let init_tape = std.Tape.replaying_strict(draws)
     init_tape.spans = spans
     let cursor = std.tape.ShrinkCursor.new(move init_tape, limit)
     out.probe_limit = limit
     let want_tag = extract_fail_tag(detail)
+    let best_detail: Option<str> = .None
+    let best_cap: Option<blood.eval.TraceCapture> = .None
     loop {
         let .Some(candidate) = std.tape.ShrinkCursor.next_candidate(mut cursor) else { break }
         let initial = out.probes == 0
@@ -1761,9 +1727,13 @@ fn shrink_failure(mut out: TestObservation, t: SelectedTest, p: TestPolicy, m: c
             let run = blood.eval.eval_test_case_sim_timed(m, mut ix, 0, args, seed, budget, target_os, mut cap, t.limit_ms)
             if run is .Finished { verdict: .Fail { kind: next, func, site, detail: next_detail, .. } } && compiler.trap_code(kind) == compiler.trap_code(next) && sim_drift(cap.tape) is .None {
                 if func == f && site == .Some(s) && extract_fail_tag(next_detail) == want_tag && cap.shrink_sites == want_sites {
-                    let used = cap.tape ?? candidate
+                    let used = std.mem.replace(mut cap.tape, .None) ?? candidate
                     used.rejected = false
                     let kept = std.tape.ShrinkCursor.record_tape(mut cursor, move used)
+                    if kept && !initial {
+                        best_detail = .Some(next_detail.clone())
+                        best_cap = .Some(move cap)
+                    }
                     if !kept && initial { break }
                     continue
                 }
@@ -1774,30 +1744,46 @@ fn shrink_failure(mut out: TestObservation, t: SelectedTest, p: TestPolicy, m: c
     }
     if std.tape.ShrinkCursor.stats(cursor).accepted > 0 {
         out.reduced = std.tape.replay_token(t.name, seed, std.tape.ShrinkCursor.best(cursor).draws)
+        if best_detail is .Some(d) { out.detail = sim_fail_detail(kind, d) }
+        return best_cap
     }
+    .None
 }
 
-fn observe_failure(mut out: TestObservation, t: SelectedTest, p: TestPolicy, m: compiler.BirModule, mut ix: blood.eval.TestIndex, budget: blood.eval.Budget, end: SimEnd, at: Option<(u32, Option<u32>)>, want_sites: Vec<(u32, u32)>, move spans: Vec<std.tape.Span> = []) {
+priv fn observe_failure(
+    mut out: TestObservation, t: SelectedTest, p: TestPolicy, m: compiler.BirModule,
+    mut ix: blood.eval.TestIndex, budget: blood.eval.Budget, end: SimEnd,
+    at: Option<(u32, Option<u32>)>, want_sites: Vec<(u32, u32)>,
+    move spans: Vec<std.tape.Span> = [],
+) -> Option<blood.eval.TraceCapture> {
     let run = SimRun { ran: out.ran, steps: out.steps, end: end.clone() }
     let a = sim_answer_on("vm", t.name, run)
     out.detail = a.detail
     match end {
-        .Clean => return
-        .Skipped { reason, .. } => { out.stop = .Skipped; out.detail = reason.clone(); return }
-        .Gap { .. } | .NoSeed => { out.stop = .Gap; out.seed = a.seed; return }
-        .Drift { .. } => { out.stop = .Drift; out.seed = a.seed; return }
+        .Clean => return .None
+        .Skipped { reason, .. } => {
+            out.stop = .Skipped; out.detail = reason.clone(); return .None
+        }
+        .Gap | .NoSeed => { out.stop = .Gap; out.seed = a.seed; return .None }
+        .Drift => { out.stop = .Drift; out.seed = a.seed; return .None }
         .Errored { tag, .. } => out.detail = vm_test_error_detail(t.name, tag, "")
         .Failed { .. } => ()
     }
     out.stop = .Failed
     observed_failure(mut out, t, a.seed ?? 0, GuardMode.Off, compiler.Sanitizer.None)
-    if end is .Failed { kind, draws, detail, .. } { shrink_failure(mut out, t, p, m, mut ix, budget, draws, kind, at, detail, want_sites, move spans) }
+    let shrunk_cap: Option<blood.eval.TraceCapture> =
+        if end is .Failed { kind, draws, detail, .. } {
+            shrink_failure(
+                mut out, t, p, m, mut ix, budget, draws, kind, at, detail, want_sites, move spans,
+            )
+        } else { .None }
     if !(t.abi.kind is .Single) {
         out.original = a.token
         let replay = if out.reduced != "" { sim_shell_arg(out.reduced) } else { sim_shell_arg(out.original) }
         out.rerun = "blood test --replay $replay --engine vm"
     }
     if p.trace { out.rerun.push(" --trace") }
+    shrunk_cap
 }
 
 /// Mutation and edge scoring use the same runner primitives as ordinary guided
@@ -2071,7 +2057,11 @@ priv fn observe_vm_cases_raw(
         } else {
             .None
         }
-        observe_failure(mut out, t, p, m, mut ix, budget, end, at, want_sites, move spans)
+        if observe_failure(
+            mut out, t, p, m, mut ix, budget, end, at, want_sites, move spans,
+        ) is .Some(shrunk_cap) {
+            attach = if shrunk_cap.frames.len() > 0 { .Some(shrunk_cap) } else { .None }
+        }
         return VmObserveOut { captured: attach, error_tag }
     }
     if out.ran == 0 {

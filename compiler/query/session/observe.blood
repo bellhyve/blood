@@ -496,7 +496,9 @@ pub fn QuerySession.inspect(move owner: blood.store_v2.Session, request: QueryRe
 /// same pin, preserving every already-settled answer, memo digest, lazy facet, and cached pack
 /// block. Returns `false` when in-place extension is unavailable (for example `copy_answers`,
 /// `collect_dependencies`, `.Selection`, a `seed_std` / `seed_parent` session adding new roots,
-/// `.Cold` on a warm cache, an accepted-head catalog mismatch, an unclean session, or a mid-wave
+/// `.Cold` on a warm cache, an accepted-head catalog mismatch, a change in const-bake eligibility
+/// for the combined roots, a new `.Access` member root outside `bake_explicit_members` while
+/// `bake_library_skip` is active, an unclean session, or a mid-wave
 /// `QueryFault.Cache`). Precondition failures (`Unavailable`, `Invalid`, `Superseded`) leave `cs`
 /// unreleased; a mid-wave `QueryFault.Cache`, thrown mid-wave fault, or post-wave `Superseded`
 /// releases `cs` so later reads fail with `Unavailable`. Callers should close `cs` and reopen from
@@ -543,6 +545,35 @@ pub fn QuerySession.inspect_more(
     if new_roots.len() == 0 { return true }
     if cs.reader.cache.seed is .Some(_) || cs.reader.cache.seed_parent { return false }
     let prior_count = cs.selected.len()
+    let combined = if seen.len() == prior_count + new_roots.len() && seen.len() == extra.len() {
+        extra.clone()
+    } else {
+        match cs.reader.scope {
+            .Roots(existing) => {
+                let out = existing.clone()
+                out.reserve(out.len() + new_roots.len())
+                for p in new_roots { out.push(p) }
+                out
+            }
+            _ => fail QueryFault.Invalid
+        }
+    }
+    let combined_scope = QueryScope.Roots(move combined)
+    // Decline in-place extension when the combined scope changes const-bake eligibility (for
+    // example `.Check`-only extended with `.Access`, or an `exact_roots` hit that cleared
+    // `bake_consts`), or adds an `.Access` member root outside `bake_explicit_members` while
+    // `bake_library_skip` is active.
+    let wants_bake = wave_bakes_consts_for_scope(combined_scope, cs.reader.wave)
+    if wants_bake != cs.reader.wave.bake_consts { return false }
+    if wants_bake && cs.reader.wave.bake_library_skip {
+        for p in new_roots {
+            if p.phase is .Access && p.subject is .Member(id) &&
+                !cs.reader.wave.bake_explicit_members.contains(id)
+            {
+                return false
+            }
+        }
+    }
     let single_prior: Option<blood_core.Subject> = if prior_count == 1 {
         .Some(cs.selected.items_view()[0].subject)
     } else { .None }
@@ -580,21 +611,8 @@ pub fn QuerySession.inspect_more(
         }
         .None => .None
     }
-    let combined = if seen.len() == prior_count + new_roots.len() && seen.len() == extra.len() {
-        extra.clone()
-    } else {
-        match cs.reader.scope {
-            .Roots(existing) => {
-                let out = existing.clone()
-                out.reserve(out.len() + new_roots.len())
-                for p in new_roots { out.push(p) }
-                out
-            }
-            _ => fail QueryFault.Invalid
-        }
-    }
     for p in new_roots { let _ = cs.selected.insert(p) }
-    cs.reader.scope = .Roots(combined)
+    cs.reader.scope = move combined_scope
     cs.reader.coverage = seal_coverage(QueryRequest { scope: cs.reader.scope.clone(), ..request.clone() })
     cs.saved_evidence = .None
     let stats = cs.reader.cache.stats
@@ -1134,6 +1152,24 @@ pub fn QuerySession.binding(mut cs: QuerySession, id: blood_core.DefId) -> Optio
     let value = fetch_input(mut cs.reader.owner, cs.result.evaluated.fence, blood.store_v2.member(id, .Binding)) ?? return .None
     let bytes = value.bytes ?? return .None
     (try decode_answer<blood_core.DefName>(bytes)).ok()
+}
+
+/// Best-effort batch admission of missing `.Binding` inputs for `ids` at the evaluated fence,
+/// reusing one batched `objects` and backing-pack open before a caller's ordered `binding` loop.
+/// Faults are ignored here so `binding` reports each lookup in caller order.
+pub fn QuerySession.prefetch_bindings(mut cs: QuerySession, ids: [blood_core.DefId]) needs { std.sys.Fs } {
+    if cs.released is .Some(_) || ids.len() < 2 { return }
+    let on_pin = cs.reader.cache.pin == cs.result.evaluated
+    if on_pin { wave_sync_admitted_fence(mut cs.reader.wave, cs.result.evaluated.fence) }
+    let keys: Vec<blood_core.InputKey> = []
+    for id in ids {
+        let key = blood.store_v2.member(id, .Binding)
+        if on_pin && (cs.reader.wave.memo.bindings.contains(id) || cs.reader.wave.memo.inputs.contains(key)) {
+            continue
+        }
+        keys.push(key)
+    }
+    let _ = pre_admit_input_keys(mut cs.reader.owner, cs.result.evaluated.fence, keys.view_of())
 }
 
 /// Resolve the validated resident memo slot `(at, i)` for `product` without cloning the `Memo` or

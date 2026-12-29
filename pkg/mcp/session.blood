@@ -73,7 +73,9 @@ pub struct ListRequest {
 /// Inbound `prompts/get` request yielded by `Session.feed`.
 ///
 /// Arguments are stored as `Vec<(str, str)>` rather than an unseeded `std.Map` to avoid
-/// hash-collision DoS on untrusted client keys without requiring `Random`.
+/// hash-collision DoS on untrusted client keys without requiring `Random`. Duplicate keys
+/// (including escaped equivalents) keep the last value in first-seen key order, matching
+/// `std.json.DocNode.get` and `std.json.Value.get_view`.
 pub struct Prompt.Get {
     pub id: CallId
     pub name: str
@@ -220,9 +222,7 @@ pub fn Session.new(move config: Session.Config, move catalog: Catalog) -> Sessio
     if config.max_in_flight == 0 {
         fail Error { kind: .InvalidConfig, message: "max_in_flight must be greater than 0" }
     }
-    if config.cache.ttl is .Some(ttl) && ttl.ns < 0 {
-        fail Error { kind: .InvalidConfig, message: "cache ttl must not be negative" }
-    }
+    validate_cache_policy(config.cache)?
     let log_level: Option<LogLevel> = match config.logging {
         .Disabled => .None,
         .Enabled(initial) => .Some(initial),
@@ -347,9 +347,9 @@ pub fn Session.notify_list_changed(mut s: Session, kind: ListKind) -> bool {
 /// Queues `notifications/{tools,resources,prompts}/list_changed` via `Session.notify_list_changed`
 /// for each section that changed.
 pub fn Session.set_catalog(mut s: Session, move catalog: Catalog) {
-    let tools_changed = catalog_tools_changed(s.catalog, catalog)
+    let tools_changed = s.catalog.tools_list_json != catalog.tools_list_json
     let resources_changed = catalog_resources_changed(s.catalog, catalog)
-    let prompts_changed = catalog_prompts_changed(s.catalog, catalog)
+    let prompts_changed = s.catalog.prompts != catalog.prompts
     s.catalog = move catalog
     if tools_changed { let _ = s.notify_list_changed(.Tools) }
     if resources_changed { let _ = s.notify_list_changed(.Resources) }
@@ -360,9 +360,14 @@ pub fn Session.set_catalog(mut s: Session, move catalog: Catalog) {
 pub fn Session.reply_tool(mut s: Session, id: CallId, move result: Tool.Result) -> ReplyStatus {
     match take_pending(mut s, id, .Some(.CallTool)) {
         .Found(call) => {
+            let extra_meta: Option<JsonObject> = if call.version.era() is .Modern {
+                std.mem.replace<Option<JsonObject>>(mut result.meta, .None)
+            } else {
+                .None
+            }
             let body = std.bytes.Bytes.new()
             encode_tool_result_into(result, mut body)
-            push_pending_result(mut s, call, body.into_str_lossy())
+            push_pending_result(mut s, call, body.into_str_lossy(), extra_meta)
             .Queued
         }
         .Cancelled => .Cancelled,
@@ -389,16 +394,25 @@ pub fn Session.reply_resources(
 }
 
 /// Queues the response for a pending `Event.ReadResource`.
+///
+/// When `cache` is `.Some`, it overrides `Session.Config.cache` for this single `2026-07-28` reply
+/// (handshake-era replies omit cache fields, though `cache` is still validated). Fails with
+/// `Error.Kind.InvalidConfig` if `cache` has a negative `ttl`, leaving `id` pending so the caller
+/// may retry with a valid policy.
 pub fn Session.reply_resource_contents(
     mut s: Session,
     id: CallId,
     move contents: Vec<Resource.Contents>,
-) -> ReplyStatus {
+    cache: Option<CachePolicy> = .None,
+) -> ReplyStatus fails { Error } {
+    if cache is .Some(policy) {
+        validate_cache_policy(policy)?
+    }
     match take_pending(mut s, id, .Some(.ReadResource)) {
         .Found(call) => {
             let body = std.bytes.Bytes.new()
             encode_resource_contents_list_into(contents, mut body)
-            push_pending_result(mut s, call, body.into_str_lossy())
+            push_pending_result(mut s, call, body.into_str_lossy(), .None, cache)
             .Queued
         }
         .Cancelled => .Cancelled,
@@ -434,7 +448,8 @@ pub fn Session.reply_prompt(mut s: Session, id: CallId, move result: Prompt.Resu
     }
 }
 
-/// Queues a JSON-RPC error response for any pending request, compacting `error.data`.
+/// Queues a JSON-RPC error response for any pending request, compacting `error.data` (invalid JSON
+/// in `error.data` is replaced with `"null"`).
 ///
 /// For modern (`2026-07-28`) `resources/read` calls, translates `ERROR_RESOURCE_NOT_FOUND`
 /// (`-32002`) to `jsonrpc.ERR_INVALID_PARAMS` (`-32602`) per SEP-2164 while preserving `message`
@@ -1015,23 +1030,27 @@ priv fn handle_catalog_list(
         return .None
     }
     let .Some(cursor) = parse_list_cursor(mut s, id, params_doc) else { return .None }
-    if kind is .Resources && catalog_resources_is_dynamic(s.catalog) {
+    if kind is .Resources && s.catalog.resources is .Dynamic {
         let .Some(call_id) = register_pending(mut s, move id, .ListResources, version, meta) else {
             return .None
         }
         return .Some(.ListResources(ListRequest { id: call_id, cursor, meta }))
     }
-    if kind is .Prompts && catalog_prompts_is_dynamic(s.catalog) {
+    if kind is .Prompts && s.catalog.prompts is .Dynamic {
         let .Some(call_id) = register_pending(mut s, move id, .ListPrompts, version, meta) else {
             return .None
         }
         return .Some(.ListPrompts(ListRequest { id: call_id, cursor, meta }))
     }
+    if cursor is .Some(_) {
+        push_invalid_params(mut s, id, "invalid cursor")
+        return .None
+    }
     let body = match kind {
-        .Tools => catalog_tools_json(s.catalog),
-        .Resources => catalog_resources_json(s.catalog),
-        .Templates => catalog_templates_json(s.catalog),
-        .Prompts => catalog_prompts_json(s.catalog),
+        .Tools => s.catalog.tools_list_json,
+        .Resources => s.catalog.resources_list_json,
+        .Templates => s.catalog.templates_list_json,
+        .Prompts => s.catalog.prompts_list_json,
     }
     let out = build_versioned_result_frame(s, id, version, .Cacheable, body)
     s.outbound.push(Outbound { kind: .ImmediateReply, bytes: move out })
@@ -1135,7 +1154,7 @@ priv fn handle_prompts_get(
     let .Some(name) = require_str_param(
         mut s, id, caps.prompts, "prompts/get", params_doc, "name", "prompt name",
     ) else { return .None }
-    if !catalog_prompts_is_dynamic(s.catalog) && !catalog_has_static_prompt(s.catalog, name) {
+    if !(s.catalog.prompts is .Dynamic) && !catalog_has_static_prompt(s.catalog, name) {
         push_invalid_params(mut s, id, "unknown prompt: $name")
         return .None
     }
@@ -1146,13 +1165,23 @@ priv fn handle_prompts_get(
             push_invalid_params(mut s, id, "prompt arguments must be a JSON object")
             return .None
         }
+        let dedup = args_node.len() > 1
+        let slots: std.BTreeMap<str, u64> = std.BTreeMap.new()
         let it = args_node.fields()
         while it.next(args_node) is .Some(field) {
             let .Some(val) = field.value.as_str() else {
                 push_invalid_params(mut s, id, "prompt argument values must be strings")
                 return .None
             }
-            arguments.push((field.key_str(), val))
+            let key = field.key_str()
+            if !dedup {
+                arguments.push((key, val))
+            } else if slots.get_cloned(key) is .Some(idx) {
+                arguments[idx] = (key, val)
+            } else {
+                slots.insert(key.clone(), arguments.len())
+                arguments.push((key, val))
+            }
         }
     }
     let .Some(call_id) = register_pending(mut s, move id, .GetPrompt, version, meta) else {
@@ -1209,12 +1238,27 @@ priv fn extract_progress_token(meta_node: std.json.DocNode) -> Result<Option<Pro
     .Err("_meta.progressToken must be a string or integer")
 }
 
+priv fn compact_doc_object(node: std.json.DocNode, err_msg: str) -> Result<JsonObject, str> {
+    if !node.is_object() {
+        return .Err(err_msg.clone())
+    }
+    match try compact_json_bytes(node.raw_bytes()) {
+        .Ok(raw) => .Ok(JsonObject { raw }),
+        .Err(_) => .Err(err_msg.clone()),
+    }
+}
+
 priv fn extract_legacy_meta(root: std.json.DocNode) -> Result<RequestMetadata, str> {
     let .Some(meta_node) = root.get("_meta") else { return .Ok(RequestMetadata {}) }
-    match extract_progress_token(meta_node) {
-        .Ok(progress_token) => .Ok(RequestMetadata { progress_token }),
-        .Err(msg) => .Err(msg),
+    let progress_token = match extract_progress_token(meta_node) {
+        .Ok(tok) => tok,
+        .Err(msg) => return .Err(msg),
     }
+    let raw = match compact_doc_object(meta_node, "_meta must be a JSON object") {
+        .Ok(obj) => obj,
+        .Err(msg) => return .Err(msg),
+    }
+    .Ok(RequestMetadata { progress_token, raw: .Some(raw) })
 }
 
 priv fn has_modern_protocol_version(root: std.json.DocNode) -> bool {
@@ -1269,11 +1313,22 @@ priv fn extract_modern_meta(
         .Ok(tok) => tok,
         .Err(msg) => return .Some(.Err(.InvalidParams(msg))),
     }
+    let caps_err = "_meta.$META_CLIENT_CAPABILITIES must be a JSON object"
+    let client_capabilities = match compact_doc_object(caps_node, caps_err) {
+        .Ok(obj) => obj,
+        .Err(msg) => return .Some(.Err(.InvalidParams(msg))),
+    }
+    let raw = match compact_doc_object(meta_node, "_meta must be a JSON object") {
+        .Ok(obj) => obj,
+        .Err(msg) => return .Some(.Err(.InvalidParams(msg))),
+    }
     let meta = RequestMetadata {
         progress_token,
         protocol_version: .Some(version),
         client_info,
         log_level,
+        client_capabilities: .Some(client_capabilities),
+        raw: .Some(raw),
     }
     .Some(.Ok((version, meta)))
 }
@@ -1305,9 +1360,9 @@ priv fn active_version(s: Session) -> Option<Version> {
 
 priv fn compute_capabilities(config: Session.Config, catalog: Catalog) -> Capabilities {
     Capabilities {
-        tools: catalog_has_tools(catalog) || config.tool_changes is .Notify,
+        tools: !catalog.tools.is_empty() || config.tool_changes is .Notify,
         resources: catalog_has_resources(catalog) || config.resource_changes is .Notify,
-        prompts: catalog_has_prompts(catalog) || config.prompt_changes is .Notify,
+        prompts: !(catalog.prompts is .Disabled) || config.prompt_changes is .Notify,
         logging: config.logging is .Enabled,
     }
 }
@@ -1424,6 +1479,12 @@ priv fn push_result_json(
     s.outbound.push(Outbound { kind, bytes: move out })
 }
 
+priv fn validate_cache_policy(policy: CachePolicy) fails { Error } {
+    if policy.ttl is .Some(ttl) && ttl.ns < 0 {
+        fail Error { kind: .InvalidConfig, message: "cache ttl must not be negative" }
+    }
+}
+
 priv fn cache_ttl_ms(policy: CachePolicy) -> u64 {
     match policy.ttl {
         .Some(ttl) => ttl.ns.to_u64() / 1_000_000,
@@ -1444,6 +1505,8 @@ priv fn build_versioned_result_frame(
     version: Version,
     caching: ResultCaching,
     body_json: str,
+    extra_meta: Option<JsonObject> = .None,
+    cache_override: Option<CachePolicy> = .None,
 ) -> std.bytes.Bytes {
     if version.era() is .Handshake {
         return build_result_frame(id, body_json)
@@ -1451,15 +1514,32 @@ priv fn build_versioned_result_frame(
     let wrapped = std.bytes.Bytes.with_capacity(body_json.len() + 128)
     wrapped.push_str("{\"resultType\":\"complete\"")
     if caching is .Cacheable {
+        let policy = match cache_override {
+            .Some(p) => p,
+            .None => s.config.cache,
+        }
         wrapped.push_str(",\"ttlMs\":")
-        wrapped.push_u64(cache_ttl_ms(s.config.cache))
+        wrapped.push_u64(cache_ttl_ms(policy))
         wrapped.push_str(",\"cacheScope\":")
-        std.json.push_str(mut wrapped, s.config.cache.scope.to_str())
+        std.json.push_str(mut wrapped, policy.scope.to_str())
     }
     wrapped.push_str(",\"_meta\":{")
     std.json.push_str(mut wrapped, META_SERVER_INFO)
     wrapped.push_byte(':')
     encode_implementation_into(s.config.server, mut wrapped)
+    if extra_meta is .Some(meta) {
+        let cur = std.json.Cursor.new(meta.as_bytes())
+        loop {
+            let .Ok(step) = try cur.next_field() else { break }
+            let .Some(field) = step else { break }
+            if field.key_eq(META_SERVER_INFO) { continue }
+            let .Ok(val_raw) = try field.value.raw() else { break }
+            wrapped.push_str(",\"")
+            wrapped.push_bytes(field.key_raw)
+            wrapped.push_str("\":")
+            wrapped.push_bytes(val_raw)
+        }
+    }
     wrapped.push_byte('}')
     if body_json.len() > 2 {
         wrapped.push_byte(',')
@@ -1480,9 +1560,17 @@ priv fn translate_read_resource_error(
     }
 }
 
-priv fn push_pending_result(mut s: Session, call: PendingCall, result_json: str) {
+priv fn push_pending_result(
+    mut s: Session,
+    call: PendingCall,
+    result_json: str,
+    extra_meta: Option<JsonObject> = .None,
+    cache_override: Option<CachePolicy> = .None,
+) {
     let caching = pending_result_caching(call.kind)
-    let out = build_versioned_result_frame(s, call.rpc_id, call.version, caching, result_json)
+    let out = build_versioned_result_frame(
+        s, call.rpc_id, call.version, caching, result_json, extra_meta, cache_override,
+    )
     s.outbound.push(Outbound { kind: .Reply(call.id), bytes: move out })
 }
 
