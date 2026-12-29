@@ -3124,6 +3124,12 @@ test "SystemFs byte-range locks: opening and closing a file beside a held range 
                 assert !range_refused(b, .RangeExclusive { start: 120, len: 1 }) && range_refused(a, .RangeShared { start: 120, len: 1 })
             }
             assert !range_refused(held, .RangeExclusive { start: 120, len: 1 })
+            // An `O_NONBLOCK` open (as `std.os.mmap_ro` makes) takes a parked descriptor back too.
+            for _i in 0u64..64u64 {
+                let nb: std.os.Fd = std.os.open(path, std.os.O_RDONLY | std.os.O_NONBLOCK, 0u32)?
+                defer std.sys.close_quiet(move nb)
+                assert nb.borrow().raw_fd() < first + 16i32
+            }
             // A closed descriptor whose `dup` lives on, or whose file no longer lets us in, stays closed.
             let alias: i32 = {
                 let c: std.os.Fd = std.sys.Fs.open(path.clone(), .ReadWrite)?
@@ -3149,6 +3155,58 @@ test "SystemFs byte-range locks: opening and closing a file beside a held range 
             if std.os.current_euid() != .Some(0u32) {
                 assert try { let e: std.os.Fd = std.sys.Fs.open(path.clone(), .ReadWrite)?; std.sys.close_quiet(move e); false } catch { std.sys.IoError { .. } => true }
             }
+        }
+    }
+}
+
+@target(os: "freebsd")
+test "SystemFs byte-range locks: parked duplicates release flock only on the last logical close" {
+    provide { std.os.Libc, std.sys.SystemFs, FsPipeSys } {
+        let dir = std.os.temp_dir("/tmp", "blood_range_dup")?
+        defer { let _ = (try std.os.remove_all(dir)).ok() }
+        let path = std.path.join(dir, "locks")
+        std.sys.Fs.write(path, b"ab")?
+        let held = std.sys.Fs.open(path, .ReadWrite)?
+        defer std.sys.close_quiet(move held)
+        std.sys.Fs.lock(held, .RangeShared { start: 0, len: 1 })?
+        let probe = std.sys.Fs.open(path, .ReadWrite)?
+        defer std.sys.close_quiet(move probe)
+        let alias = {
+            let owner = std.sys.Fs.open(path, .ReadWrite)?
+            defer std.sys.close_quiet(move owner)
+            std.sys.Fs.lock(owner, .SharedNonBlocking)?
+            // Same inode, different description: must not count towards owner's references.
+            std.sys.Fs.close(std.sys.Fs.open(path, .ReadWrite)?)?
+            FsPipeSys.dup(owner.borrow().raw_fd())?
+        }
+        // FreeBSD flock covers byte 1, outside the sibling's range on byte 0.
+        let blocked = range_refused(probe, .RangeTestExclusive { start: 1, len: 1 })
+        std.os.close(std.os.from_raw(alias))?
+        assert blocked
+        std.sys.Fs.lock(probe, .RangeTestExclusive { start: 1, len: 1 })?
+        assert range_refused(probe, .RangeTestExclusive { start: 0, len: 1 })
+    }
+}
+
+@target(os: "freebsd")
+test "SystemFs byte-range locks: parked opens set and clear append and nonblock independently" {
+    provide { std.os.Libc, std.sys.SystemFs } {
+        let dir = std.os.temp_dir("/tmp", "blood_range_flags")?
+        defer { let _ = (try std.os.remove_all(dir)).ok() }
+        let path = std.path.join(dir, "locks")
+        std.sys.Fs.write(path, b"ab")?
+        let held = std.sys.Fs.open(path, .ReadWrite)?
+        defer std.sys.close_quiet(move held)
+        std.sys.Fs.lock(held, .RangeShared { start: 0, len: 1 })?
+        let parked = std.os.open(path, std.os.O_RDWR, 0)?
+        let raw = parked.borrow().raw_fd()
+        std.os.close(move parked)?
+        let both = std.os.O_APPEND | std.os.O_NONBLOCK
+        for status in [std.os.O_APPEND, both, std.os.O_NONBLOCK, 0i32] {
+            let fd = std.os.open(path, std.os.O_RDWR | status, 0)?
+            defer std.sys.close_quiet(move fd)
+            assert fd.borrow().raw_fd() == raw
+            assert (std.os.Libc.fcntl(raw, std.os.F_GETFL, 0)? & both) == status
         }
     }
 }
