@@ -219,7 +219,12 @@ priv fn frl_held(tbl: u64, dev: u64, ino: u64, other_than: Option<u64>) -> bool 
     let n: u64 = frl_get(tbl + FRL_LEN);
     for i in 0u64..n {
         let r: u64 = frl_rec(tbl, i);
-        if frl_holds(r, dev, ino) && other_than != Option.Some(frl_get(r + FRL_FD)) { return true }
+        // A match, because `==` on an `Option` calls a step-counted helper.
+        let other: bool = match other_than {
+            Option.Some(fd) => fd != frl_get(r + FRL_FD),
+            Option.None => true,
+        };
+        if other && frl_holds(r, dev, ino) { return true }
     };
     false
 }
@@ -309,8 +314,11 @@ priv fn frl_find_parked(tbl: u64, dev: u64, ino: u64, flags: Option<u64>, from: 
     let n: u64 = frl_get(tbl + FRL_LEN);
     for i in from..n {
         let r: u64 = frl_rec(tbl, i);
-        if frl_get(r + FRL_KIND) == FRL_PARKED && frl_get(r + FRL_DEV) == dev && frl_get(r + FRL_INO) == ino &&
-            (flags is Option.None || flags == Option.Some(frl_get(r + FRL_START))) {
+        let same: bool = match flags {
+            Option.Some(f) => f == frl_get(r + FRL_START),
+            Option.None => true,
+        };
+        if same && frl_get(r + FRL_KIND) == FRL_PARKED && frl_get(r + FRL_DEV) == dev && frl_get(r + FRL_INO) == ino {
             return Option.Some(i)
         }
     };
