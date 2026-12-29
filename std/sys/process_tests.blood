@@ -2310,7 +2310,11 @@ test "in_dir missing or non-directory reports cwd kind and path across spawn pat
             let prog_under_file = std.path.join_in(flavor, file_path, "tool")
             let prog_cmd = std.sys.command(prog_under_file)
             std.sys.in_dir(mut prog_cmd, root)
-            assert_in_dir_io_error(win_run_io_error(prog_cmd), .NotDir, prog_under_file)
+            let prog_err = win_run_io_error(prog_cmd)
+            // FreeBSD 14's `posix_spawnp` answers `ENOENT` here.
+            if !(std.os.target() is .FreeBsd && prog_err is .Some((.NotFound, _))) {
+                assert_in_dir_io_error(prog_err, .NotDir, prog_under_file)
+            }
 
             let dangling = std.path.join_in(flavor, root, "dangling-link")
             std.os.symlink(missing_dir, dangling)?

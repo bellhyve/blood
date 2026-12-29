@@ -1311,7 +1311,8 @@ priv fn poll_register_is_exists(
 }
 
 test "duplicate Poll.register fails with Exists without rearming or dropping edge events" {
-    if std.os.target() is .Windows | .Wasm { return }
+    // FreeBSD rearms an edge event on any change to it (see `darwin_sentinel_filter`).
+    if std.os.target() is .Windows | .Wasm | .FreeBsd { return }
     provide { std.sys.Poll.Live, PollTestPipeSys, std.r#test.TrapChild } {
         let p = std.sys.Poll.open()?
         defer { let _ = try std.sys.Poll.close(mut p) }

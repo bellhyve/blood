@@ -19,7 +19,7 @@ test "std.cpu probes are stable, obey feature implications, and return false off
     assert vbmi_a == vbmi_b && aes_a == aes_b && vaes_a == vaes_b
     assert !(vnni_a || vbmi2_a || bitalg_a || vbmi_a) || v4_a
     assert !vaes_a || aes_a
-    if !(std.os.target() is .Linux | .Windows) {
+    if !(std.os.target() is .Linux | .Windows | .FreeBsd) {
         assert !v4_a && !v4_b && !vnni_a && !vnni_b && !vbmi2_a && !vbmi2_b && !bitalg_a && !bitalg_b
         assert !vbmi_a && !vbmi_b && !aes_a && !aes_b && !vaes_a && !vaes_b
     }
