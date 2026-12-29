@@ -389,8 +389,13 @@ pub fn ffi_cstr_retire_slot(page_addr: u64) {
         }
     } else if !(std.os.target() is .Wasm) {
         provide { std.rt.RtSys } {
-            let _ = std.rt.RtSys.madvise(page_addr, map_bytes, SLAB_MADV_RELEASE)
-            let _ = std.rt.RtSys.mprotect(page_addr, map_bytes, std.rt.PROT_NONE)
+            if std.os.target() is .FreeBsd {
+                let _ = std.rt.RtSys.mmap(page_addr, map_bytes, std.rt.PROT_NONE,
+                    std.rt.MAP_PRIVATE | std.rt.MAP_ANON | std.rt.MAP_FIXED, -1, 0u64)
+            } else {
+                let _ = std.rt.RtSys.madvise(page_addr, map_bytes, SLAB_MADV_RELEASE)
+                let _ = std.rt.RtSys.mprotect(page_addr, map_bytes, std.rt.PROT_NONE)
+            }
         }
     }
     ffi_cstr_pool_push(cbase, owner_slots, first_slot, slots)

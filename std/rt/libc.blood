@@ -76,6 +76,8 @@ pub shareable extern service std.rt.RtSys {
     /// Calls Darwin `size_t malloc_zone_pressure_relief(malloc_zone_t *zone, size_t goal)` resolved
     /// via [[dlsym]], so Linux links carry zero undefined Darwin symbol.
     @target(os: "macos") @indirect priv fn call_malloc_zone_pressure_relief(fp: u64, zone: u64, goal: u64) -> u64;
+    /// Calls FreeBSD `int mallctl(const char *, void *, size_t *, void *, size_t)` resolved via [[dlsym]].
+    @target(os: "freebsd") @indirect priv fn call_mallctl(fp: u64, name: str, old: u64, old_len: u64, new: u64, new_len: u64) -> i32;
     /// Thread-local POSIX `errno` pointer on Linux (`__errno_location`).
     @target(os: "linux") priv fn errno_location() -> Option<std.ffi.Ptr<i32>> = "__errno_location";
     /// Thread-local POSIX `errno` pointer on macOS and FreeBSD (`__error`).
@@ -911,10 +913,12 @@ priv fn std.sys.linux_syscall_gate_cached(shift: u32, probe: () -> bool) -> bool
 priv fn malloc_trim_resolve() -> u64 {
     if std.os.target_os() == 2u8 {
         0u64
-    } else if std.os.target() is .Wasm | .FreeBsd {
+    } else if std.os.target() is .Wasm {
         0u64
     } else if std.os.linux() {
         rt_dlsym_optional(LINUX_RTLD_DEFAULT, "malloc_trim")
+    } else if std.os.target() is .FreeBsd {
+        rt_dlsym_optional(DARWIN_RTLD_DEFAULT, "mallctl")
     } else {
         rt_dlsym_optional(DARWIN_RTLD_DEFAULT, "malloc_zone_pressure_relief")
     }
@@ -948,7 +952,7 @@ priv fn malloc_trim_fp() -> u64 {
 }
 
 /// Best-effort return of free heap pages back to the OS (`malloc_trim(0)` on Linux glibc,
-/// `malloc_zone_pressure_relief(NULL, 0)` on macOS, `HeapCompact(GetProcessHeap(), 0)` on
+/// `malloc_zone_pressure_relief(NULL, 0)` on macOS, a `mallctl` purge on FreeBSD, `HeapCompact(GetProcessHeap(), 0)` on
 /// Windows). Returns `true` when the allocator reported releasing or compacting memory (`!= 0`),
 /// and `false` otherwise (including musl and WASM, where this is a no-op with zero allocations).
 @overflow(trap)
@@ -958,7 +962,7 @@ pub fn std.rt.trim_heap() -> bool {
             let heap: u64 = std.rt.WinRtSys.get_process_heap();
             heap != 0u64 && std.rt.WinRtSys.heap_compact(heap, 0u32) != 0u64
         }
-    } else if std.os.target() is .Wasm | .FreeBsd {
+    } else if std.os.target() is .Wasm {
         false
     } else {
         let fp: u64 = malloc_trim_fp();
@@ -967,6 +971,11 @@ pub fn std.rt.trim_heap() -> bool {
         } else if std.os.linux() {
             provide { std.rt.RtSys } {
                 std.rt.RtSys.call_malloc_trim(fp, 0u64) != 0i32
+            }
+        } else if std.os.target() is .FreeBsd {
+            // 4096 is `MALLCTL_ARENAS_ALL`.
+            provide { std.rt.RtSys } {
+                std.rt.RtSys.call_mallctl(fp, "arena.4096.purge", 0u64, 0u64, 0u64, 0u64) == 0i32
             }
         } else {
             provide { std.rt.RtSys } {

@@ -1282,6 +1282,11 @@ priv fn emit_entry_ir_direct(spec: EntryIrSpec) -> UnitEmission fails { BodyGap 
         if spec.const_trap is Option.Some(ct) { push_const_trap_cstr_hidden(mut out, ct) }
     }
     if has_test_done { out.push(entry_test_done_globals(target)) }
+    // FreeBSD's malloc otherwise keeps every freed mapping and calls `madvise(MADV_FREE)` on it, which
+    // leaves the pages resident and serializes threads in the kernel. `MALLOC_CONF` still overrides it.
+    if target is LlvmTarget.X86_64FreeBsd {
+        out.push("@.malloc_conf = private unnamed_addr constant [13 x i8] c\"retain:false\\00\"\n@malloc_conf = weak constant ptr @.malloc_conf, align 8\n")
+    }
     out.push(names)
     out.push("\n")
     if !spec.strip_blame { push_entry_blames(mut out, spec.blames, target) }

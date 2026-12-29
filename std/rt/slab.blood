@@ -52,12 +52,11 @@ pub const SLAB_VA_LIMIT: u64 = 0x1_0000_0000_0000u64;
 
 /// How a released slab's pages go back: `MADV_DONTNEED` (`4`) on Linux, which zeroes and reclaims
 /// them now, and `MADV_FREE_REUSABLE` (`7`) on Darwin, where `4` is a lazy no-op that leaves the
-/// pages counted in the process's resident size until the kernel wants them. FreeBSD takes
-/// `MADV_FREE` (`5`). Darwin expects a
+/// pages counted in the process's resident size until the kernel wants them. Darwin expects a
 /// caller that uses such pages again to claim them first. A released slab itself is
 /// never carved again: [[slab_page]] hands out a kept slab (which [[slab_retire]] kept without
 /// advising) or the chunk's next slab at its cursor, so every released slab lies behind both lists.
-pub const SLAB_MADV_RELEASE: i32 = if std.os.linux() { 4 } else if std.os.freebsd() { 5 } else { 7 };
+pub const SLAB_MADV_RELEASE: i32 = if std.os.linux() { 4 } else { 7 };
 
 /// Minimum kept-slab admission cap for a non-worker thread, pages and all: 4 MiB. A kept slab
 /// costs no page fault when it is carved again; at 4 or 64 the refaults ate the whole wall-clock
@@ -525,7 +524,15 @@ priv fn slab_release(s: u64) {
         }
     } else if !(std.os.target() is .Wasm) {
         if slab_can_madvise(s, rt_page_bytes()) {
-            provide { std.rt.RtSys } { let _ = std.rt.RtSys.madvise(s, SLAB_BYTES, SLAB_MADV_RELEASE); }
+            provide { std.rt.RtSys } {
+                // Every FreeBSD `madvise` leaves the pages resident until memory is short.
+                if std.os.target() is .FreeBsd {
+                    let _ = std.rt.RtSys.mmap(s, SLAB_BYTES, std.rt.PROT_READ | std.rt.PROT_WRITE,
+                        std.rt.MAP_PRIVATE | std.rt.MAP_ANON | std.rt.MAP_FIXED, -1, 0u64)
+                } else {
+                    let _ = std.rt.RtSys.madvise(s, SLAB_BYTES, SLAB_MADV_RELEASE)
+                }
+            }
         }
     }
     slab_chunk_drop(c, 1u64)
