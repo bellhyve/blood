@@ -705,7 +705,8 @@ test "children renamed outside reappear at both new and original parent names" {
             move_path(t, "out", "r/$dst")?
             tree_write(t, "r/$dst/sub2/existing")?
             probe_tree(mut t, ["r/$dst/sub2/new$pass"])?
-            assert tree_has(t, "r/$dst/sub2/existing", .Update)
+            // FreeBSD loses a renamed directory's existing files, and `sub` was renamed out of sight.
+            assert std.os.freebsd() || tree_has(t, "r/$dst/sub2/existing", .Update)
             wd_no_secret(t.events)
             check_overflows(t, [])
             assert t.w.deferred_new.is_empty()

@@ -189,6 +189,36 @@ pub fn std.sys.pal_watch_linux_wait(ep: i32, timeout_ms: i32) -> bool needs { st
     }
 }
 
+/// Puts each directory's `IN_MOVE_SELF` after the `IN_MOVED_FROM`/`IN_MOVED_TO` of the same rename,
+/// as Linux queues them; FreeBSD queues it first. A rename split between two reads stays as it came.
+priv fn freebsd_order_moves(mut buf: [u8], n: u64) {
+    let hdr: u64 = 16
+    let at: u64 = 0
+    while at + hdr <= n {
+        let own: u64 = hdr + std.bytes.load_u32_le(buf, at + 12).to_u64()
+        let end: u64 = at + own
+        // IN_MOVE_SELF, whose event has no name
+        if (std.bytes.load_u32_le(buf, at + 4) & 0x800u32) != 0u32 && own == hdr {
+            let cookie: u32 = 0
+            for want in [0x4000_0040u32, 0x4000_0080u32] { // IN_ISDIR with IN_MOVED_FROM, then IN_MOVED_TO
+                if end + hdr > n || (std.bytes.load_u32_le(buf, end + 4) & want) != want { continue }
+                let c: u32 = std.bytes.load_u32_le(buf, end + 8)
+                if cookie != 0u32 && c != cookie { break }
+                cookie = c
+                end += hdr + std.bytes.load_u32_le(buf, end + 12).to_u64()
+            }
+            if end > n { return }
+            if end > at + hdr {
+                let moved: [u8; 16] = [0u8; 16]
+                for i in 0..hdr { moved[i] = buf[at + i] }
+                for i in at..end - hdr { buf[i] = buf[i + hdr] }
+                for i in 0..hdr { buf[end - hdr + i] = moved[i] }
+            }
+        }
+        at = end
+    }
+}
+
 /// Non-blocking read from the Linux `inotify` fd. Returns bytes read, or `-1` on `EAGAIN`/error.
 pub fn std.sys.pal_watch_linux_read(ifd: i32, mut buf: [u8]) -> i64 needs { std.sys.Fs } {
     if (std.os.target() is .Linux | .FreeBsd) && std.sys.allows_native_watch() {
@@ -202,6 +232,7 @@ pub fn std.sys.pal_watch_linux_read(ifd: i32, mut buf: [u8]) -> i64 needs { std.
                         -1i64
                     },
                 }
+                if std.os.target() is .FreeBsd && n > 0i64 { freebsd_order_moves(mut buf, n.to_u64()) }
                 break n
             }
         }

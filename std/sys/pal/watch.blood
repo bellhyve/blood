@@ -3,7 +3,7 @@
 ///
 /// - **Linux (`target_os() == 0`):** `inotify_init1`, `inotify_add_watch`, `inotify_rm_watch`,
 ///   `epoll_create1`, `epoll_ctl`, `epoll_wait`, `read`, and `close` through `LinuxInotifySys`.
-/// - **FreeBSD:** native `inotify` with `poll` for readiness, `kcmp` to verify descriptors,
+/// - **FreeBSD:** native `inotify` with `poll` for readiness, a private `kqueue` to verify descriptors,
 ///   and `inotify_add_watch_at` to watch pinned directories without pathname races.
 /// - **Windows (`target_os() == 2`):** Shared kernel32 primitives (`CreateIoCompletionPort`,
 ///   `GetQueuedCompletionStatusEx`, `CancelIoEx`, `GetOverlappedResult`,

@@ -201,7 +201,7 @@ pub fn std.sys.pal_watch_linux_guard_open(ifd: i32, ep: i32) -> std.sys.LinuxWat
 pub fn std.sys.pal_watch_linux_guard_owns(guard_ep: i32, fd: i32, tag: u64) -> bool needs { std.sys.Fs } {
     if guard_ep < 0i32 || fd < 0i32 || guard_ep == fd || tag == 0u64 { return false }
     if std.os.target() is .FreeBsd && std.sys.allows_native_watch() {
-        return freebsd_watch_guard_owns(guard_ep, fd)
+        return freebsd_watch_guard_owns(guard_ep, fd, tag)
     }
     if std.os.target() is .Linux && std.sys.allows_native_watch() {
         let info: GuardFdInfo = provide { std.os.Libc, std.mem.Arena } {

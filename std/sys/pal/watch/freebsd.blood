@@ -4,16 +4,13 @@ namespace std.sys;
 
 priv const FREEBSD_IN_FLAGS: i32 = 0x0010_0004;
 priv const FREEBSD_F_DUPFD_CLOEXEC: i32 = 17;
-priv const FREEBSD_KCMP_FILE: i32 = 100;
 
 @target(os: "freebsd")
 priv shareable extern service FreeBsdInotifySys {
     fn add_watch_at(fd: i32, dir_fd: i32, path: str, mask: u32) -> i32 fails { std.os.Errno } = "inotify_add_watch_at";
-    fn kcmp(pid1: i32, pid2: i32, kind: i32, first: u64, second: u64) -> i32 fails { std.os.Errno } = "kcmp";
 }
 
-/// The wait handle is a separate descriptor for the same inotify queue. The guard holds a third
-/// descriptor, so a closed read or wait fd can be recognized even when its number is reused.
+/// The wait handle is a separate descriptor for the same inotify queue.
 priv fn freebsd_watch_open() -> std.sys.LinuxWatchHandles fails { std.sys.IoError } {
     if !(std.os.target() is .FreeBsd) { fail std.sys.io_of(std.os.ENOSYS, "inotify") }
     provide { LinuxInotifySys, std.os.Libc } {
@@ -34,30 +31,40 @@ priv fn freebsd_watch_open() -> std.sys.LinuxWatchHandles fails { std.sys.IoErro
     }
 }
 
-priv fn freebsd_watch_guard_open(ifd: i32, ep: i32) -> std.sys.LinuxWatchGuard fails { std.sys.IoError } {
-    if !(std.os.target() is .FreeBsd) { fail std.sys.io_of(std.os.ENOSYS, "inotify") }
-    if ifd < 0 || ep < 0 || !freebsd_watch_guard_owns(ifd, ep) {
-        fail std.sys.io_of(std.os.EBADF, "inotify guard")
+priv fn freebsd_guard_change(guard: i32, ident: u64, filter: i16, flags: u16) -> i32 {
+    provide { std.os.KqueueSys } {
+        std.rt.kqueue_change_one(guard, std.os.Kevent64 { ident, filter, flags, udata: 0 })
     }
-    let fd: i32 = try {
-        provide { std.os.Libc } { std.os.Libc.fcntl(ifd, FREEBSD_F_DUPFD_CLOEXEC, 0)? }
-    } catch {
-        std.os.Errno { code } => fail std.sys.io_of(code, "fcntl(F_DUPFD_CLOEXEC)"),
-    }
-    // The two aliases have the same open file description, so they share the guard.
-    std.sys.LinuxWatchGuard { fd, token: 2u64 }
 }
 
-priv fn freebsd_watch_guard_owns(guard: i32, fd: i32) -> bool {
-    if !(std.os.target() is .FreeBsd) { return false }
-    let pid = std.os.current_pid().to_i32()
-    try {
-        provide { FreeBsdInotifySys } {
-            FreeBsdInotifySys.kcmp(pid, pid, FREEBSD_KCMP_FILE, guard.to_u64(), fd.to_u64())? == 0
-        }
+/// Opens a private `kqueue` holding `ifd`, `ep` and a user event named after the token, all
+/// disabled. The kernel drops a descriptor's entry when that descriptor closes.
+priv fn freebsd_watch_guard_open(ifd: i32, ep: i32) -> std.sys.LinuxWatchGuard fails { std.sys.IoError } {
+    if !(std.os.target() is .FreeBsd) { fail std.sys.io_of(std.os.ENOSYS, "kqueue") }
+    if ifd < 0 || ep < 0 { fail std.sys.io_of(std.os.EBADF, "kevent") }
+    let token: u64 = provide { std.os.Libc } { std.rt.temp_nonce(std.os.current_pid().to_i32(), "watch-guard") } | 2u64
+    let fd: i32 = try {
+        provide { std.os.KqueueFreeBsdSys } { std.os.KqueueFreeBsdSys.kqueuex(std.os.KQUEUE_CLOEXEC)? }
     } catch {
-        std.os.Errno { .. } => false,
+        std.os.Errno { code } => fail std.sys.io_of(code, "kqueuex"),
     }
+    let add: u16 = std.os.EV_ADD | std.os.EV_DISABLE
+    let rc: i32 = freebsd_guard_change(fd, token | 1u64, std.os.EVFILT_USER, add)
+    if rc == 0 { rc = freebsd_guard_change(fd, ifd.to_u64(), std.os.EVFILT_READ, add) }
+    if rc == 0 { rc = freebsd_guard_change(fd, ep.to_u64(), std.os.EVFILT_READ, add) }
+    if rc != 0 {
+        provide { std.os.Libc } { std.os.close_quiet(move std.os.from_raw(fd)) }
+        fail std.sys.io_of(rc, "kevent")
+    }
+    std.sys.LinuxWatchGuard { fd, token }
+}
+
+/// Without `EV_ADD`, disabling an entry the queue does not hold fails with `ENOENT`. The user event
+/// goes first, so a queue that reused the guard's number is never changed.
+priv fn freebsd_watch_guard_owns(guard: i32, fd: i32, tag: u64) -> bool {
+    if !(std.os.target() is .FreeBsd) { return false }
+    freebsd_guard_change(guard, tag | 1u64, std.os.EVFILT_USER, std.os.EV_DISABLE) == 0
+        && freebsd_guard_change(guard, fd.to_u64(), std.os.EVFILT_READ, std.os.EV_DISABLE) == 0
 }
 
 priv fn freebsd_watch_wait(fd: i32, timeout_ms: i32) -> bool fails { std.sys.IoError } {

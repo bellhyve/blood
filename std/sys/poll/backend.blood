@@ -296,7 +296,7 @@ priv fn kqueue_changes(kq: i32, changes: std.os.KeventBatch8, asked: i32, mut ev
 
 /// Applies a single change with an `EV_ERROR` receipt; `0` or errno. Lives in `std.rt` and builds
 /// FreeBSD's native batch itself, so the wake path calls no step-counted helper.
-priv fn std.rt.kqueue_change_one(kq: i32, change: std.os.Kevent64) -> i32 needs { std.os.KqueueSys } {
+pub fn std.rt.kqueue_change_one(kq: i32, change: std.os.Kevent64) -> i32 needs { std.os.KqueueSys } {
     if std.os.target() is .FreeBsd {
         let native = std.os.KeventFreeBsd {
             ident: change.ident, filter: change.filter, flags: change.flags | std.os.EV_RECEIPT,
