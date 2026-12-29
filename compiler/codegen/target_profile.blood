@@ -845,14 +845,9 @@ priv fn triple_os_named(part: str) -> Option<TargetOsKind> {
     for (prefix, os) in APPLE_OS_PREFIXES {
         if part.starts_with(prefix) && triple_is_version_suffix(part, prefix.len, SuffixEmpty.Allow) { return Option.Some(os) }
     }
-    if part == "freebsd" { return .Some(.FreeBsd) }
-    if part.starts_with("freebsd") && triple_is_version_suffix(part, 7, .Require) {
-        let .Some(version) = triple_os_version(part) else { return .None }
-        if version.major > 14 || (version.major == 14 && version.minor >= 5) { return .Some(.FreeBsd) }
-        return .None
-    }
     if part == "linux" { Option.Some(TargetOsKind.Linux) }
     else if part == "windows" { Option.Some(TargetOsKind.Windows) }
+    else if part.starts_with("freebsd") && triple_is_version_suffix(part, 7, SuffixEmpty.Allow) { Option.Some(TargetOsKind.FreeBsd) }
     else if part == "wasi"
         || (part.starts_with("wasip") && triple_is_version_suffix(part, 5, SuffixEmpty.Require))
         || (part.starts_with("wasi") && triple_is_version_suffix(part, 4, SuffixEmpty.Require))
@@ -1063,6 +1058,12 @@ priv fn parse_triple_checked(name: str) -> Result<TargetSpec, AppleTripleRejecti
         return .Err(.Unrecognized)
     }
     if vendor is ParsedVendor.Distro && !(os is TargetOsKind.Linux || os is TargetOsKind.FreeBsd) { return .Err(.Unrecognized) }
+    // 14.5 is the oldest FreeBSD supported. A packaged Clang names the release its package was
+    // built on (`x86_64-portbld-freebsd14.4` on a 14.5 host), which is not a target anyone chose.
+    if os is .FreeBsd && !(vendor is .Distro) && os_part != "freebsd" {
+        let .Some(version) = triple_os_version(os_part) else { return .Err(.Unrecognized) }
+        if version.major < 14 || (version.major == 14 && version.minor < 5) { return .Err(.Unrecognized) }
+    }
     let resolved_env: ParsedEnv = match env {
         .Some(value) => value,
         .None => triple_default_env(os),

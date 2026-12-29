@@ -143,7 +143,7 @@ test "every target's short name and canonical triple parse back to the same targ
     assert ANDROID_ARM64.triple() == "aarch64-unknown-linux-android28"
     assert ANDROID_ARM64.is_elf() && !ANDROID_ARM64.is_apple() && !ANDROID_ARM64.is_windows() && !ANDROID_ARM64.is_wasm() && !ANDROID_ARM64.is_musl()
     assert ANDROID_ARM64.is_android() && !LINUX_ARM64.is_android()
-    for spell in ["freebsd-x64", "x86_64-unknown-freebsd", "x86_64-unknown-freebsd14.5", "x86_64-unknown-freebsd14.6", "x86_64-unknown-freebsd15.1", "amd64-freebsd16", "x86_64-portbld-freebsd15.1"] {
+    for spell in ["freebsd-x64", "x86_64-unknown-freebsd", "x86_64-unknown-freebsd14.5", "x86_64-unknown-freebsd14.6", "x86_64-unknown-freebsd15.1", "amd64-freebsd16", "x86_64-portbld-freebsd15.1", "x86_64-portbld-freebsd14.4"] {
         assert Target.parse(spell)? == FREEBSD_X64
     }
     assert FREEBSD_X64.is_freebsd() && FREEBSD_X64.is_elf() && !FREEBSD_X64.is_apple() && !FREEBSD_X64.is_windows() && !LINUX_X64.is_freebsd()
