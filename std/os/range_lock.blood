@@ -67,6 +67,11 @@ priv fn range_table_address() -> u64 {
     }
 }
 
+/// The table's mutex, its first word. Only this namespace may take a raw lock: it counts no steps.
+priv fn range_table_lock(base: u64) { mutex_lock_raw(base) }
+
+priv fn range_table_unlock(base: u64) { mutex_unlock_raw(base) }
+
 namespace std.sys
 
 priv const FREEBSD_KCMP_FILE: i32 = 100
@@ -144,11 +149,11 @@ priv fn RangeLockTable.close_leave(table: RangeLockTable) {
     }
 }
 
-priv fn RangeLockTable.lock(table: RangeLockTable) { std.rt.mutex_lock_raw(table.base) }
+priv fn RangeLockTable.lock(table: RangeLockTable) { std.rt.range_table_lock(table.base) }
 
 priv fn RangeLockTable.unlock(table: RangeLockTable) {
     if table.len() == 0 { std.rt.atomic_store_at<u32>(table.base + RANGE_ARMED, 0u32, .SeqCst) }
-    std.rt.mutex_unlock_raw(table.base)
+    std.rt.range_table_unlock(table.base)
 }
 
 /// Under the mutex, route new closes through it and drain those already past the check.
