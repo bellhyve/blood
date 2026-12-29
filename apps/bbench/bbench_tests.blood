@@ -2639,7 +2639,8 @@ test "e2e per-child peak RSS is not polluted by larger prior child or parent RSS
         let bloat: Vec<u8> = Vec.filled(12_582_912u64, 1u8)
         assert bloat[0] == 1u8 && bloat[12_582_911] == 1u8
         let parent_peak: u64 = std.perf.peak_rss_bytes() ?? 0u64
-        assert parent_peak >= 12_582_912u64
+        // FreeBSD samples a process's peak on clock ticks, so it can miss a buffer or child this brief.
+        assert std.os.freebsd() || parent_peak >= 12_582_912u64
 
         // A failed exec inside the Linux probe must never leak the parent's VmHWM.
         if std.os.linux() {
@@ -2661,6 +2662,7 @@ test "e2e per-child peak RSS is not polluted by larger prior child or parent RSS
         ])?
         let .Ok((rep, code)) = execute_suite(opts) else { assert false; return }
         assert code == 0 && rep.results.len() == 3
+        if std.os.freebsd() { assert rep.results[1].resources.peak_rss_median_bytes < 8_388_608u64; return }
 
         let big_res: ResourceStats = rep.results[0].resources
         if big_res.peak_rss_median_bytes == 0u64 {
@@ -2672,8 +2674,6 @@ test "e2e per-child peak RSS is not polluted by larger prior child or parent RSS
 
         let tiny_res: ResourceStats = rep.results[1].resources
         let sh_res: ResourceStats = rep.results[2].resources
-        // FreeBSD samples a process's peak on clock ticks, so children this short can report zero.
-        if std.os.freebsd() { assert tiny_res.peak_rss_median_bytes < 8_388_608u64; return }
         if tiny_res.peak_rss_median_bytes == 0u64 {
             assert std.os.linux()
             assert tiny_res.peak_rss_floor_bytes is .Some(f) && f >= 12_582_912u64
