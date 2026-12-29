@@ -73,8 +73,10 @@ test "prune_target_blocks keeps only the target's own foreign calls, and CNfds i
 test "a foreign call whose @target leaves out the target and still runs there is refused at Emit" {
     let refused = try { let _ = emit_fn_unit(ir_probe_unit(rtp_wire("aarch64-apple-darwin", 14u8, true), [])?)?; "" } catch { BodyGap { reason } => reason, Malformed { .. } => "malformed" }
     assert refused == "foreign symbol 'epoll_create1' is @target(os = \"linux\") and reachable on aarch64-apple-darwin"
-    let both = try { let _ = emit_fn_unit(ir_probe_unit(rtp_wire("x86_64-pc-windows-msvc", 2u8, false), [])?)?; "" } catch { BodyGap { reason } => reason, Malformed { .. } => "malformed" }
-    assert both == "foreign symbol 'kqueue' is @target(os = \"macos\") and reachable on x86_64-pc-windows-msvc"
+    for (mask, words) in [(2u8, "\"macos\""), (16u8, "\"freebsd\""), (18u8, "\"macos\", os = \"freebsd\"")] {
+        let reason = try { let _ = emit_fn_unit(ir_probe_unit(rtp_wire("x86_64-pc-windows-msvc", mask, false), [])?)?; "" } catch { BodyGap { reason } => reason, Malformed { .. } => "malformed" }
+        assert reason == "foreign symbol 'kqueue' is @target(os = ${words}) and reachable on x86_64-pc-windows-msvc"
+    }
 }
 
 /// pain #185: a `@target(os = "linux")` `@c_fn` body calls its OS's foreign op with no

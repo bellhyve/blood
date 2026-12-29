@@ -606,7 +606,7 @@ test "printer prints and round-trips @target on extern services and foreign ops"
     assert m1.contains("@target(os: \"macos\", os: \"windows\") @c_symbol(\"alt\") fn alt(")
     assert blood.codec.encode(mf2.draft.def)? == blood.codec.encode(mf.draft.def)?
 
-    for bad_mask in [0u8, 32u8] {
+    for bad_mask in [0u8, blood.TARGET_OS_MASK + 1u8] {
         let bad = target_mask_service_def(bad_mask)
         assert try { let _ = print(bad, blood.Presentation { name: "app.Bad", docs: "", locals: [], slots: [] })?; false } catch { err => ht_is_malformed(err) }
     }
@@ -622,7 +622,7 @@ test "printer prints every @target mask from TARGET_OS_WORDS in order and round-
         let mask = n.to_u8()
         let d = target_mask_service_def(mask)
         let p = blood.Presentation { name: "app.S", docs: "", locals: [], slots: [] }
-        if mask == 0 || (mask > 31 && mask != 255) {
+        if mask == 0 || (mask > blood.TARGET_OS_MASK && mask != 255) {
             assert try { let _ = print(d, p)?; false } catch { err => ht_is_malformed(err) }
         } else if mask == 255u8 {
             assert !std.text.contains(print(d, p)?.text, "@target")
@@ -630,7 +630,7 @@ test "printer prints every @target mask from TARGET_OS_WORDS in order and round-
             let text = print(d, p)?.text
             let expected: str = "@target("
             let first = true
-            for i in 0..5 {
+            for i in 0..words.len() {
                 if (mask & bits[i]) != 0u8 {
                     if !first { expected.push(", ") }
                     expected.push("os: \"${words[i]}\"")

@@ -83,17 +83,16 @@ pub struct DefFn {
     target_features: u16 = 0u16
 }
 
-/// One `@target(os = ..)` word and the bit it sets in `DefOpSig.target_mask`, keyed by `std.os.Os` tag.
-/// The bit is the stored wire value, not an enum tag ordinal; rows are in printed order.
-pub struct TargetOsWord { tag: u8, word: str, bit: u8 }
+/// One `@target` word and its wire bit in `DefOpSig.target_mask`.
+pub struct TargetOsWord { pub word: str, pub bit: u8 }
 
-/// The OS words `@target(os = ..)` accepts, in printed order.
+/// Printed in ABI tag order. A seed must recognize a word before its own std can use it.
 pub const TARGET_OS_WORDS: [TargetOsWord; 5] = [
-    TargetOsWord { tag: 0u8, word: "linux", bit: 1u8 },
-    TargetOsWord { tag: 1u8, word: "macos", bit: 2u8 },
-    TargetOsWord { tag: 2u8, word: "windows", bit: 4u8 },
-    TargetOsWord { tag: 3u8, word: "wasm", bit: 8u8 },
-    TargetOsWord { tag: 4u8, word: "freebsd", bit: 16u8 },
+    TargetOsWord { word: "linux", bit: 1u8 },
+    TargetOsWord { word: "macos", bit: 2u8 },
+    TargetOsWord { word: "windows", bit: 4u8 },
+    TargetOsWord { word: "wasm", bit: 8u8 },
+    TargetOsWord { word: "freebsd", bit: 16u8 },
 ]
 
 /// The largest written `@target` mask: the OR of every named OS bit. `255` is the all-OS sentinel.
@@ -560,9 +559,10 @@ pub fn test_skip_reason_ok(reason: str) -> bool {
     reason.trim().len() > 0u64
 }
 
-/// The `TARGET_OS_WORDS` bit for a 0..4 OS tag (`0`=linux, `1`=macos, `2`=windows, `3`=wasm, `4`=freebsd).
+/// The wire bit for an OS tag, or zero for an unknown tag.
 pub fn target_os_bit(os_tag: u8) -> u8 {
-    if os_tag < 5u8 { 1u8 << os_tag } else { 0u8 }
+    let tag = os_tag.to_u64()
+    if tag < TARGET_OS_WORDS.len() { TARGET_OS_WORDS[tag].bit } else { 0u8 }
 }
 
 /// Nominal variants carry their 16-byte origin; a structural kind cannot accidentally acquire one.

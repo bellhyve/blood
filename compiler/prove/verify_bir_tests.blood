@@ -4798,6 +4798,23 @@ priv fn vt_ops_rule(m: compiler.BirModule, slots: Vec<compiler.BirSlot>, reg_typ
     vt_structural_rule(m, f)
 }
 
+test "TargetOs accepts u8 or four or five unit variants" {
+    let m = vt_operand_module()
+    let op = compiler.BirOp.TargetOs { dst: 0 }
+    assert vt_ops_rule(m, [], [VT_U8], [op.clone()]) is .None
+    m.enums[0].variants = []
+    for name in ["Linux", "MacOs", "Windows", "Wasm", "FreeBsd", "Extra"] {
+        m.enums[0].variants.push(compiler.BirVariantDef { name: name.clone(), fields: [], field_ranges: [] })
+        let n = m.enums[0].variants.len()
+        let rule = vt_ops_rule(m, [], [VT_ORDER], [op.clone()])
+        if n == 4 || n == 5 { assert rule is .None } else { assert rule is .Some(.LoadType) }
+    }
+    let _ = m.enums[0].variants.pop()?
+    m.enums[0].variants[4].fields.push(compiler.BirField { name: "value", ty: VT_U8 })
+    m.enums[0].variants[4].field_ranges.push(.None)
+    assert vt_ops_rule(m, [], [VT_ORDER], [op]) is .Some(.LoadType)
+}
+
 test "a wall-clock result may be a u64, an i64 or a std.time.Timestamp record" {
     let m = vt_operand_module()
     for ty in [VT_U64, VT_I64, VT_STAMP] {

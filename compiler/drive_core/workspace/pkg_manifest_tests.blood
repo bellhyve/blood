@@ -57,7 +57,7 @@ test "manifest rpath restricts @ keywords to macos and refuses relative or empty
         "-Wl,-rpath,@executable_path/../Frameworks",
         "-Wl,-rpath,@rpath/sub",
     ]
-    for sec in ["common", "linux", "windows"] {
+    for sec in ["common", "linux", "freebsd", "windows"] {
         for flag in at_flags {
             let link = "Link { ld_flags: [\"${flag}\"] }"
             let src = "Package { name: \"x\", ffi: Ffi { ${sec}: ${link} } }\n"
@@ -86,7 +86,7 @@ test "manifest rpath restricts @ keywords to macos and refuses relative or empty
         "-Wl,-rpath,/usr/lib::/usr/local/lib",
         "-Wl,-rpath,/usr/lib/sub/..",
     ]
-    for sec in ["common", "linux", "macos", "windows"] {
+    for sec in ["common", "linux", "freebsd", "macos", "windows"] {
         for flag in bad_rel {
             let link = "Link { ld_flags: [\"${flag}\"] }"
             let src = "Package { name: \"x\", ffi: Ffi { ${sec}: ${link} } }\n"
@@ -3423,7 +3423,7 @@ test "pkg_ffi_counts deduplicates across OS sections, ungranted external c_sourc
         linux: LinkSpec { c_sources: ["host.c"], libs: [] }
     }
     assert pkg_ffi_counts(multi.clone()) == (2u64, 1u64) && pkg_ffi_summary(multi) == "ffi (2 c_sources, 1 lib)"
-    let single = FfiSpec { linux: LinkSpec { c_sources: ["only.c"], libs: ["a", "b"] } }
+    let single = FfiSpec { freebsd: LinkSpec { c_sources: ["only.c"], libs: ["a", "b"] } }
     assert pkg_ffi_summary(single) == "ffi (1 c_source, 2 libs)"
 
     provide { std.os.Libc, std.sys.SystemEnv } {

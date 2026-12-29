@@ -194,7 +194,7 @@ priv fn unit_call_target_masks(
             }
         }
     }
-    if seen_bits != blood.TARGET_OS_MASK { return .None }
+    // Only profiled OSes participate: the seed can recognize words with no target yet.
     let any_os_cut = false
     for bi in 0..nb {
         let bm = block_masks[bi]

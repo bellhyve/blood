@@ -176,9 +176,11 @@ pub fn sn_order_holds(deps: blood.Sigs, node: blood.TyNode) -> bool {
     sn_unit_enum_holds(deps, node, blood.STD_SYNC_ORDERING_ORIGIN, ["Relaxed", "Acquire", "Release", "AcqRel", "SeqCst"])
 }
 
-/// Whether `node` names canonical `std.os.Os` (4 unit variants in `@target(os = ...)` tag order).
+/// Accept the current std and the next std with FreeBsd appended in ABI tag order.
 pub fn sn_target_os_enum_holds(deps: blood.Sigs, node: blood.TyNode) -> bool {
-    sn_unit_enum_holds(deps, node, blood.STD_OS_ORIGIN, ["Linux", "MacOs", "Windows", "Wasm", "FreeBsd"])
+    let names: [str; 5] = ["Linux", "MacOs", "Windows", "Wasm", "FreeBsd"]
+    sn_unit_enum_holds(deps, node, blood.STD_OS_ORIGIN, names[0..4]) ||
+        sn_unit_enum_holds(deps, node, blood.STD_OS_ORIGIN, names)
 }
 
 /// Whether `node` is an `i64` or a struct of one `i64` field (`std.time.Timestamp`).

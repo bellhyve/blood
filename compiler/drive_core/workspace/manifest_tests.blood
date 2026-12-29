@@ -502,8 +502,9 @@ test "a user checkout decides Ordinary and a compiler-trust root decides Tool on
     }
 }
 test "FfiSpec decodes windows link inputs and pkg_native_link selects them only on Windows targets" {
-    let p = pkg_decode("Package {\n  name: \"winapp\"\n  ffi: .Some { value: Ffi {\n    symbols: [\"win_*\"]\n    common: Link { libs: [\"commonlib\"] }\n    macos: Link { frameworks: [\"AppKit\"] }\n    linux: Link { libs: [\"wayland-client\"] }\n    windows: Link { c_sources: [\"win/shell_win.c\"], include_dirs: [\"win\"], c_flags: [\"-DUNICODE\"], libs: [\"user32\", \"gdi32\"], lib_dirs: [\"win/lib\"] }\n  } }\n}\n")?
+    let p = pkg_decode("Package {\n  name: \"winapp\"\n  ffi: .Some { value: Ffi {\n    symbols: [\"win_*\"]\n    common: Link { libs: [\"commonlib\"] }\n    macos: Link { frameworks: [\"AppKit\"] }\n    linux: Link { libs: [\"wayland-client\"] }\n    freebsd: Link { libs: [\"util\"] }\n    windows: Link { c_sources: [\"win/shell_win.c\"], include_dirs: [\"win\"], c_flags: [\"-DUNICODE\"], libs: [\"user32\", \"gdi32\"], lib_dirs: [\"win/lib\"] }\n  } }\n}\n")?
     let Option.Some(f) = p.ffi else { assert false; return }
+    assert f.freebsd.libs == ["util"]
     assert f.windows.c_sources == ["win/shell_win.c"]
     assert f.windows.include_dirs == ["win"]
     assert f.windows.c_flags == ["-DUNICODE"]
@@ -512,7 +513,7 @@ test "FfiSpec decodes windows link inputs and pkg_native_link selects them only 
 
     provide { std.os.Libc } {
         let d = mem_files()
-        disk_replace(mut d, "repo/package.blood", std.bytes.of_str("Package {\n  name: \"winapp\"\n  ffi: .Some { value: Ffi {\n    symbols: [\"win_*\"]\n    common: Link { libs: [\"commonlib\"] }\n    macos: Link { frameworks: [\"AppKit\"] }\n    linux: Link { libs: [\"wayland-client\"] }\n    windows: Link { c_sources: [\"win/shell_win.c\"], include_dirs: [\"win\"], libs: [\"user32\", \"gdi32\"] }\n  } }\n}\n"))?
+        disk_replace(mut d, "repo/package.blood", std.bytes.of_str("Package {\n  name: \"winapp\"\n  ffi: .Some { value: Ffi {\n    symbols: [\"win_*\"]\n    common: Link { libs: [\"commonlib\"] }\n    macos: Link { frameworks: [\"AppKit\"] }\n    linux: Link { libs: [\"wayland-client\"] }\n    freebsd: Link { libs: [\"util\"] }\n    windows: Link { c_sources: [\"win/shell_win.c\"], include_dirs: [\"win\"], libs: [\"user32\", \"gdi32\"] }\n  } }\n}\n"))?
         disk_replace(mut d, "repo/main.blood", std.bytes.of_str("namespace winapp;\nfn main() { () }\n"))?
         let win64 = pkg_native_link(mut d, "repo", "main.blood", "windows-x64")?
         assert win64.libs == ["commonlib", "user32", "gdi32"]
@@ -705,7 +706,7 @@ test "pkg_link_ok accepts operand-free wasm ld_flags and keeps file-taking or pl
 
 test "pkg_link_ok accepts exact -Wl,/SUBSYSTEM:WINDOWS only in windows.ld_flags and rejects variants" {
     assert pkg_link_ok("windows", "ld_flags", WINDOWS_GUI_SUBSYSTEM_FLAG)
-    for sec in ["common", "macos", "linux"] {
+    for sec in ["common", "macos", "linux", "freebsd"] {
         assert !pkg_link_ok(sec, "ld_flags", WINDOWS_GUI_SUBSYSTEM_FLAG)
         let refused = try {
             let _ = pkg_decode("Package { name: \"g\", ffi: Ffi { symbols: [], ${sec}: Link { ld_flags: [\"-Wl,/SUBSYSTEM:WINDOWS\"] } } }\n")?
@@ -781,7 +782,7 @@ test "pkg_link_ok accepts strict -Wl,/DELAYLOAD:<name>.dll only in windows.ld_fl
     }
 
     let sample = "-Wl,/DELAYLOAD:vulkan-1.dll"
-    for sec in ["common", "macos", "linux"] {
+    for sec in ["common", "macos", "linux", "freebsd"] {
         assert !pkg_link_ok(sec, "ld_flags", sample)
         let refused = try {
             let _ = pkg_decode("Package { name: \"g\", ffi: Ffi { symbols: [], ${sec}: Link { ld_flags: [\"${sample}\"] } } }\n")?
@@ -1599,7 +1600,7 @@ test "pkg_discover_with_overlays admits unsaved files under package rules and en
 }
 
 test "pkg_link_ok rejects reserved linker option names and non-plain entries in libs and frameworks" {
-    let sections: Vec<str> = ["common", "macos", "linux", "windows"]
+    let sections: Vec<str> = ["common", "macos", "linux", "freebsd", "windows"]
     let bad_libs: Vec<str> = [
         "", ".", "..", "-z", "@rsp", ":foo.so", "a=b", "a/b", "a\\b", "m,z",
         "to_library", "optional=to_library", "oad", "oad_hidden",
@@ -1623,7 +1624,7 @@ test "pkg_link_ok rejects reserved linker option names and non-plain entries in 
             assert pkg_link_ok(sec, "frameworks", ok_fw)
         }
     }
-    for sec in ["common", "macos", "linux", "windows"] {
+    for sec in ["common", "macos", "linux", "freebsd", "windows"] {
         for bad in ["to_library", "optional=to_library", "oad", "azy_library", "d_classic", "ibrary-path=/x", ":foo.so", "TCG"] {
             let refused = try {
                 let _ = pkg_decode("Package { name: \"p\", ffi: Ffi { symbols: [], ${sec}: Link { libs: [\"${bad}\"] } } }\n")?

@@ -902,6 +902,25 @@ priv fn sn_probe_with(src: str, names: blood.Names) -> blood.Def fails { blood.R
     try { blood.resolve.resolve_at(blood.parse("namespace std.test_probe; $src")?, 0, names, "std/sig_node_probe.blood")?.def } catch { _ => fail blood.Rejected { diags: [] } }
 }
 
+test "target_os_enum accepts only the current and extended unit variants in ABI order" {
+    let node = blood.TyNode.Named { slot: blood.SlotPath { slots: [0] }, args: [] }
+    for (count, last, payload, want) in [
+        (3u64, "Windows", false, false), (4u64, "Wasm", false, true),
+        (5u64, "FreeBsd", false, true), (6u64, "Extra", false, false),
+        (5u64, "Other", false, false), (5u64, "FreeBsd", true, false),
+    ] {
+        let variants: Vec<blood.SigVariant> = []
+        for name in ["Linux", "MacOs", "Windows", "Wasm", "FreeBsd"] {
+            if variants.len() + 1 == count { break }
+            variants.push(blood.SigVariant { name: name.clone(), fields: [] })
+        }
+        variants.push(blood.SigVariant { name: last.clone(), fields: if payload { [sn_up_field("value", 0)] } else { [] } })
+        let sig = fx_sig([blood.TyNode.Bool], blood.SigNode.Enum { origin: blood.STD_OS_ORIGIN, variants, ownership: blood.DeclOwnership.Affine })
+        let deps = blood.Sigs { slot: [0u32], defs: [fx_hash(1)], sigs: [sig], edges: [[]] }
+        assert sn_target_os_enum_holds(deps, node) == want
+    }
+}
+
 /// `blood.own.is_unique_placed` recurses through `Tuple`, `Array`, `Slice`, `Buf`, and
 /// `Named.args`, so `rt_slice_mut_at` rejects linear or non-placed elements nested inside
 /// composites at check time (and linear generic parameters nested in them too).
