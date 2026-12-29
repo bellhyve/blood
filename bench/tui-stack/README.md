@@ -1,56 +1,81 @@
 # tui-stack
 
-Standalone POSIX `sh` + `awk` + `jq` + `perl` (`Time::HiRes`, zero Python, zero `eval`) benchmark
-runner for tracking compile time, incremental check latency, binary size, peak RSS, and runtime
-throughput of the Blood TUI stack (`apps/bfzf`) across Blood compiler
-releases.
+Standalone pure-Blood benchmark runner (no `sh`, `awk`, `jq`, `perl`, or Python) for tracking
+compile time, incremental check latency, binary size, peak RSS, and runtime throughput of the
+Blood TUI stack (`apps/bfzf`) across Blood compiler releases. It lives outside `workspace.blood`
+and depends only on `std`, `apps/bbench` (via `--bbench`, `PATH`, or built from the checkout), and
+OS tools `git`, `cp`, and optional `/usr/bin/time`, `strip`, and `codesign`.
 
 ## Usage
 
+Run from `bench/tui-stack/` using a separate store (the runner discovers the repository root from
+the current directory, or pass `--repo DIR`):
+
 ```sh
-# Self-test helpers and `blood.app-bench/1` schema validator
-sh bench/tui-stack/run.sh --selftest
+# Run unit tests (including CLI, raw-byte OsPath, redaction, and schema checks)
+blood --db /tmp/tui-stack-db test .
 
 # Preview planned configuration without building
-sh bench/tui-stack/run.sh --dry-run
+blood --db /tmp/tui-stack-db run --dev -- --dry-run
+
+# Build the standalone runner binary once, then run from the repo root (or anywhere with --repo)
+blood --db /tmp/tui-stack-db build --dev bench.tui_stack.main -o /tmp/tui-stack-bench
 
 # Append one `blood.app-bench/1` JSONL row per app to bench/tui-stack/releases.jsonl
-sh bench/tui-stack/run.sh --blood /path/to/blood --opt 2 --lto thin --runs 5 --warmup 1
+/tmp/tui-stack-bench --blood /path/to/blood --opt 2 --lto thin --runs 5 --warmup 1
 
-# Single app to stdout with Linux core pinning
-sh bench/tui-stack/run.sh --blood /path/to/blood --apps bfzf --pin-core 0 --out -
+# Single app to stdout with Linux core pinning and an optional prebuilt bbench
+/tmp/tui-stack-bench --blood /path/to/blood --bbench /path/to/bbench --apps bfzf --pin-core 0 --out -
 ```
 
 ## Notes
 
-- **Zero mutation of the live checkout:** builds run against a fresh temporary `--db`, and
-  `check_warm_1line_ms` appends a comment inside an isolated clone/hardlink copy of the tree
-  (verifying the target is a regular file whose physical parent directory stays inside the scratch
-  copy, rejecting symlinked trees, and restoring the file on exit or failure).
-  `bench/tui-stack/releases.jsonl` is listed in `bench/tui-stack/.gitignore` so repeated runs do
-  not flip `repo_dirty` to `true`; commit a snapshot explicitly with `git add -f` when desired.
-- **No hostnames or paths emitted:** JSONL output, `--dry-run` JSON, and stderr diagnostics
-  omit or redact hostnames, usernames, and filesystem paths. `host_profile` records only `os`,
-  `arch`, `cpu`, `cores`, and `mem_bytes`, alongside optional `host_load_1m`, Linux
-  `steal_jiffies`, and `peak_rss_floor_bytes` (`/usr/bin/time` baseline on `true`). Custom
-  `--out` paths are displayed as their basename in `--dry-run`, `--keep-work` prints only the
-  scratch directory basename under `TMPDIR`, and failed command log tails redact workspace,
-  scratch, compiler, home, temp, and host strings. `blood --version` is read from stdout only and
-  parsed strictly (`blood_version`, `blood_image` from the compiler image hash, `store_vintage`
-  from the store format digest); `--blood-rev` and `--blood-image` are validated against
+- **Zero mutation of the live checkout and signal cleanup:** builds run against a fresh temporary
+  `--db`, and `check_warm_1line_ms` appends a comment inside an isolated clone/hardlink copy of the
+  tree (verifying the target is a regular file whose physical parent directory stays inside the
+  scratch copy, rejecting symlinked trees, unlinking before writing, and restoring the file on exit
+  or failure). A `std.sys.Signals` watcher holds `SIGINT`, `SIGTERM`, and `SIGHUP` while the
+  scratch directory exists, checks for cancellation between steps and after child exits, restores
+  any touched scratch file, removes the scratch directory (unless `--keep-work`), and exits with
+  `128 + signal` (`130`, `143`, `129`). `bench/tui-stack/releases.jsonl` is listed in
+  `bench/tui-stack/.gitignore` so repeated runs do not flip `repo_dirty` to `true`; commit a
+  snapshot explicitly with `git add -f` when desired.
+- **CLI parsing and raw-byte paths:** arguments are parsed with `std.cli` from
+  `std.os.args_bytes()`, and usage errors are mapped to path-free exit-2 diagnostics. `--out`
+  preserves raw `std.path.OsPath` bytes on POSIX through `stat_follow_os` and `open_os` append, so
+  non-UTF-8 filenames (and files inside an existing non-UTF-8 parent directory) never alias a
+  `U+FFFD` sibling. Missing UTF-8 parent directories are created via `std.sys.Fs.make_dir_all`;
+  missing non-UTF-8 parent directories fail closed with exit 2 because `std.sys.Fs` does not yet
+  provide `make_dir_all_os` in the released `std-store`. `--repo`, `--blood` (and `BLOOD`), and
+  `--bbench` feed `str`-only `std.sys` APIs and reject invalid UTF-8 with exit 2 before any side
+  effects. `--runs` is bounded to `1..10000`, `--warmup` to `0..10000`, and `--threads` to `1..8`.
+- **No hostnames or paths emitted:** JSONL output, `--dry-run` JSON, and stderr diagnostics omit
+  or redact hostnames and filesystem paths. `host_profile` records only `os`, `arch`, `cpu`,
+  `cores` (`std.os.cpu_count`), and `mem_bytes`, alongside optional `host_load_1m`
+  (`std.perf.host_loadavg_1m`), Linux `steal_jiffies`, and `peak_rss_floor_bytes` (`/usr/bin/time`
+  baseline on `true`). Custom `--out` paths are displayed as their basename in `--dry-run`,
+  `--keep-work` prints only the scratch directory basename under `TMPDIR`, and failed command log
+  tails redact workspace, scratch, compiler, `bbench`, home, physical and logical `PWD`, temp, and
+  host strings. `blood --version` is read from stdout only and parsed strictly (`blood_version`,
+  `blood_image`, `store_vintage`); `--blood-rev` and `--blood-image` are validated against
   `[A-Za-z0-9._:+=-]`, and `blood_rev` defaults to `null` unless supplied.
-- **Single-process timing:** compile and incremental checks (`check_cold_ms`, `build_cold_ms`,
-  `check_warm_noop_ms`, `check_warm_1line_ms`) and `bfzf` queries all record `CLOCK_MONOTONIC`
-  around `fork`/`waitpid` inside one already-started `perl` process so interpreter startup is
-  excluded from every timed measurement.
+- **Compile and incremental timing:** `check_cold_ms`, `build_cold_ms`, `check_warm_noop_ms`, and
+  `check_warm_1line_ms` are timed directly in Blood with `std.perf.now_ns()` around
+  `std.sys.Process`.
+- **`bfzf` timing, regular-file stdin, and corpus:** cycles
+  `git ls-tree -r --name-only <corpus-rev>` (default `d58525c128`, falling back to `HEAD` only when
+  the default is absent; invalid explicit revisions fail with exit 2) to 100,000 lines in
+  `corpus-100k.txt`, hashes it with `std.crypto.sha256`, and runs the four canonical queries
+  (`instclose`, `cli_verdict`, `test`, `compiler blood !test`). One untimed run checks the exit
+  status (`0` or `1`) and counts matching lines. Warmups, timed runs, optional Linux core pinning
+  (`--pin-core 0..1023`, passed to `bbench --pin` outside the timed sample), and runtime peak RSS
+  (from the `test` query's `peak_rss_median_bytes`) are driven by `apps/bbench` with
+  `--shell none --stdin corpus-100k.txt` so `bfzf` receives a regular-file fd 0 and takes its
+  presized-buffer path. When `bbench` is neither passed with `--bbench` nor found on `PATH`, the
+  runner builds `bbench.main` (`--dev`) into the scratch directory using its own temporary `--db`.
+  `--ignore-failure` is passed only when the untimed run exits `1`, and every timed sample's
+  `exit_code` in the `bbench` JSON report is verified to be `0` or `1`.
 - **Schema (`blood.app-bench/1`):** every row carries `schema_version: 1`, `v`, compiler
   provenance, `profile`, `opt`, `lto`, `target`, `check_warm_1line_ms`, `wasm_bytes: null`, and
   strictly unit-suffixed keys inside `metrics` (`*_ms`, `*_ns`, `*_bytes`, `*_mib_s`, `*_count`).
-  `--profile dev` defaults to `--lto off` and rejects explicit `thin`/`full`; `--threads` is `1..8`.
-- **`bfzf` timing & corpus:** cycles `git ls-tree -r --name-only <corpus-rev>` (default
-  `d58525c128`, falling back to `HEAD` only when the default is absent; invalid explicit revisions
-  fail with exit 2) to 100,000 lines and measures the four canonical queries (`instclose`,
-  `cli_verdict`, `test`, `compiler blood !test`) with `bfzf -j <threads> -f`. Warmup and timed
-  runs execute inside a single `perl` (`CLOCK_MONOTONIC`) process so interpreter startup is
-  excluded from the measured duration and exit status `1` (no matches) is distinguished from
-  `taskset` failures or `bfzf` exit `2`.
+  `--profile dev` defaults to `--lto off` and rejects explicit `thin`/`full`.

@@ -605,7 +605,7 @@ fn read_base_ref_inner(dir: str, expected: Option<BorrowedBase>) -> ResolvedBase
     let ref_path = "$dir/base.ref"
     let st_path = std.sys.Fs.lstat(ref_path) ?? fail CacheFault.Missing
     if !(st_path.kind is .File) || st_path.len == 0 || st_path.len > BORROW_REF_MAX { fail CacheFault.Damaged }
-    let fd = std.sys.Fs.open(ref_path, .ReadNonBlock) ?? fail CacheFault.Storage
+    let fd = std.sys.Fs.open(ref_path, .ReadNonBlockNoFollow) ?? fail CacheFault.Storage
     defer std.sys.close_quiet(move fd)
     let st_fd = std.sys.Fs.stat_fd(fd) ?? fail CacheFault.Storage
     if !(st_fd.kind is .File) || st_fd.len != st_path.len || st_fd.modified.ns != st_path.modified.ns { fail CacheFault.Damaged }
@@ -705,7 +705,7 @@ fn verify_pack_span(path: str, expect: PackExpect, origin: u64, span: Span) need
     let mapped: Option<std.ReadMap> = {
         defer std.sys.close_quiet(move fd)
         if off > id.len || raw_len > id.len - off { fail CacheFault.Damaged }
-        if has_file_id && id.len != 0 { pack_try_mmap_fd(fd, id.len)? } else { .None }
+        if has_file_id && id.len != 0 { mmap_ro_fd_exact(fd, id.len)? } else { .None }
     }
     match mapped {
         .Some(m) => {
@@ -865,7 +865,7 @@ fn zstd_scratch_maybe_shrink(mut scratch: std.compress.zstd.DecompressScratch, r
 }
 
 fn vec_scratch_release(mut out: Vec<u8>, peak: u64) {
-    let big = peak > PACK_SCRATCH_MAX || out.len() > PACK_SCRATCH_MAX || out.items.len() > PACK_SCRATCH_MAX
+    let big = peak > PACK_SCRATCH_MAX || out.cap() > PACK_SCRATCH_MAX
     out.clear()
     if big { out = [] }
 }
@@ -1232,6 +1232,8 @@ struct Writer {
     frozen_tail_map: PackMap = PackMap {}
     frozen_raw: std.bytes.Bytes = std.bytes.Bytes.new()
     frozen_scratch: std.compress.zstd.DecompressScratch = std.compress.zstd.DecompressScratch.new()
+    /// Authenticated, decompressed `.Anchor(.Page(_))` bytes moved from `Cache` in `write_run`.
+    frozen_pages: Vec<AnchorPage> = []
     origin: u64 = 0
     keep: u64 = 0
     ids: Option<OrdinalInterner> = .None
@@ -1269,15 +1271,32 @@ struct Writer {
 fn Writer.close_frozen(mut w: Writer) {
     pack_map_close(mut w.frozen_map)
     pack_map_close(mut w.frozen_tail_map)
+    if w.frozen_pages.len() != 0 { w.frozen_pages = [] }
     w.frozen_raw = std.bytes.Bytes.new()
     w.frozen_scratch = std.compress.zstd.DecompressScratch.new()
 }
 
-/// Reads one frozen anchor span for splicing, reusing the cached base or tail
-/// `PackMap` and decode scratch.
+/// Removes and returns a retained `.Anchor(.Page(_))` buffer matching the full `span`
+/// (offset, compressed length, plain length, and BLAKE3 digest).
+fn Writer.take_frozen_page(mut w: Writer, span: Span) -> Option<Vec<u8>> {
+    for i in 0..w.frozen_pages.len() {
+        if w.frozen_pages[i].span == span {
+            if (try w.frozen_pages.swap_remove(i)) is .Ok(entry) {
+                return .Some(move entry.raw)
+            }
+            return .None
+        }
+    }
+    .None
+}
+
+/// Reads one frozen anchor span for splicing, reusing a retained anchor page from `pg_load_leaf`
+/// when present and otherwise the cached base or tail `PackMap` and decode scratch.
 fn Writer.read_frozen(mut w: Writer, span: Span) -> Vec<u8> needs { std.sys.Fs } fails { CacheFault } {
     let image = w.frozen ?? fail CacheFault.Invariant
     if span.at < image.base {
+        check_base_span(image, span)?
+        if w.take_frozen_page(span) is .Some(raw) { return raw }
         return read_base(
             w.frozen_dir, image, w.frozen_std_dir, span,
             mut w.frozen_map, mut w.frozen_raw, mut w.frozen_scratch,
@@ -1287,6 +1306,7 @@ fn Writer.read_frozen(mut w: Writer, span: Span) -> Vec<u8> needs { std.sys.Fs }
     if image.prefix is .None || image.tail is .None || !span.valid(limit) {
         fail CacheFault.Damaged
     }
+    if w.take_frozen_page(span) is .Some(raw) { return raw }
     if !pack_map_is_open(w.frozen_tail_map) {
         let path = pack_path(w.frozen_dir, "memo", image.tail)
         w.frozen_tail_map = pack_map_open(path, memo_tail_expect(image))?
@@ -1339,12 +1359,25 @@ priv fn answer_lane(facet: blood_core.Facet) -> AnswerLane {
     .Body
 }
 
-/// `raw` as one zstd frame, or empty when it is too small or does not shrink. `scratch` is
-/// reused across calls: `compress_with_scratch` writes the same bytes as `compress`.
+/// One-shot zstd options for query-cache and close-cache frames. Every reader verifies a 32-byte
+/// tagged BLAKE3 digest over the stored bytes before decompressing, so the 4-byte XXH64 frame
+/// checksum is omitted while keeping `ONESHOT_WINDOW_LOG` and the exact `Frame_Content_Size`.
+@inline
+priv fn query_zstd_options(plain_len: u64) -> std.compress.zstd.EncodeOptions {
+    std.compress.zstd.EncodeOptions {
+        window_log: std.compress.zstd.ONESHOT_WINDOW_LOG,
+        checksum: false,
+        content_size: .Some(plain_len),
+    }
+}
+
+/// `raw` as one unchecksummed zstd frame (outer BLAKE3 covers the stored span), or empty when it
+/// is too small or does not shrink. `scratch` is reused across calls via [[frame_into]].
 fn compress_bytes(raw: [u8], mut scratch: std.compress.zstd.CompressScratch) -> Vec<u8> {
-    if raw.len <= COMPRESS_MIN { return [] }
-    let bytes = std.compress.zstd.compress_with_scratch(raw, mut scratch)
-    if bytes.len() < raw.len { return move bytes }
+    if raw.len() <= COMPRESS_MIN { return [] }
+    let cap = raw.len() + (raw.len() >> 7u64) + 64u64
+    let bytes: Vec<u8> = Vec.with_capacity(cap)
+    if frame_into(raw, mut scratch, mut bytes) != 0 { return move bytes }
     []
 }
 
@@ -1386,7 +1419,9 @@ priv fn SlicePrep.new() -> SlicePrep {
 priv fn frame_into(raw: [u8], mut scratch: std.compress.zstd.CompressScratch, mut slab: Vec<u8>) -> u64 {
     if raw.len <= COMPRESS_MIN { return 0 }
     let off = slab.len()
-    let len = std.compress.zstd.compress_with_scratch_into(raw, mut scratch, mut slab)
+    let len = std.compress.zstd.compress_with_scratch_options_into(
+        raw, query_zstd_options(raw.len()), mut scratch, mut slab,
+    )
     if len < raw.len { return len }
     slab.truncate(off)
     0
@@ -2368,6 +2403,13 @@ priv fn write_run(
         }
         page_offs.push(page_rows.len())
     }
+    let cached_anchors = std.mem.replace(mut cache.anchor_pages, [])
+    cache.anchor_bytes = 0
+    if w.selection && w.anchor_mode is .Splice { .. } &&
+        w.frozen is .Some(_) && w.frozen == cache.image &&
+        w.frozen_dir == cache.pack_dir && w.frozen_std_dir == cache.std_proof_dir {
+        for entry in move cached_anchors { w.frozen_pages.push(move entry) }
+    }
     let empty_diag = empty_diag_vec_digest()
     copy_live_blocks_verbatim(fd, mut w, mut cache, page_rows.view_of(), empty_diag)?
     let total_outputs: u64 = if w.kind is .Base {
@@ -3310,14 +3352,22 @@ priv fn install_log(
     mut cache: Cache, request: QueryRequest, current: blood_core.PublishFence,
     mut wave: Wave, mut moved: Vec<Relocation>,
 ) needs { std.sys.Fs } fails { CacheFault } {
+    defer cache_clear_anchor_pages(mut cache)
     if cache.pin.fence != current || cache.read_only || cache.mode is .Cold { fail CacheFault.Stale }
     if wave.pending.len() != 0 || wave.issues.len() != 0 || wave.gap is .Some(_) { fail CacheFault.Invariant }
     let lock = std.sys.Fs.open("${request.cache_dir}/cache.lock", .ReadWriteCreateNoFollow) ?? fail CacheFault.Storage
     defer std.sys.close_quiet(move lock)
     std.sys.Fs.lock(lock, .Exclusive) ?? fail CacheFault.Storage
-    let (live, live_shared) = match (try read_envelope(request.cache_dir, request.index)).ok() {
-        .Some((seal, shared)) => (Option<QueryIndex>.Some(seal), shared)
-        .None => (Option<QueryIndex>.None, Option<blood_core.ContentDigest>.None)
+    // A fresh rebuild may replace a missing or damaged seal, while a storage error aborts
+    // without overwriting HEAD; a previously opened seal that turns corrupt reports Damaged.
+    let (live, live_shared) = match try read_envelope(request.cache_dir, request.index) {
+        .Ok((seal, shared)) => (Option<QueryIndex>.Some(seal), shared)
+        .Err(.Missing) => (Option<QueryIndex>.None, Option<blood_core.ContentDigest>.None)
+        .Err(.Damaged) => {
+            if cache.opened is .Some(_) { fail CacheFault.Damaged }
+            (Option<QueryIndex>.None, Option<blood_core.ContentDigest>.None)
+        }
+        .Err(fault) => fail fault
     }
     if live != cache.opened { fail CacheFault.Stale }
     let had_runs = cache.graph.runs.len() != 0
@@ -3549,6 +3599,7 @@ priv fn install_log(
         // A proof keyed by a discarded address cannot cross a fold or rebase,
         // even if no surviving read moved into that slot yet.
         wave.held.clear()
+        clear_failed_reads(mut wave)
         for r in w.reads { cache.rows[r.row].memos[r.memo].reads[r.read] = r.id }
         for (row, m) in w.resort { sort_u32_vec(mut cache.rows[row].memos[m].reads) }
         if w.kind is .Fold {

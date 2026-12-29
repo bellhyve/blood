@@ -42,15 +42,9 @@ priv fn read_getline_stream(
     enc: Encoding,
     rs_mode: RsRegexMode,
 ) -> i64 needs { std.sys.Fs, std.sys.Stdio, std.sys.Process } fails { RuntimeError } {
-    let got = try {
-        next_record_in_mode(mut reader, mut rec, mut pool, rs, fs_snap, mut re_cache, enc, rs_mode)?
-    } catch {
-        RuntimeError { msg, safe } => {
-            if !safe && msg.starts_with(RECORD_IO_ERROR_PREFIX) {
-                return -1
-            }
-            fail RuntimeError { msg: msg.clone(), safe }
-        },
+    let got = next_record_with_defaults(mut reader, mut rec, mut pool, rs, fs_snap, mut re_cache, enc, rs_mode) catch {
+        std.sys.IoError { .. } => return -1,
+        _ => ?,
     }
     if got { 1 } else { 0 }
 }
@@ -475,10 +469,7 @@ priv fn vm_exec_builtin(
             Val.num(x.ln())
         },
         .Sqrt => Val.num(vm_vreg_to_num(mut vm, base)?.sqrt()),
-        .Int => {
-            let t: f64 = vm_vreg_to_num(mut vm, base)?.trunc()
-            Val.num(if t == 0.0 { 0.0 } else { t })
-        },
+        .Int => Val.num(vm_vreg_to_num(mut vm, base)?.trunc()),
         .Rand => Val.num(vm.rng.next_f64()),
         .Srand => {
             let seed: i64 = if argc == 0 {

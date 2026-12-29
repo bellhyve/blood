@@ -66,10 +66,9 @@ priv fn ci_pkg_byte_safe(b: u8) -> bool { kz_isword(b) || b == '.' || b == '/' |
 /// Workspace members explicitly permitted when a whole-member listing returns zero tests
 /// across the merged selection (0 listed tests, 0 skips, 0 failures). Any other whole member
 /// in a zero-result selection fails closed.
-pub const CI_PKG_ZERO_TEST_ALLOWLIST: [str; 3] = [
+pub const CI_PKG_ZERO_TEST_ALLOWLIST: [str; 2] = [
     "bench/compress",
     "bench/wasm/resolver-probe",
-    "pkg/bsqlite/oracle/acid",
 ]
 
 /// Structural path guard run on every diff entry before member filtering: rejects empty strings,
@@ -373,9 +372,10 @@ priv fn ci_pkg_obs_said(detail: str, err: str, out: str, stop: str) -> str {
 }
 
 /// Decoding policy for [[parse_test_receipt]]. `List` and `StrictExec` apply `bdev ci pkg-tests`
-/// refusal classification and `--all-reaching` completeness; `ReportExec` keeps every refusal
-/// verbatim before package-specific skip/no-match policy and permits `omitted > 0` or
-/// refusal-blocked unprepared choices so `bdev verify` can report failures from any valid receipt.
+/// refusal classification and `--all-reaching` completeness; `ReportExec` reads the compiler's
+/// reduced `refusals[]` list and declared `passed`/`skipped` counts directly (verbatim, preserving
+/// multiplicity and avoiding name-based dedup) and permits `omitted > 0` or refusal-blocked
+/// unprepared choices so `bdev verify` can report failures from any valid receipt.
 @derive(std.Eq, std.Show, Copy)
 priv enum TestReceiptMode {
     List,
@@ -548,6 +548,8 @@ priv fn parse_test_receipt(json_text: str, mode: TestReceiptMode) -> Result<CiPk
     let unknown_targets: Vec<str> = []
     let seen_unknown: std.BTreeSet<str> = std.BTreeSet.new()
     let seen_refused: std.BTreeSet<str> = std.BTreeSet.new()
+    let is_report: bool = mode is .ReportExec
+    let inline_refused: u64 = 0u64
     let no_matching: bool = false
     let choice_count: u64 = 0u64
     let listed_ok: u64 = 0u64
@@ -570,6 +572,10 @@ priv fn parse_test_receipt(json_text: str, mode: TestReceiptMode) -> Result<CiPk
             .Err(e) => return .Err(e),
         }
         if refusal.len > 0u64 {
+            if is_report {
+                inline_refused += 1u64
+                continue
+            }
             if name.len() > 0 { let _ = seen_refused.insert(name.clone()) }
             ci_pkg_record_refusal(
                 name,
@@ -633,12 +639,16 @@ priv fn parse_test_receipt(json_text: str, mode: TestReceiptMode) -> Result<CiPk
             .Err(e) => return .Err(e),
         }
         if stop == "Complete" {
-            if !in_top_refusal {
+            if is_report {
+                obs_passed += 1u64
+            } else if !in_top_refusal {
                 rows.push(CiPkgRow { name: name.clone(), outcome: CiPkgOutcome.Pass, said: "", rerun: "" })
                 obs_passed += 1u64
             }
         } else if stop == "Skipped" {
-            if !in_top_refusal {
+            if is_report {
+                obs_skipped += 1u64
+            } else if !in_top_refusal {
                 let said = ci_pkg_obs_said(detail, stderr_s, stdout_s, stop)
                 rows.push(CiPkgRow { name: name.clone(), outcome: .Skip, said, rerun: "" })
                 obs_skipped += 1
@@ -648,7 +658,9 @@ priv fn parse_test_receipt(json_text: str, mode: TestReceiptMode) -> Result<CiPk
             rows.push(CiPkgRow { name: name.clone(), outcome: CiPkgOutcome.ObservationFail, said, rerun })
             obs_failed += 1u64
         } else if stop == "Gap" || stop == "Drift" {
-            if !in_top_refusal {
+            if is_report {
+                inline_refused += 1u64
+            } else if !in_top_refusal {
                 if name.len() > 0 { let _ = seen_refused.insert(name.clone()) }
                 let said: str = ci_pkg_obs_said(detail, stderr_s, stdout_s, stop)
                 ci_pkg_record_refusal(
@@ -689,7 +701,7 @@ priv fn parse_test_receipt(json_text: str, mode: TestReceiptMode) -> Result<CiPk
     for pair in top_refusals.view_of() {
         let name: str = pair.0
         let why: str = pair.1
-        if name.len() > 0 && seen_refused.contains(name) { continue }
+        if !is_report && name.len() > 0 && seen_refused.contains(name) { continue }
         ci_pkg_record_refusal(
             name,
             why,
@@ -703,14 +715,28 @@ priv fn parse_test_receipt(json_text: str, mode: TestReceiptMode) -> Result<CiPk
         )
     }
 
-    if decl_passed != obs_passed {
-        return .Err("blood test receipt: 'passed' (${decl_passed}) does not match parsed passed observations (${obs_passed})")
+    if is_report {
+        if decl_passed > obs_passed {
+            return .Err("blood test receipt: 'passed' (${decl_passed}) exceeds parsed passed observations (${obs_passed})")
+        }
+        let pass_reclass: u64 = obs_passed - decl_passed
+        let skip_reclass: u64 = match decl_skipped {
+            .Some(ds) => if obs_skipped > ds { obs_skipped - ds } else { 0u64 },
+            .None => 0u64,
+        }
+        if inline_refused + pass_reclass + skip_reclass > top_refusals.len() {
+            return .Err("blood test receipt: refused or reclassified choices exceed refusals.len (${top_refusals.len()})")
+        }
+    } else {
+        if decl_passed != obs_passed {
+            return .Err("blood test receipt: 'passed' (${decl_passed}) does not match parsed passed observations (${obs_passed})")
+        }
+        if decl_skipped is .Some(declared_skipped) && declared_skipped < obs_skipped {
+            return .Err("blood test receipt: 'skipped' (${declared_skipped}) is less than parsed skipped observations (${obs_skipped})")
+        }
     }
     if decl_failed != obs_failed {
         return .Err("blood test receipt: 'failed' (${decl_failed}) does not match parsed failed observations (${obs_failed})")
-    }
-    if decl_skipped is .Some(declared_skipped) && declared_skipped < obs_skipped {
-        return .Err("blood test receipt: 'skipped' (${declared_skipped}) is less than parsed skipped observations (${obs_skipped})")
     }
     let total_failed: u64 = obs_failed + refusal_failed
     if ok && (total_failed > 0 || refusal_skipped > 0 || top_refusals.len() > 0) {
@@ -726,7 +752,7 @@ priv fn parse_test_receipt(json_text: str, mode: TestReceiptMode) -> Result<CiPk
         rows,
         unknown_targets,
         no_matching,
-        passed: obs_passed,
+        passed: if is_report { decl_passed } else { obs_passed },
         failed: total_failed,
         obs_failed,
         refusal_failed,

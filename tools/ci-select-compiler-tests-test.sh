@@ -4079,6 +4079,10 @@ put_file r55 std/json/derive_runtime_tests.blood 'test "dr" {}'
 put_file r55 std/sim/net.blood 'fn sn() -> u32 { 1 }'
 put_file r55 std/sim/net_tests.blood 'test "sn" {}'
 put_file r55 std/sim/net_edge_tests.blood 'test "se" {}'
+put_file r55 std/compress/zstd/encode.blood 'fn ze() -> u32 { 1 }'
+put_file r55 std/compress/zstd/lib.blood 'fn zl() -> u32 { 1 }'
+put_file r55 std/compress/zstd_tests.blood 'test "zt" {}'
+put_file r55 std/compress/zstd_options_tests.blood 'test "zo" {}'
 put_file r55 std/rt/buf.blood 'fn rb() -> u32 { 1 }'
 put_file r55 std/rt/buf_tests.blood 'test "rb" {}'
 put_file r55 std/rt/io_tests.blood 'test "io" {}'
@@ -4192,6 +4196,20 @@ commit_all r55 edit-std-sim-net
 check_select r55 "std/sim/net.blood selects net_tests and net_edge_tests" HEAD~1 HEAD 0 <<'EOF'
 std/sim/net_edge_tests.blood
 std/sim/net_tests.blood
+EOF
+
+put_file r55 std/compress/zstd/encode.blood 'fn ze() -> u32 { 2 }'
+commit_all r55 "edit zstd encode"
+check_select r55 "std/compress/zstd/encode.blood selects zstd_tests and zstd_options_tests" HEAD~1 HEAD 0 <<'EOF'
+std/compress/zstd_options_tests.blood
+std/compress/zstd_tests.blood
+EOF
+
+put_file r55 std/compress/zstd/lib.blood 'fn zl() -> u32 { 2 }'
+commit_all r55 "edit zstd lib"
+check_select r55 "std/compress/zstd/lib.blood selects zstd_tests and zstd_options_tests" HEAD~1 HEAD 0 <<'EOF'
+std/compress/zstd_options_tests.blood
+std/compress/zstd_tests.blood
 EOF
 
 put_file r55 std/rt/buf.blood 'fn rb() -> u32 { 2 }'
@@ -4687,5 +4705,31 @@ else
   fail=$((fail + 1))
   printf 'FAIL is_git_workspace_manifest missing-blob stderr: %s\n' "$(cat "$err")" >&2
 fi
+
+# std/cli/complete.blood and std/cli/complete/bash.blood select the moved interactive PTY suite.
+init_repo r_cli_bash_pty
+put_file r_cli_bash_pty std/cli/complete.blood 'fn c() -> u32 { 1 }'
+put_file r_cli_bash_pty std/cli/complete/bash.blood 'fn b() -> u32 { 1 }'
+put_file r_cli_bash_pty std/cli/complete/bash_tests.blood 'test "bt" {}'
+put_file r_cli_bash_pty std/cli/complete/fish.blood 'fn f() -> u32 { 1 }'
+put_file r_cli_bash_pty std/cli/complete/fish_tests.blood 'test "ft" {}'
+put_file r_cli_bash_pty pkg/pty/cli_bash_complete_tests.blood 'test "pty" {}'
+commit_all r_cli_bash_pty base
+put_file r_cli_bash_pty std/cli/complete/bash.blood 'fn b() -> u32 { 2 }'
+commit_all r_cli_bash_pty edit-bash
+check_select r_cli_bash_pty "std/cli/complete/bash.blood selects bash_tests and pkg/pty PTY suite" HEAD~1 HEAD 0 <<'EOF'
+pkg/pty/cli_bash_complete_tests.blood
+std/cli/complete/bash_tests.blood
+EOF
+put_file r_cli_bash_pty std/cli/complete.blood 'fn c() -> u32 { 2 }'
+commit_all r_cli_bash_pty edit-complete
+check_select r_cli_bash_pty "std/cli/complete.blood selects pkg/pty PTY suite" HEAD~1 HEAD 0 <<'EOF'
+pkg/pty/cli_bash_complete_tests.blood
+EOF
+put_file r_cli_bash_pty std/cli/complete/fish.blood 'fn f() -> u32 { 2 }'
+commit_all r_cli_bash_pty edit-fish
+check_select r_cli_bash_pty "std/cli/complete/fish.blood does not select pkg/pty PTY suite" HEAD~1 HEAD 0 <<'EOF'
+std/cli/complete/fish_tests.blood
+EOF
 printf 'ci-select-compiler-tests-test: %d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

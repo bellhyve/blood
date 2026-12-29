@@ -39,20 +39,6 @@ priv fn emit_cc_argv(cc_path: str, cc: CcIdentity, ll_path: str, tmp_obj: str, r
     argv
 }
 
-/// Mirrors [[emit_unit_opt_level]] with `plan_level` (`emit_llvm_options(cc).level`) hoisted onto
-/// the caller thread so `PoolTasks` workers never reach `verify_knob_on`'s non-`shareable`
-/// `EnvRawSys` (`getenv`).
-priv fn emit_unit_opt_level_for(u: EmittedUnit, is_libllvm: bool, plan_level: i32) -> i32 {
-    if !is_libllvm || plan_level <= 0 { return plan_level }
-    if std.text.starts_with(u.name, "const_shard_") { return 0 }
-    if u.name == "stage_ids" { return 0 }
-    if libllvm_level_is_size(plan_level) { return plan_level }
-    if u.name == "entry" { return LIBLLVM_LEVEL_COLD }
-    if std.text.starts_with(u.name, "glue_shard_") { return 1 }
-    if std.text.starts_with(u.name, "shard_") && emit_ir_all_cold(u.ir) { return LIBLLVM_LEVEL_COLD }
-    plan_level
-}
-
 /// Verifies one unit's `bytes_hex` against `u.ir` and computes its tiered opt level
 /// (`(bytes_ok, opt_level)`) without touching non-`shareable` services.
 priv fn emit_stage_scan_unit(u: EmittedUnit, is_libllvm: bool, plan_level: i32) -> (bool, i32) {
@@ -351,11 +337,13 @@ priv fn emit_llvm_options_at(cc: CcIdentity, forced: Option<i32>) -> ObjOptions 
     let is_x86_64 = spec_opt is .Some(s) && s.arch() is .X86_64
     let is_arm64 = spec_opt is .Some(s) && s.arch() is .Aarch64
     let is_wasm = spec_opt is .Some(s) && s.arch() is .Wasm32
-    // An Apple device archive must run on every arm64 device of its platform; the simulator,
-    // Mac Catalyst and macOS run on the Mac's Apple Silicon floor.
+    // Every Apple arm64 device ships at least the A7 (ARMv8-A + AES/PMULL/SHA-2) floor, matching
+    // Clang's default and `simd_isa_for` (`NeonCrypto`) so LTO keeps crypto features after
+    // inlining; simulators, Mac Catalyst and macOS run on the Mac's Apple Silicon floor.
     let default_cpu: str = match spec_opt {
         .Some(s) if s.arch() is .X86_64 => "x86-64",
         .Some(s) if compiler.apple_os_runs_on_mac(s.profile().os) => "apple-m1",
+        .Some(s) if s.profile().is_apple_arm64() => "apple-a7",
         _ => "generic",
     }
     let cpu: str = default_cpu.clone()

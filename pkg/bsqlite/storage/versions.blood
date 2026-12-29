@@ -5,7 +5,7 @@ namespace bsqlite;
 // Versions.live is the sole authority for page 1 [0..100) while editing.
 
 @derive(Copy)
-priv enum Body { Resident(Option<BodyId>), Spilled(BodyId) }
+priv enum Body { Resident, ResidentSpare(BodyId), Spilled(BodyId) }
 @derive(Copy)
 priv struct VersionNode {
     priv page: PageId, priv owner: LevelId, priv prior: Option<VersionId>,
@@ -56,7 +56,7 @@ priv enum Op {
 }
 priv linear struct Sealed {
     priv lease: Epoch, priv snapshot: Epoch, priv revision: Epoch,
-    priv from: Head, priv to: Head, priv changed: u64,
+    priv from: Extent, priv to: Head, priv changed: u64,
     priv header_only_page1: bool = false,
 }
 @derive(Copy)
@@ -120,12 +120,18 @@ priv fn mark_stolen_base(mut w: Workspace, v: VersionId) {
     }
 }
 
+/// Whether a version of `page` is eligible to carry `proven_changed` (skipping
+/// `seal`'s committed-page comparison) once its caller proves a byte change.
+@inline(always)
+priv fn can_prove_changed(p: Pager, page: PageId, owner: LevelId, prior: Option<VersionId>) -> bool {
+    page.raw != 1 && p.edits.levels.len() == 1 && owner.raw == 0 && prior is .None
+}
+
 @inline
 priv fn set_proven_changed(mut p: Pager, page: PageId, v: VersionId) {
-    if page.raw == 1 || p.edits.levels.len() != 1 { return }
     if v.raw != 0 && v.raw <= p.work.limits.hot_versions.to_u64() && v.raw <= p.work.nodes.len() {
         if p.work.nodes[v.raw - 1] is .Live(node) &&
-            node.page.raw == page.raw && node.owner.raw == 0 && node.prior is .None {
+            node.page.raw == page.raw && can_prove_changed(p, page, node.owner, node.prior) {
             let next = node
             next.proven_changed = true
             p.work.nodes[v.raw - 1] = .Live(next)
@@ -194,7 +200,8 @@ priv fn vs_spare_word(spare: Option<BodyId>) -> u64 fails { Error } {
 /// reserved slot or zero. The mutable level is never in a body envelope.
 priv fn vs_body_word(b: Body) -> u64 fails { Error } {
     match b {
-        .Resident(spare) => vs_spare_word(spare)?
+        .Resident => 0
+        .ResidentSpare(x) => vs_body_raw(x)?
         .Spilled(x) => vs_body_raw(x)? | VS_SPILLED
     }
 }
@@ -205,8 +212,8 @@ priv fn vs_body_of(word: u64) -> Body fails { Error } {
         if raw == 0 { fail Error.Corrupt }
         return .Spilled(BodyId { raw })
     }
-    if word == 0 { return .Resident(.None) }
-    .Resident(.Some(BodyId { raw: word }))
+    if word == 0 { return .Resident }
+    .ResidentSpare(BodyId { raw: word })
 }
 
 priv fn vs_cold_get(mut w: Workspace, id: VersionId) -> Version needs { std.sys.Fs } fails { Error } {
@@ -291,8 +298,9 @@ priv fn put_version(mut w: Workspace, id: VersionId, v: VersionNode) needs { std
 
 /// Recycled slots first, then the hot vector up to V, then cold tiles. A
 /// recycled slot hands its spare body slot to the new resident version.
+@inline
 priv fn add_version(mut w: Workspace, mut store: VersionStore, v: VersionNode) -> VersionId needs { std.sys.Fs } fails { Error } {
-    if v.page.raw == 0 || !(v.body is .Resident) { fail Error.Corrupt }
+    if v.page.raw == 0 || v.body is .Spilled { fail Error.Corrupt }
     if store.recycled is .None && w.nodes.len() < w.limits.hot_versions.to_u64() {
         w.nodes.push(.Live(v))
         return VersionId { raw: w.nodes.len() }
@@ -306,12 +314,11 @@ priv fn add_version_slow(mut w: Workspace, mut store: VersionStore, v: VersionNo
     if store.recycled is .Some(head) {
         let id = head
         let .Free(link, spare) = vs_read(mut w, id)? else { fail Error.Corrupt }
-        let own = match node.body {
-            .Resident(x) => x
+        match node.body {
+            .Resident => if spare is .Some(s) { node.body = .ResidentSpare(s) }
+            .ResidentSpare(_) => if spare is .Some { fail Error.Corrupt }
             .Spilled(_) => fail Error.Corrupt
         }
-        if own is .Some && spare is .Some { fail Error.Corrupt }
-        if own is .None { node.body = .Resident(spare) }
         vs_write(mut w, id, .Live(node))?
         store.recycled = link
         return id
@@ -347,8 +354,8 @@ priv fn vs_tile_word(b: Option<BlockId>) -> u64 {
 @inline
 priv fn body_slot(b: Body) -> Option<BodyId> {
     match b {
-        .Resident(spare) => spare
-        .Spilled(x) => .Some(x)
+        .Resident => .None
+        .ResidentSpare(x) | .Spilled(x) => .Some(x)
     }
 }
 
@@ -704,8 +711,10 @@ priv fn writable_mode(mut p: Pager, move permit: Permit, mode: ForkMode) -> Writ
         }
     }
     let first = p.edits.levels[level.raw].first
+    let proven = fork_marks_changed(mode) && (cause is .Existing) && can_prove_changed(p, page, level, head)
     let id = add_version(mut p.work, mut p.edits.store, VersionNode {
-        page, owner: level, prior: head, next: first, body: .Resident(.None),
+        page, owner: level, prior: head, next: first, body: .Resident,
+        proven_changed: proven,
     })?
     let ticket = if cause is .Existing {
         let src = fetch(mut p, page, .Current, .Seek)?

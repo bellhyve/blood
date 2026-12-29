@@ -282,7 +282,7 @@ trap 'exit 143' TERM
 # --no-renames: a rename is a deletion plus an addition, so both names' siblings are looked up.
 # core.quotePath quotes any path with a control or non-ASCII byte, which the charset check refuses.
 set -- compiler std pkg/verify pkg/tls pkg/http/tls \
-  pkg/ui
+  pkg/ui pkg/pty/cli_bash_complete_tests.blood
 git -c core.quotePath=true diff --name-only --no-renames "$from" "$head" -- "$@" > "$tmp/changed"
 git -c core.quotePath=true diff --name-only --no-renames "$from" "$head" > "$tmp/all_changed"
 git -c core.quotePath=true ls-tree -r --name-only "$head" -- "$@" > "$tmp/tree"
@@ -609,6 +609,9 @@ while IFS= read -r f; do
       ;;
     std/sys/process.blood) pick "std/sys_host_tests.blood" ;;
     std/sys/process/spawn.blood) pick "std/rt/args_tests.blood" ;;
+    std/compress/zstd/encode.blood|std/compress/zstd/encode/*|std/compress/zstd/lib.blood)
+      pick "std/compress/zstd_options_tests.blood"
+      ;;
     std/json/schema.blood) pick "std/json/derive_runtime_tests.blood" ;;
     std/sim/net.blood) pick "std/sim/net_edge_tests.blood" ;;
     std/meta.blood) pick "compiler/eval/derive_meta_tests.blood"; pick "compiler/eval/reflect_tests.blood" ;;
@@ -1049,6 +1052,9 @@ while IFS= read -r cf; do
       ;;
     std/rt/sync.blood)
       pick "std/rt/inj_grow_tests.blood"
+      ;;
+    std/cli/complete.blood|std/cli/complete/bash.blood)
+      pick "pkg/pty/cli_bash_complete_tests.blood"
       ;;
     compiler/llvm/llvm_unit_rt.blood)
       pick "compiler/llvm/llvm_preamble_tests.blood"

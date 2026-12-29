@@ -17,7 +17,8 @@ root=$(CDPATH= cd "$here/.." && pwd) || exit 2
 seed_pr=$root/.github/release/compiler-seed-pr.sh
 rel_lib=$root/.github/release/lib.sh
 rel_plan=$root/.github/release/compiler-plan.sh
-for f in "$stage" "$root/README.md" "$root/skills/blood/SKILL.md" "$seed_pr" "$rel_lib" "$rel_plan"; do
+win_wf=$root/.github/workflows/windows.yml
+for f in "$stage" "$root/README.md" "$root/skills/blood/SKILL.md" "$seed_pr" "$rel_lib" "$rel_plan" "$win_wf"; do
     [ -f "$f" ] || {
         printf 'stage-compiler-share-test: no %s\n' "$f" >&2
         exit 2
@@ -41,6 +42,7 @@ cleanup() {
     trap - EXIT
     [ -z "${mac_scratch:-}" ] || rm -rf -- "$mac_scratch"
     [ -z "${darwin_tmp_scratch:-}" ] || rm -rf -- "$darwin_tmp_scratch"
+    [ ! -d "$work" ] || chmod -R u+rwx -- "$work" 2>/dev/null || true
     rm -rf -- "$work"
 }
 trap cleanup EXIT
@@ -869,10 +871,12 @@ run_bad "--stage refuses --share-out whose guide subdir aliases a source ancesto
     --share-out "$bind_anc_phys" --readme-out "$work/guide-alias/README.md"
 assert_ok "bind-mount ancestor error names overlap" grep -qF "overlapping source directory" "$last_err"
 assert_ok "bind-mount ancestor guide/keep.md survives refusal" test -f "$bind_anc_phys/guide/keep.md"
+bind_docs_dev=$("$real_stat" -c '%d' -- "$bind_docs_phys" 2>/dev/null || "$real_stat" -f '%d' -- "$bind_docs_phys") || exit 2
 run_bad "--stage fails closed when stat reports zero inode" env PATH="$work/stat-shim:$PATH" \
-    REAL_STAT="$real_stat" STAT_FAKE_ID=1:0 ALIAS_FROM="$bind_docs_phys/guide" \
+    REAL_STAT="$real_stat" STAT_FAKE_ID="$bind_docs_dev:0" ALIAS_FROM="$bind_docs_phys/guide" \
     sh "$stage" --stage --root "$r_guide" --version 9.8.7 --bdev "$bdev" \
     --share-out "$bind_docs_phys" --readme-out "$work/guide-alias/README.md"
+assert_ok "zero-inode error names staged directory inspection" grep -qF "cannot inspect staged directory" "$last_err"
 assert_ok "zero-inode refusal preserves guide/keep.md" test -f "$bind_docs_phys/guide/keep.md"
 mkdir -p "$work/bind-desc/guide/old" "$work/bind-refs" "$work/guide-sym-target" "$work/guide-sym-share" || exit 2
 printf '# Desc keep\n' > "$work/bind-desc/guide/old/keep.md" || exit 2
@@ -900,10 +904,12 @@ run_bad "--stage refuses cross-filesystem mount below guide" env PATH="$work/sta
     --share-out "$bind_desc_phys" --readme-out "$work/guide-alias/README.md"
 assert_ok "cross-fs error names filesystem boundary" grep -qF "crossing filesystem boundary" "$last_err"
 assert_ok "cross-fs sentinel survives refusal" test -f "$bind_desc_phys/guide/old/keep.md"
+bind_desc_dev=$("$real_stat" -c '%d' -- "$bind_desc_phys" 2>/dev/null || "$real_stat" -f '%d' -- "$bind_desc_phys") || exit 2
 run_bad "--stage fails closed on zero inode below guide" env PATH="$work/stat-shim:$PATH" \
-    REAL_STAT="$real_stat" STAT_FAKE_ID=1:0 ALIAS_FROM="$bind_desc_phys/guide/old" \
+    REAL_STAT="$real_stat" STAT_FAKE_ID="$bind_desc_dev:0" ALIAS_FROM="$bind_desc_phys/guide/old" \
     sh "$stage" --stage --root "$r_guide" --version 9.8.7 --bdev "$bdev" \
     --share-out "$bind_desc_phys" --readme-out "$work/guide-alias/README.md"
+assert_ok "descendant zero-inode error names staged directory inspection" grep -qF "cannot inspect staged directory" "$last_err"
 assert_ok "descendant zero-inode refusal preserves sentinel" test -f "$bind_desc_phys/guide/old/keep.md"
 nl_dir=$(printf '%s/guide/a\nb' "$bind_desc_phys")
 if mkdir "$nl_dir" 2>/dev/null; then
@@ -922,7 +928,9 @@ if [ "$(id -u)" -ne 0 ]; then
         run_bad "--stage fails closed on unreadable subdir below guide" sh "$stage" --stage \
             --root "$r_guide" --version 9.8.7 --bdev "$bdev" \
             --share-out "$bind_desc_phys" --readme-out "$work/guide-alias/README.md"
-        chmod 0755 "$bind_desc_phys/guide/old" || exit 2
+        if [ -e "$bind_desc_phys/guide/old" ]; then
+            chmod 0755 "$bind_desc_phys/guide/old" || exit 2
+        fi
         assert_ok "unreadable subdir sentinel survives refusal" test -f "$bind_desc_phys/guide/old/keep.md"
     else
         chmod 0755 "$bind_desc_phys/guide/old" || exit 2
@@ -2768,6 +2776,27 @@ if command -v jq >/dev/null 2>&1; then
     run_bad "compiler-plan.sh rejects INITIAL_RELEASE=true with publish=true" \
         run_plan_env GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=example/blood INITIAL_RELEASE=true INPUT_PUBLISH=true
     assert_ok "INITIAL_RELEASE+publish error names INITIAL_RELEASE=true" grep -q 'INITIAL_RELEASE=true is only valid when publish=false' "$last_err"
+    run_bad "compiler-plan.sh rejects publish=true open_seed_pr=true include_windows=false" \
+        run_plan_env GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=example/blood INPUT_PUBLISH=true INPUT_OPEN_SEED_PR=true INPUT_INCLUDE_WINDOWS=false
+    assert_ok "include_windows=false error names open_seed_pr=true" grep -q 'open_seed_pr=true requires include_windows=true' "$last_err"
+    run_ok "compiler-plan.sh passes offline when publish=false and include_windows=false" \
+        run_plan_env GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=example/blood INPUT_PUBLISH=false INPUT_INCLUDE_WINDOWS=false
+    run_bad "compiler-plan.sh allows publish=true open_seed_pr=false include_windows=false past guard" \
+        run_plan_env GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=example/blood INPUT_PUBLISH=true INPUT_OPEN_SEED_PR=false INPUT_INCLUDE_WINDOWS=false
+    assert_ok "open_seed_pr=false+include_windows=false reaches GH_TOKEN check" grep -q 'GH_TOKEN is required when publish=true' "$last_err"
+
+    seed_z64=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    run_seed_pr_env() {
+        env -u WINDOWS_SHA256 -u LINUX_ARM64_SHA256 -u RUN_URL \
+            GH_REPO=example/blood GITHUB_REF=refs/heads/dev VERSION=0.0.20 TAG=v0.0.20 \
+            LINUX_SHA256="$seed_z64" INCLUDE_LINUX_ARM64=false MACOS_SHA256="$seed_z64" \
+            RELEASE_BODY_SHA256="$seed_z64" GH_TOKEN=offline-test-token \
+            "$@" bash "$seed_pr"
+    }
+    run_bad "compiler-seed-pr.sh rejects missing WINDOWS_SHA256" run_seed_pr_env
+    assert_ok "missing WINDOWS_SHA256 error names WINDOWS_SHA256" grep -q 'WINDOWS_SHA256 is required' "$last_err"
+    run_bad "compiler-seed-pr.sh rejects invalid WINDOWS_SHA256" run_seed_pr_env WINDOWS_SHA256=not-a-sha256
+    assert_ok "invalid WINDOWS_SHA256 error names WINDOWS_SHA256" grep -q 'Invalid WINDOWS_SHA256' "$last_err"
 
     for opt in --root --version --seed --skill --staged-skill --notes; do
         run_bad "parity rejects explicit empty value for $opt" \
@@ -3021,20 +3050,31 @@ else
 fi
 
 # Keep the Windows cold-bootstrap baseline CPU pin and strict release-check gate wired.
-win_wf=$here/../.github/workflows/windows.yml
 if [ ! -f "$win_wf" ]; then
-    printf 'skip  .github/workflows/windows.yml is absent (Windows release CPU baseline control skipped)\n'
+    total=$((total + 1))
+    fail=$((fail + 1))
+    printf 'FAIL  .github/workflows/windows.yml is absent\n'
 else
     if awk '
-        /^  [a-zA-Z0-9_-]+:/ {
+        /^[[:space:]]*#/ { next }
+        /^jobs:[[:space:]]*$/ { in_jobs = 1; job = ""; next }
+        /^[^[:space:]]/ { in_jobs = 0; job = ""; in_emit_step = 0; in_emit_env = 0; in_win_env = 0; in_pkg_env = 0 }
+        in_jobs && /^  [a-zA-Z0-9_-]+:/ {
             job = $1
             sub(/:$/, "", job)
             in_emit_step = 0
             in_emit_env = 0
             in_win_env = 0
+            in_pkg_env = 0
             next
         }
-        /^[[:space:]]*#/ { next }
+        /(^|[[:space:]])id-token:[[:space:]]*["\047]?write["\047]?([[:space:]]|$)/ {
+            if (in_jobs && job == "sign-windows") sign_id_token = 1
+            else other_id_token++
+        }
+        job == "sign-windows" {
+            if (/actions\/checkout/ || /\*[a-zA-Z0-9_-]*checkout/) sign_checkout = 1
+        }
         job == "cold-bootstrap-emit" {
             if (/^      - name: Stage 1 \(K2\) emits x86_64-pc-windows-msvc LLVM IR/) { in_emit_step = 1; next }
             if (in_emit_step && /^      - /) { in_emit_step = 0; in_emit_env = 0 }
@@ -3052,20 +3092,25 @@ else
             if (in_win_env && /^    [^ ]/) { in_win_env = 0 }
             if (in_win_env && /^      BLOOD_CPU:[[:space:]]*["\047]?x86-64["\047]?[[:space:]]*$/) win_cpu = 1
         }
+        job == "cold-bootstrap-package" {
+            if (/^    env:/) { in_pkg_env = 1; next }
+            if (in_pkg_env && /^    [^ ]/) { in_pkg_env = 0 }
+            if (in_pkg_env && /^      BLOOD_CPU:[[:space:]]*["\047]?x86-64["\047]?[[:space:]]*$/) pkg_cpu = 1
+        }
         job == "cold-bootstrap-gate" {
             if (/release-check/ && /--strict([[:space:]]|$)/ && /--name blood([[:space:]]|$)/ && /--target windows-x86_64([[:space:]]|$)/) gate_ok = 1
         }
         END {
-            if (emit_cpu && emit_chk && win_cpu && gate_ok) exit 0
-            printf "emit_cpu=%d emit_chk=%d win_cpu=%d gate_ok=%d\n", emit_cpu+0, emit_chk+0, win_cpu+0, gate_ok+0 > "/dev/stderr"
+            if (emit_cpu && emit_chk && win_cpu && pkg_cpu && gate_ok && sign_id_token && !other_id_token && !sign_checkout) exit 0
+            printf "emit_cpu=%d emit_chk=%d win_cpu=%d pkg_cpu=%d gate_ok=%d sign_id_token=%d other_id_token=%d sign_checkout=%d\n", emit_cpu+0, emit_chk+0, win_cpu+0, pkg_cpu+0, gate_ok+0, sign_id_token+0, other_id_token+0, sign_checkout+0 > "/dev/stderr"
             exit 1
         }
     ' "$win_wf" 2>"$work/win-wf.err"; then
-        pass "windows.yml cold-bootstrap pins BLOOD_CPU=x86-64 and runs the strict release gate"
+        pass "windows.yml cold-bootstrap pins BLOOD_CPU=x86-64, scopes id-token: write to sign-windows, and runs the strict release gate"
     else
         total=$((total + 1))
         fail=$((fail + 1))
-        printf 'FAIL  windows.yml cold-bootstrap is missing BLOOD_CPU=x86-64 or strict gate: %s\n' "$(cat "$work/win-wf.err")"
+        printf 'FAIL  windows.yml cold-bootstrap failed BLOOD_CPU, sign-windows, or strict gate check: %s\n' "$(cat "$work/win-wf.err")"
     fi
 fi
 
@@ -3091,17 +3136,17 @@ exit 0
 EOF
 chmod +x "$blcr_dir/bin/readelf" || exit 2
 {
-    printf 'set -eu\nwork=%s\ncross=0\nkeep=0\n' "$blcr_dir/w"
-    sed -n '/^die() {$/,/^}$/p' "$blcr"
-    sed -n '/^check_probe_no_relr() {$/,/^}$/p' "$blcr"
-    sed -n '/^check_sysroot_probe_elf() {$/,/^}$/p' "$blcr"
+    printf 'set -eu\nwork=$1\ncross=0\nkeep=0\n' &&
+    sed -n '/^die() {$/,/^}$/p' "$blcr" &&
+    sed -n '/^check_probe_no_relr() {$/,/^}$/p' "$blcr" &&
+    sed -n '/^check_sysroot_probe_elf() {$/,/^}$/p' "$blcr" &&
     printf 'check_sysroot_probe_elf\n'
-} > "$blcr_dir/run.sh"
+} > "$blcr_dir/run.sh" || exit 2
 run_ok "build-linux-compiler-release probe ELF check accepts clean probe" \
-    env PATH="$blcr_dir/bin:$PATH" sh "$blcr_dir/run.sh"
+    env PATH="$blcr_dir/bin:$PATH" sh "$blcr_dir/run.sh" "$blcr_dir/w"
 for flag in -n -d -V; do
     _pr_rc=0
-    env PATH="$blcr_dir/bin:$PATH" STUB_READELF_FAIL="$flag" sh "$blcr_dir/run.sh" >"$last_out" 2>"$last_err" || _pr_rc=$?
+    env PATH="$blcr_dir/bin:$PATH" STUB_READELF_FAIL="$flag" sh "$blcr_dir/run.sh" "$blcr_dir/w" >"$last_out" 2>"$last_err" || _pr_rc=$?
     if [ "$_pr_rc" -eq 2 ] && grep -q "readelf $flag failed on sysroot probe binary" "$last_err"; then
         pass "build-linux-compiler-release fails closed (exit 2) when readelf $flag fails"
     else
@@ -3109,7 +3154,7 @@ for flag in -n -d -V; do
     fi
 done
 _pr_rc=0
-env PATH="$blcr_dir/bin:$PATH" STUB_READELF_RELR=1 sh "$blcr_dir/run.sh" >"$last_out" 2>"$last_err" || _pr_rc=$?
+env PATH="$blcr_dir/bin:$PATH" STUB_READELF_RELR=1 sh "$blcr_dir/run.sh" "$blcr_dir/w" >"$last_out" 2>"$last_err" || _pr_rc=$?
 if [ "$_pr_rc" -eq 2 ] && grep -q 'sysroot probe binary carries DT_RELR' "$last_err"; then
     pass "build-linux-compiler-release rejects DT_RELR on sysroot probe binary (exit 2)"
 else

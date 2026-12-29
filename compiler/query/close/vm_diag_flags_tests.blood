@@ -1,0 +1,150 @@
+/// VM-eligibility tests for `std.rt.diag_write` and trusted `std.tasks.SimClock` with `ccall`.
+namespace blood.query
+
+priv struct DiagFlagsReads {
+    priv inner: TsfReads = TsfReads {}
+    priv std_meta: Option<Vec<u8>> = .None
+}
+
+impl blood_core.Reads for DiagFlagsReads {
+    fn observe(
+        mut ctx: Self, selector: blood_core.Selector,
+    ) -> Option<blood_core.Answer> fails { blood_core.ReadFault } {
+        match selector {
+            .Output(_) => ctx.inner.observe(selector)?
+            .Input(key) => {
+                if key != pkg_meta_key("std") { fail blood_core.ReadFault.Inconsistent }
+                match ctx.std_meta { .Some(b) => .Some(.Ready(b.clone())), .None => .None }
+            }
+        }
+    }
+    fn peer(mut ctx: Self, target: blood_core.OutputKey) { let _ = target }
+    fn untracked(mut ctx: Self, reason: blood_core.Gap) { let _ = reason }
+}
+
+@derive(Copy)
+priv enum DiagFlagsRoot { Fiber, Taped }
+
+@derive(Copy)
+priv enum DiagFlagsSimShape { OpThenExt, ExtThenOp, ExtCallsOp, PureOp }
+
+priv fn diag_flags_add(
+    mut summaries: Map<CloseNode, UnitSummary>, mut units: Vec<DevRow>,
+    def: blood_core.DefId, uid: blood.link.UnitId, seed: u64, bits: u8,
+) {
+    summaries.insert(.Member { def: as_lineage(def) }, tsf_summary(uid, seed, bits, []))
+    units.push(tsf_row(def, uid, bits))
+}
+
+priv fn diag_flags_checked_unit(
+    def: blood_core.DefId, params: Vec<compiler.BirParam>,
+) -> Vec<u8> fails { std.Malformed } {
+    let f = tsf_fn([], 1)
+    f.params = params.clone()
+    let (strings, index) = (Vec.new<str>(), Map.new<str, u64>())
+    let body = blood.link.write_function_indexed(f, mut strings, mut index, compiler.WIRE_VERSION)?
+    let memo = close_identity(def)
+    let types: Vec<compiler.BirTypeNode> = [.Unit, .Scalar(.U64), .Str]
+    let unit = blood.Unit { hash: memo, strings, types, refs: [.Here], body, type_args: [] }
+    let raw = InstanceBody { id: memo, unit, refs: [.Some(memo)], origin: .Plain, nominals: [] }
+    blood_core.packed(raw)
+}
+
+priv fn diag_flags_diag_case(
+    sym_name: str, params: Vec<compiler.BirParam>, kind: DiagFlagsRoot,
+) -> (VmCaseFlags, u64) fails { blood_core.ReadFault, std.Malformed } {
+    let (root, diag, ext) = (as_id(cd_lin(910)), as_id(cd_lin(911)), as_id(cd_lin(912)))
+    let (summaries, units) = (Map.new<CloseNode, UnitSummary>(), Vec.new<DevRow>())
+    diag_flags_add(mut summaries, mut units, root, tsf_uid(910), 9101, 0)
+    diag_flags_add(mut summaries, mut units, diag, tsf_pub_uid(sym_name), 9102, 0)
+    diag_flags_add(mut summaries, mut units, ext, tsf_uid(912), 9103, UNIT_FLAG_CCALL)
+    let reads = TsfReads {}
+    let root_calls: Vec<UnitCall> = [tsf_call(diag)]
+    if kind is .Fiber {
+        let (hook, huid) = (as_id(cd_lin(913)), tsf_pub_uid("std.tasks.fiber_spawn"))
+        diag_flags_add(mut summaries, mut units, hook, huid, 9104, 0)
+        tsf_set_calls(mut reads, hook, [])
+        root_calls.push(tsf_call(hook))
+    }
+    tsf_set_calls(mut reads, root, root_calls)
+    tsf_set_calls(mut reads, diag, [tsf_call(ext)])
+    tsf_set_calls(mut reads, ext, [])
+    tsf_set_checked(mut reads, diag, diag_flags_checked_unit(diag, params)?)
+    let target = CloseTarget { triple: "x86_64-unknown-linux-gnu" }
+    (linked_vm_flags(mut reads, units, summaries, target, true)?, reads.checked_reads)
+}
+
+priv fn diag_flags_sim_case(
+    name: blood_core.DefName, trust: Option<blood.PackageTrust>, shape: DiagFlagsSimShape,
+) -> (VmCaseFlags, VmCaseFlags) fails { blood_core.ReadFault } {
+    let (root, op, hook) = (as_id(cd_lin(900)), as_id(cd_lin(901)), as_id(cd_lin(902)))
+    let (ext, other) = (as_id(cd_lin(903)), as_id(cd_lin(904)))
+    let (summaries, units) = (Map.new<CloseNode, UnitSummary>(), Vec.new<DevRow>())
+    diag_flags_add(mut summaries, mut units, root, tsf_uid(900), 9001, 0)
+    diag_flags_add(mut summaries, mut units, op, tsf_uid(901), 9002, 0)
+    units[1].name = name.clone()
+    diag_flags_add(mut summaries, mut units, hook, tsf_pub_uid("std.tasks.fiber_now"), 9003, 0)
+    diag_flags_add(mut summaries, mut units, ext, tsf_uid(903), 9004, UNIT_FLAG_CCALL)
+    diag_flags_add(mut summaries, mut units, other, tsf_uid(904), 9005, UNIT_FLAG_CCALL)
+    let reads = DiagFlagsReads {
+        std_meta: match trust { .Some(t) => .Some(spine_std_meta(t)), .None => .None },
+    }
+    let root_calls: Vec<UnitCall> = match shape {
+        .ExtThenOp => [tsf_call(ext), tsf_call(op)]
+        .ExtCallsOp => [tsf_call(ext)]
+        .OpThenExt | .PureOp => [tsf_call(op), tsf_call(ext)]
+    }
+    tsf_set_calls(mut reads.inner, root, root_calls)
+    tsf_set_calls(mut reads.inner, op, if shape is .PureOp { [] } else { [tsf_call(hook)] })
+    tsf_set_calls(mut reads.inner, hook, [])
+    tsf_set_calls(mut reads.inner, ext, if shape is .ExtCallsOp { [tsf_call(op)] } else { [] })
+    tsf_set_calls(mut reads.inner, other, [])
+    let target = CloseTarget { triple: "x86_64-unknown-linux-gnu" }
+    let roots: Vec<blood.Hash> = [close_identity(root), close_identity(other)]
+    let out = linked_vm_flags_many(mut reads, units, summaries, target, roots, [true, true])?
+    (out[0], out[1])
+}
+
+test "linked_vm_flags skips std.rt.diag_write only with matching ABI and symbol" {
+    let diag_sym = compiler.symbol_hash(compiler.public_symbol("std.rt.diag_write"))
+    assert !is_vm_safe_boundary(diag_sym) && !is_rt_process_boundary(.Symbol { sym: diag_sym })
+    let hr = blood.digest("test.diag_flags", b"root")
+    let hd = blood.digest("test.diag_flags", b"diag")
+    let hc = blood.digest("test.diag_flags", b"ccall")
+    let nodes = Map.new<blood.Hash, FiberNode>()
+    nodes.insert(hc, FiberNode { id: .Content { hash: hc }, ccall: true, callees: [] })
+    nodes.insert(hd, FiberNode { id: .Symbol { sym: diag_sym }, ccall: false, callees: [hc] })
+    nodes.insert(hr, FiberNode { id: .Content { hash: hr }, ccall: false, callees: [hd] })
+    let empty = Set.new<blood.Hash>()
+    assert vm_case_flags(hr, nodes, empty, empty) == VmCaseFlags {}
+
+    let read = compiler.ParamConvention.Read
+    let p_site = compiler.BirParam { name: "site", slot: 0, ty: 1, convention: read }
+    let p_text = compiler.BirParam { name: "text", slot: 0, ty: 2, convention: read }
+    let ok: Vec<compiler.BirParam> = [p_site.clone(), p_text]
+    assert diag_flags_diag_case("std.rt.diag_write", ok, .Fiber)?
+        == (VmCaseFlags { uses_fibers: true, vm_safe: true }, 1u64)
+    assert diag_flags_diag_case("std.rt.diag_write", ok, .Taped)?
+        == (VmCaseFlags { uses_fibers: false, vm_safe: true }, 1u64)
+    assert diag_flags_diag_case("std.rt.diag_write", [p_site.clone()], .Fiber)?.0 == VmCaseFlags {}
+    assert diag_flags_diag_case("std.rt.diag_write", [p_site.clone(), p_site], .Taped)?.0
+        == VmCaseFlags {}
+    assert diag_flags_diag_case("user:std.rt.diag_write", ok, .Fiber)? == (VmCaseFlags {}, 0u64)
+}
+
+test "linked_vm_flags keeps uses_fibers for trusted SimClock with ccall only" {
+    let sim = blood_core.DefName { pkg: "std", ns: "std.tasks", label: "SimClock" }
+    let user_sim = blood_core.DefName { pkg: "user", ns: "std.tasks", label: "SimClock" }
+    let det = blood_core.DefName { pkg: "std", ns: "std.tasks.Tasks", label: "Deterministic" }
+    let want = (VmCaseFlags { uses_fibers: true, vm_safe: false }, VmCaseFlags {})
+    let none = (VmCaseFlags {}, VmCaseFlags {})
+    for shape in [DiagFlagsSimShape.OpThenExt, .ExtThenOp, .ExtCallsOp] {
+        assert diag_flags_sim_case(sim, .Some(.Std), shape)? == want
+    }
+    assert diag_flags_sim_case(sim, .Some(.User), .OpThenExt)? == none
+    assert diag_flags_sim_case(sim, .None, .OpThenExt)? == none
+    assert diag_flags_sim_case(user_sim, .Some(.Std), .OpThenExt)? == none
+    assert diag_flags_sim_case(det, .Some(.Std), .OpThenExt)? == none
+    // A SimClock op with no fiber hook callee (zone_offset) stays non-fiber in a mixed cohort.
+    assert diag_flags_sim_case(sim, .Some(.Std), .PureOp)? == none
+}

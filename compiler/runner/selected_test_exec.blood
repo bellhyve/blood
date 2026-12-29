@@ -441,7 +441,8 @@ fn observed_failure(mut out: TestObservation, t: SelectedTest, seed: u64, guard:
 
 /// Assemble a child binary from exactly the same closed dispatch as the VM.
 /// Scratch is supplied by the driver and shared only within this execution.
-pub fn selected_test_binary(mut disk: blood.drive_core.Disk, move prog: blood.query.ClosedBundle, t: SelectedTest, emitter: compiler.UnitEmitterId, native: blood.emit.NativeLinkSpec, sources: Map<blood.link.UnitId, compiler.UnitSource>, dir: str, dest: str, mut prof: blood.drive_core.RunProfile, mut phase: blood.drive_core.ProfileSpan) needs { std.os.Libc } fails { blood.drive_core.Fault } {
+/// Propagates `NativeFault` unflattened from package C/ObjC compiles; other failures are `Fault`.
+pub fn selected_test_binary(mut disk: blood.drive_core.Disk, move prog: blood.query.ClosedBundle, t: SelectedTest, emitter: compiler.UnitEmitterId, native: blood.emit.NativeLinkSpec, sources: Map<blood.link.UnitId, compiler.UnitSource>, dir: str, dest: str, mut prof: blood.drive_core.RunProfile, mut phase: blood.drive_core.ProfileSpan) needs { std.os.Libc } fails { blood.drive_core.Fault, blood.emit.NativeFault } {
     if t.target != blood.drive_core.host_target_triple() || !matches_selected_test(prog, t) || selected_test_vm_only(t) || t.engine is .Auto | .Vm {
         fail blood.drive_core.build_fault_word(.Lower, t.name, "invalid selected native dispatch", .Emit)
     }
@@ -483,7 +484,7 @@ pub fn selected_test_binary(mut disk: blood.drive_core.Disk, move prog: blood.qu
 }
 
 /// Strips internal test-output markers once, trims trailing ASCII whitespace, and escapes/bounds
-/// one timed-out child stream via [[blood.format_fail_msg]]. Returns `""` when empty.
+/// one timed-out or failed test stream via [[blood.format_fail_msg]]. Returns `""` when empty.
 priv fn format_timeout_stream(stream: str) -> str {
     if has_expect_marker(stream) {
         let stripped = strip_expect_markers(stream)
@@ -1891,6 +1892,7 @@ fn vm_step_budget(t: SelectedTest, p: TestPolicy, cone_units: u64) -> u64 {
 priv struct VmObserveOut {
     priv captured: Option<blood.eval.TraceCapture>
     priv error_tag: Option<std.NonZeroU32> = .None
+    priv fail_stderr: str = ""
 }
 
 /// Formats a VM test failure returned via `?` or `fail`, matching `compiler.CHK_PROP_ERR_FMT`.
@@ -1926,6 +1928,29 @@ priv fn vm_test_error_name(
     ) else { return "" }
     let err_idx = tag.to_u64() - 1
     if err_idx < names.len() { names[err_idx].clone() } else { "" }
+}
+
+/// Appends `text` to `out.stderr` up to `MAX_TRACE_STDERR_BYTES` on a UTF-8 scalar boundary.
+priv fn push_vm_stderr(mut out: TestObservation, text: str) {
+    let limit = blood.eval.MAX_TRACE_STDERR_BYTES
+    if text.len() == 0 || out.stderr.len() >= limit { return }
+    let room = limit - out.stderr.len()
+    if text.len() <= room {
+        out.stderr.push(text)
+        return
+    }
+    let take = room
+    while take > 0 && !text.is_char_boundary(take) { take -= 1 }
+    if take > 0 { out.stderr.push(text[0..take]) }
+}
+
+/// Appends sanitized, bounded VM stderr from a failed case to `out.detail`.
+priv fn append_vm_fail_stderr(mut out: TestObservation, stderr: str) {
+    if stderr.len() == 0 { return }
+    let err = format_timeout_stream(stderr)
+    if err.len() == 0 { return }
+    if out.detail.len() > 0 { out.detail.push("\n") }
+    out.detail.push(err)
 }
 
 /// One deadline per case, one exact input generator shared with the native lane.
@@ -1982,10 +2007,15 @@ priv fn observe_vm_cases_raw(
                 return VmObserveOut { captured: .None }
             }
             vm_timeout(mut out, t, p, seed, prop_default && i == 0u64)
+            if cap.stderr.len() > 0 {
+                out.detail = format_timeout_detail(t.limit_ms, "", cap.stderr)
+                if p.output { push_vm_stderr(mut out, cap.stderr) }
+            }
             return VmObserveOut { captured: if p.trace { .Some(cap) } else { .None } }
         }
         if verdict is .Gap { what } {
             out.stop = .Gap; out.detail = what.clone()
+            if p.output && !cutover { push_vm_stderr(mut out, cap.stderr) }
             return VmObserveOut { captured: if p.trace { .Some(cap) } else { .None } }
         }
         out.ran += 1
@@ -1998,10 +2028,12 @@ priv fn observe_vm_cases_raw(
             out.steps = out.steps.wrapping_add(steps)
             out.stop = .Skipped
             out.detail = reason.clone()
+            if p.output { push_vm_stderr(mut out, cap.stderr) }
             return VmObserveOut { captured: if p.trace { .Some(cap) } else { .None } }
         }
         if sim_drift(cap.tape) is .Some(why) {
             out.stop = .Drift; out.detail = why; out.seed = .Some(seed)
+            if p.output { push_vm_stderr(mut out, cap.stderr) }
             return VmObserveOut { captured: if p.trace { .Some(cap) } else { .None } }
         }
         let is_rejected = if cap.tape is .Some(tp) { tp.rejected } else { false }
@@ -2016,6 +2048,7 @@ priv fn observe_vm_cases_raw(
             } else {
                 "the VM stopped without a verdict (${compiler.trap_name(kind)})"
             }
+            if p.output && !cutover { push_vm_stderr(mut out, cap.stderr) }
             let want = p.trace || (!cutover && cap.frames.len() > 0)
             return VmObserveOut { captured: if want { .Some(cap) } else { .None } }
         }
@@ -2025,6 +2058,7 @@ priv fn observe_vm_cases_raw(
             if searching { g.cov.discard_run() }
             out.steps = out.steps.wrapping_add(steps)
             rejected += 1
+            if p.output { push_vm_stderr(mut out, cap.stderr) }
             if p.trace { kept = .Some(cap) }
             continue
         }
@@ -2032,6 +2066,7 @@ priv fn observe_vm_cases_raw(
         if verdict is .Pass { steps } {
             accepted += 1u64
             out.steps = out.steps.wrapping_add(steps)
+            if p.output { push_vm_stderr(mut out, cap.stderr) }
             if p.trace { kept = .Some(cap) }
             continue
         }
@@ -2044,13 +2079,15 @@ priv fn observe_vm_cases_raw(
         let want_sites = cap.shrink_sites.clone()
         let exact = !confirm || confirm_guided(mut out, t, m, mut ix, budget, verdict, fail_frame_sites(cap.frames), cap.frames_omitted, mut draws)
         let end = fuzz_end_of(verdict, seed, move draws)
+        let fail_stderr = std.mem.replace(mut cap.stderr, "")
         let has_frames = cap.frames.len() > 0
         let attach: Option<blood.eval.TraceCapture> = if p.trace || has_frames { .Some(cap) } else { .None }
         if !exact && end is .Failed | .Errored {
             out.stop = .Failed; out.stop_note = TestStopNote.UnconfirmedGuided; out.seed = .Some(seed)
             out.detail = "guided case failed; strict tape could not be confirmed"
             out.rerun = "blood test ${sim_shell_arg(t.name)} --fuzz ${out.ran} --engine vm"
-            return VmObserveOut { captured: attach }
+            if p.output { push_vm_stderr(mut out, fail_stderr) }
+            return VmObserveOut { captured: attach, fail_stderr }
         }
         let error_tag: Option<std.NonZeroU32> = if end is .Errored { tag, .. } {
             .Some(tag)
@@ -2060,9 +2097,12 @@ priv fn observe_vm_cases_raw(
         if observe_failure(
             mut out, t, p, m, mut ix, budget, end, at, want_sites, move spans,
         ) is .Some(shrunk_cap) {
-            attach = if shrunk_cap.frames.len() > 0 { .Some(shrunk_cap) } else { .None }
+            let sc = move shrunk_cap
+            fail_stderr = std.mem.replace(mut sc.stderr, "")
+            attach = if sc.frames.len() > 0 { .Some(sc) } else { .None }
         }
-        return VmObserveOut { captured: attach, error_tag }
+        if p.output { push_vm_stderr(mut out, fail_stderr) }
+        return VmObserveOut { captured: attach, error_tag, fail_stderr }
     }
     if out.ran == 0 {
         out.stop = .Gap; out.detail = "no cases executed"
@@ -2085,6 +2125,7 @@ priv fn observe_vm_cases_raw(
 fn observe_vm_cases(t: SelectedTest, p: TestPolicy, m: compiler.BirModule, mut ix: blood.eval.TestIndex, budget: blood.eval.Budget) -> TestObservation {
     let out = TestObservation { engine: .Vm, stop: .Complete }
     let obs = observe_vm_cases_raw(mut out, t, p, m, mut ix, budget)
+    if out.stop is .Failed { append_vm_fail_stderr(mut out, obs.fail_stderr) }
     if obs.captured is .Some(cap) { observe_trace(mut out, m, cap) }
     out
 }
@@ -2122,6 +2163,7 @@ pub fn vm_routes(prog: blood.query.ClosedBundle, t: SelectedTest, p: TestPolicy)
         let error_name = vm_test_error_name(prog, cases[0].unit_id, tag)
         out.detail = vm_test_error_detail(t.name, tag, error_name)
     }
+    if out.stop is .Failed { append_vm_fail_stderr(mut out, obs.fail_stderr) }
     if obs.captured is .Some(cap) {
         observe_trace_in(mut out, vt.module, cap, sim_bundle_fn_names(prog))
     }
