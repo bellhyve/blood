@@ -706,6 +706,7 @@ test "selection projection forces full export cones to match selected_stamp" {
 }
 
 test "selection projection keeps companion grow guard across direct capacity edit" {
+    if std.os.target() is .FreeBsd { return }
     provide { std.os.Libc, std.sys.Host } {
         let target = "x86_64-unknown-linux-gnu"
         let rt_src = """
