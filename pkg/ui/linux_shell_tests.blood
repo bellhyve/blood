@@ -4656,7 +4656,7 @@ int main(void) {
     expect(&s, EV_MOVE, UI_MOD_OPT);
     expect(&s, EV_UP, UI_MOD_CTRL);
     expect(&s, EV_MOVE, UI_MOD_CMD);
-    expect(&s, EV_SCROLL, UI_MOD_CMD);
+    expect(&s, EV_SCROLL, UI_MOD_CMD | UI_WHEEL_NOTCH);
     expect(&s, EV_DOWN, 0);
     expect(&s, EV_UP, 0);
 
@@ -4696,7 +4696,7 @@ int main(void) {
     expect(&s, EV_MOVE, UI_MOD_SHIFT | UI_MOD_CMD);
     expect(&s, EV_MODS, UI_MOD_OPT | UI_MOD_CTRL);
     expect(&s, EV_UP, UI_MOD_OPT | UI_MOD_CTRL);
-    expect(&s, EV_SCROLL, UI_MOD_OPT | UI_MOD_CTRL);
+    expect(&s, EV_SCROLL, UI_MOD_OPT | UI_MOD_CTRL | UI_WHEEL_NOTCH);
     kbd_leave(&s, NULL, 0, NULL);
     ptr_button(&s, NULL, 0, 0, 0x110, WL_POINTER_BUTTON_STATE_PRESSED);
     ptr_button(&s, NULL, 0, 0, 0x110, WL_POINTER_BUTTON_STATE_RELEASED);
@@ -4769,7 +4769,7 @@ static void check_x11(void) {
     HostEvent sc = pop_ev(&s);
     assert(s.head == s.tail);
     assert(mv.kind == EV_MOVE && mv.mods == UI_MOD_CMD && mv.a == 50 * 16 && mv.b == 100 * 16);
-    assert(sc.kind == EV_SCROLL && sc.mods == UI_MOD_CMD && sc.a == 0 && sc.b == 24 * 16);
+    assert(sc.kind == EV_SCROLL && sc.mods == (UI_MOD_CMD | UI_WHEEL_NOTCH) && sc.a == 0 && sc.b == 120 * 16);
     assert(mv.t_ns == sc.t_ns);
 
     // Wheel down (button 5) after leaving (-1, -1) routes to the new pane with no motion between.
@@ -4781,7 +4781,7 @@ static void check_x11(void) {
     sc = pop_ev(&s);
     assert(s.head == s.tail);
     assert(mv.kind == EV_MOVE && mv.mods == UI_MOD_SHIFT && mv.a == 200 * 16 && mv.b == 30 * 16);
-    assert(sc.kind == EV_SCROLL && sc.mods == UI_MOD_SHIFT && sc.a == 0 && sc.b == -24 * 16);
+    assert(sc.kind == EV_SCROLL && sc.mods == (UI_MOD_SHIFT | UI_WHEEL_NOTCH) && sc.a == 0 && sc.b == -120 * 16);
     assert(mv.t_ns == sc.t_ns);
 
     // Same coordinates after a leave still emit EV_MOVE before EV_SCROLL.
@@ -4792,7 +4792,7 @@ static void check_x11(void) {
     sc = pop_ev(&s);
     assert(s.head == s.tail);
     assert(mv.kind == EV_MOVE && mv.a == 200 * 16 && mv.b == 30 * 16);
-    assert(sc.kind == EV_SCROLL && sc.b == 24 * 16);
+    assert(sc.kind == EV_SCROLL && sc.mods == UI_WHEEL_NOTCH && sc.b == 120 * 16);
     assert(mv.t_ns == sc.t_ns);
 
     // Preceding motion with matching mods coalesces with the wheel's EV_MOVE.
@@ -4802,7 +4802,7 @@ static void check_x11(void) {
     sc = pop_ev(&s);
     assert(s.head == s.tail);
     assert(mv.kind == EV_MOVE && mv.mods == UI_MOD_OPT && mv.a == 100 * 16 && mv.b == 50 * 16);
-    assert(sc.kind == EV_SCROLL && sc.mods == UI_MOD_OPT && sc.b == 24 * 16);
+    assert(sc.kind == EV_SCROLL && sc.mods == (UI_MOD_OPT | UI_WHEEL_NOTCH) && sc.b == 120 * 16);
     assert(mv.t_ns == sc.t_ns);
 
     // Wheel release, unhandled horizontal buttons, and ignores_mouse emit nothing.
@@ -4836,7 +4836,7 @@ static void check_x11(void) {
     mv = pop_ev(&s);
     sc = pop_ev(&s);
     assert(mv.kind == EV_MOVE && mv.mods == UI_MOD_SHIFT && mv.a == -10 * 16 && mv.b == -20 * 16);
-    assert(sc.kind == EV_SCROLL && sc.mods == UI_MOD_SHIFT && sc.b == 24 * 16);
+    assert(sc.kind == EV_SCROLL && sc.mods == (UI_MOD_SHIFT | UI_WHEEL_NOTCH) && sc.b == 120 * 16);
     assert(mv.t_ns == sc.t_ns);
     assert(s.head == s.tail);
 
@@ -4908,7 +4908,7 @@ static void check_wayland(void) {
     HostEvent sc = pop_ev(&s);
     assert(s.ptr_inside && s.head == s.tail);
     assert(mv.kind == EV_MOVE && mv.mods == UI_MOD_SHIFT && mv.a == 80 * 16 && mv.b == 40 * 16);
-    assert(sc.kind == EV_SCROLL && sc.mods == UI_MOD_SHIFT && sc.a == 0 && sc.b == -24 * 16);
+    assert(sc.kind == EV_SCROLL && sc.mods == (UI_MOD_SHIFT | UI_WHEEL_NOTCH) && sc.a == 0 && sc.b == -120 * 16);
 
     // Leave moves outside; re-enter at a second pane updates position before the next scroll.
     ptr_l.leave(&s, s.wl_ptr, 5, s.wl_surf);
@@ -4920,7 +4920,21 @@ static void check_wayland(void) {
     sc = pop_ev(&s);
     assert(s.ptr_inside && s.head == s.tail);
     assert(mv.kind == EV_MOVE && mv.mods == UI_MOD_SHIFT && mv.a == 200 * 16 && mv.b == 120 * 16);
-    assert(sc.kind == EV_SCROLL && sc.mods == UI_MOD_SHIFT && sc.a == 0 && sc.b == 24 * 16);
+    assert(sc.kind == EV_SCROLL && sc.mods == (UI_MOD_SHIFT | UI_WHEEL_NOTCH) && sc.a == 0 && sc.b == 120 * 16);
+
+    // Wayland axis_discrete overrides compositor axis magnitude (e.g. 15 -> 120 pt/notch);
+    // finger/continuous axis_source marks UI_WHEEL_PRECISE at 1:1.
+    ptr_l.axis_source(&s, s.wl_ptr, WL_POINTER_AXIS_SOURCE_WHEEL);
+    ptr_l.axis_discrete(&s, s.wl_ptr, WL_POINTER_AXIS_VERTICAL_SCROLL, 1);
+    ptr_l.axis(&s, s.wl_ptr, 0, WL_POINTER_AXIS_VERTICAL_SCROLL, wl_fixed_from_int(15));
+    ptr_l.frame(&s, s.wl_ptr);
+    sc = pop_ev(&s);
+    assert(sc.kind == EV_SCROLL && sc.mods == (UI_MOD_SHIFT | UI_WHEEL_NOTCH) && sc.b == -120 * 16);
+    ptr_l.axis_source(&s, s.wl_ptr, WL_POINTER_AXIS_SOURCE_FINGER);
+    ptr_l.axis(&s, s.wl_ptr, 0, WL_POINTER_AXIS_VERTICAL_SCROLL, wl_fixed_from_int(7));
+    ptr_l.frame(&s, s.wl_ptr);
+    sc = pop_ev(&s);
+    assert(sc.kind == EV_SCROLL && sc.mods == (UI_MOD_SHIFT | UI_WHEEL_PRECISE) && sc.b == -7 * 16);
 
     teardown_wayland(&s);
     xkb_context_unref(s.xkb_ctx);
@@ -8105,7 +8119,7 @@ static uint32_t adapter_dim, real_dim;
 static bool no_limits;
 // What the next object of a kind is asked for wrongly; staging counts down to the buffer it refuses.
 static struct { bool texture, view, group, readback; int staging; } refuse;
-static int scopes, textures, staged, readbacks, submits;
+static int scopes, textures, staged_bufs, readbacks, submits;
 static WGPUStatus adapter_limits(WGPUAdapter a, WGPULimits *lim) {
     if (no_limits) return WGPUStatus_Error;
     WGPUStatus st = wgpuAdapterGetLimits(a, lim);
@@ -8133,7 +8147,7 @@ static WGPUBindGroup create_group(WGPUDevice d, const WGPUBindGroupDescriptor *d
 static WGPUBuffer create_buffer(WGPUDevice d, const WGPUBufferDescriptor *desc) {
     WGPUBufferDescriptor bd = *desc;
     if (bd.usage & WGPUBufferUsage_MapWrite) {
-        staged++;
+        staged_bufs++;
         if (refuse.staging && --refuse.staging == 0) bd.size = 1uLL << 60;
     }
     if (bd.usage & WGPUBufferUsage_MapRead) {
@@ -8238,17 +8252,17 @@ int main(void) {
     adapter_dim = 0;
     UiGpu *g = ui_gpu_create(NULL, SIDE, SIDE, 1.0f);
     assert(g);
-    staged = 0;
+    staged_bufs = 0;
     uint32_t whole = ui_gpu_upload_image(g, 0, noise, sizeof(noise), SIDE, SIDE);
-    assert(whole && staged == 1);
+    assert(whole && staged_bufs == 1);
     draw_image(g, whole);
     submits = 0;
     assert(ui_gpu_read_pixels(g, px, sizeof(px)) == sizeof(px) && submits == 1);
     assert(memcmp(px, px + SIDE * 4u, SIDE * 4u) != 0);
     g->max_buffer = 5u * 256u;
-    staged = 0;
+    staged_bufs = 0;
     uint32_t split = ui_gpu_upload_image(g, 0, noise, sizeof(noise), SIDE, SIDE);
-    assert(split && staged == 7);
+    assert(split && staged_bufs == 7);
     draw_image(g, split);
     drop_readback_buf(g);
     submits = readbacks = 0;
@@ -8283,6 +8297,24 @@ int main(void) {
     ui_gpu_resize(g, SIDE, SIDE, 1.0f);
     draw_image(g, whole);
     assert(ui_gpu_read_pixels(g, again, sizeof(again)) == sizeof(again) && memcmp(px, again, sizeof(px)) == 0);
+
+    // Explicit high image slots (257 and UI_MAX_IMAGES) upload, draw, stay disjoint from external
+    // slot 1 (stored at images[MAX_IMAGES]), and release cleanly; UI_MAX_IMAGES + 1 is refused.
+    uint32_t ext1 = UI_IMAGE_EXTERNAL | 1u;
+    int tex_before = textures;
+    assert(ui_gpu_upload_image(g, 257u, red, sizeof(red), 4, 4) == 257u);
+    assert(ui_gpu_upload_image(g, UI_MAX_IMAGES, green, sizeof(green), 4, 4) == UI_MAX_IMAGES);
+    assert(ui_gpu_upload_image(g, ext1, red, sizeof(red), 4, 4) == ext1);
+    assert(ui_gpu_upload_image(g, UI_MAX_IMAGES + 1u, green, sizeof(green), 4, 4) == 0u);
+    assert(textures == tex_before + 3 && scopes == 0);
+    assert(shows(g, 257u, red) && shows(g, UI_MAX_IMAGES, green) && shows(g, ext1, red));
+    ui_gpu_release_image(g, UI_MAX_IMAGES);
+    ui_gpu_release_image(g, UI_MAX_IMAGES + 1u);
+    assert(!shows(g, UI_MAX_IMAGES, green) && shows(g, ext1, red) && shows(g, 257u, red));
+    ui_gpu_release_image(g, 257u);
+    ui_gpu_release_image(g, ext1);
+    assert(!shows(g, 257u, red) && !shows(g, ext1, red));
+    assert(textures == tex_before && scopes == 0);
 
     // A lost device refuses further frames, uploads and readbacks without aborting or retaining
     // a command buffer on the first failed encode.

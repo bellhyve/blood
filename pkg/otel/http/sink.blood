@@ -9,6 +9,8 @@ namespace otel.http
 /// at 30 s and sliced into 50 ms steps to observe shutdown promptly.
 @derive(std.Show)
 pub struct LogSink.Config {
+    /// Exported `service.name` merged over `otel.Resource.standard()`; empty falls back to
+    /// `"unknown_service"`.
     pub service_name: str = "blood",
     /// Passed by callers to `LogSink(queue, config.min_level)`; workers do not re-filter.
     pub min_level: std.log.Level = .Info,
@@ -480,9 +482,9 @@ priv fn encode_traces_into(
 
 priv fn service_resource(service_name: str) -> otel.Resource {
     if service_name.is_empty() {
-        otel.Resource.empty()
+        otel.Resource.standard()
     } else {
-        otel.Resource.with_service_name(service_name)
+        otel.Resource.standard().merge(otel.Resource.with_service_name(service_name))
     }
 }
 
@@ -836,7 +838,7 @@ priv fn drain_remaining(queue: Queue, config: LogSink.Config) needs { http.Clien
 /// `std.Log.Null` instead of `LogSink`:
 ///
 /// ```blood
-/// provide { std.sys.Host, std.Log.Null, http.DnsLookup, http.ClientFetch(config.client_fetch_config()), std.tasks.PoolTasks } {
+/// provide { std.sys.Host, std.Log.Null, tls.Disabled, http.DnsLookup, http.ClientFetch(config.client_fetch_config()), std.tasks.PoolTasks } {
 ///     otel.http.with_worker<u64>(queue, config, { =>
 ///         provide { otel.http.LogSink(queue, config.min_level) } {
 ///             std.Log.info("hello")
@@ -845,6 +847,9 @@ priv fn drain_remaining(queue: Queue, config: LogSink.Config) needs { http.Clien
 ///     })?
 /// }
 /// ```
+///
+/// Replace `tls.Disabled` with a TLS backend such as `tls.Unaudited` (unaudited) when exporting
+/// over HTTPS; callers must declare a direct `tls` dependency to name either layer.
 @inline
 pub fn with_worker<R: ?Discard>(
     queue: Queue,

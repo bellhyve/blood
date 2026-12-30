@@ -33,7 +33,7 @@ pub fn read_range(file: std.os.Fd, at: u64, n: u64) -> Vec<u8> needs { std.sys.F
 }
 
 /// How [[open_regular_stat]] handles a failed open whose `lstat` entry is not a regular file.
-enum NonRegularOpen { Preserve, Normalize }
+priv enum NonRegularOpen { Preserve, Normalize }
 
 priv fn open_with_mode(path: str, how: std.sys.OpenHow, mode: Option<u32>) -> std.os.Fd from {} needs { std.sys.Fs } fails { std.sys.IoError } {
     match mode {
@@ -91,12 +91,16 @@ priv fn open_regular_read_stat(
     move pair
 }
 
-fn open_regular_read(path: str) -> std.os.Fd needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+priv fn open_regular_read(path: str) -> std.os.Fd
+    needs { std.sys.Fs } fails { DiskFault, std.sys.IoError }
+{
     let (fd, _) = open_regular_read_stat(path)?
     move fd
 }
 
-fn open_regular_rw_create(path: str) -> std.os.Fd needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+priv fn open_regular_rw_create(path: str) -> std.os.Fd
+    needs { std.sys.Fs } fails { DiskFault, std.sys.IoError }
+{
     open_regular(path, .ReadWriteCreateNoFollow)?
 }
 
@@ -230,8 +234,12 @@ priv fn stream_publication(
 /// Optional uncertainty protocol. Keep this ticket independently of the
 /// process doing the write. It commits to the exact frame, including all page
 /// index digests. It is evidence to look up, not authority to publish.
-@derive(Eq, bind.Pack, Copy)
-pub struct PublishTicket { prior: Anchor, after: blood_core.PublishFence, fingerprint: blood_core.ContentDigest }
+@derive(Eq, bind.Pack)
+priv struct PublishTicket {
+    priv prior: Anchor
+    priv after: blood_core.PublishFence
+    priv fingerprint: blood_core.ContentDigest
+}
 
 /// Access mode for [[lock_owner]]: shared opens always use `ReadNonBlockNoFollow` so a writerless
 /// FIFO cannot block before `stat_fd` runs and a trailing symlink is refused; exclusive opens use
@@ -243,7 +251,14 @@ priv enum OwnerLock { Shared, Exclusive }
 /// non-regular handles, and non-regular open errors under `NonRegularOpen.Normalize`,
 /// to `IoKind.Invalid`), require a known `FileId` distinct from `outer` when present
 /// (preventing hard-link self-deadlock), and take `flock`.
-fn lock_regular_file(path: str, how: std.sys.OpenHow, mode: Option<u32>, flock: std.os.FlockMode, outer: Option<std.sys.FileId>, on_open_err: NonRegularOpen) -> std.os.Fd needs { std.sys.Fs } fails { std.sys.IoError } {
+priv fn lock_regular_file(
+    path: str,
+    how: std.sys.OpenHow,
+    mode: Option<u32>,
+    flock: std.os.FlockMode,
+    outer: Option<std.sys.FileId>,
+    on_open_err: NonRegularOpen,
+) -> std.os.Fd needs { std.sys.Fs } fails { std.sys.IoError } {
     let .Some((fd, st)) = open_regular_stat(path.clone(), how, mode, on_open_err)? else {
         fail std.sys.io(std.sys.IoKind.Invalid, path)
     }
@@ -628,9 +643,10 @@ priv fn commit_checkpoint_parts(
         }
     }
     stage_durable_part(wal_path, header, mut cuts)?
-    // Keep `$dir/backing` pinned across `gen > 0` checkpoints (D8):
-    // `live.audit` mounts it into `Forest.backing` so pinned `std-store`
-    // bytes stay out of `objects.<inc>` across checkpoints. Only a
+    // Keep the backing pin across `gen > 0` checkpoints (D8):
+    // `stage_checkpoint` keeps pinned `std-store` bytes external (mounted into
+    // `Forest.backing` for `$dir/backing`, or checked against `StdIndex` for
+    // `$dir/backing.seal`) so they stay out of `objects.<inc>`. Only a
     // checkpoint out of generation zero owns no pin: any `$dir/backing`
     // at genesis is a crashed first publish's leftover, dropped here
     // before HEAD moves past generation zero and it would look owned to
@@ -901,7 +917,14 @@ priv fn retry_on_superseded(mut s: Session, outer: Option<std.sys.FileId>, mut c
 /// advancing the logical fence. Succeeds immediately if a concurrent writer
 /// already compacted the exact same `generation >= 1` fence; fails
 /// `DiskFault.Superseded` when superseded at generation 0, if the fence moved,
-/// or if `s` holds uncommitted edits.
+/// or if `s` holds uncommitted edits. On a `backing.seal` store, compaction
+/// verifies the sealed pack's header/footer and `genesis.k2` index, skipping
+/// only untouched sealed subtrees and definition blobs matching `genesis.k2`'s
+/// `tree` at the same kind, depth, and route (plus non-local asset blobs in
+/// `StdIndex`). A warm session reuses its cached `std_backing_index` validated
+/// against `backing.pack`'s header/footer/stat (assuming an immutable toolchain
+/// directory, so removing or tampering `genesis.k2` alone is caught on a cold
+/// session or [[Session.audit]]). Call [[Session.audit]] for a full-pack scrub.
 pub fn Session.compact(mut s: Session, mut cuts: Cuts) needs { std.sys.Fs, std.sys.Process } fails { DiskFault, std.sys.IoError } {
     if s.view().fence() != s.owner() { fail DiskFault.Superseded }
     retry_on_superseded(mut s, .None, mut cuts, true)?
