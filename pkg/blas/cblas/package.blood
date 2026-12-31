@@ -1,7 +1,7 @@
 /// `blas.cblas`: thin trusted native FFI bindings to LP64 CBLAS (`namespace blas.cblas`),
 /// providing `blas.cblas.Live` for `blas.Blas`.
 ///
-/// Links Apple `Accelerate` on macOS and `openblas` on Linux, binding only the exact 12 real
+/// Links Apple `Accelerate` on macOS and `openblas` on Linux and FreeBSD, binding only the exact 12 real
 /// `f32`/`f64` Level 1/2/3 `cblas_*` symbols. Targets the LP64 CBLAS ABI where dimensions,
 /// strides, and leading dimensions are 32-bit `int` (not ILP64).
 ///
@@ -34,6 +34,10 @@ Package {
         }
         linux: Link {
             libs: ["openblas"]
+        }
+        freebsd: Link {
+            libs: ["openblas"]
+            ld_flags: ["-L/usr/local/lib", "-Wl,-rpath,/usr/local/lib"]
         }
     }
 }

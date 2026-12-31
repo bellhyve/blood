@@ -646,16 +646,17 @@ pub fn main() -> u8 {
             let cs = QuerySession.check(move owner, req)?
             defer cs.close()
             assert cs.is_clean()
-            // Guard name and the masks of its two callees: Linux 1, macOS 2, Windows 4, Wasm 8.
+            // Guard name and the masks of its two callees: Linux 1, macOS 2, Windows 4, Wasm 8,
+            // FreeBSD 16.
             let cases: Vec<(str, u8, u8)> = [
-                ("ordered", 12, 3),
-                ("either", 12, 3),
-                ("pattern", 12, 3),
-                ("negated", 3, 12),
-                ("chained", 3, 8),
-                ("bound", 12, 3),
-                ("bound_neg", 3, 12),
-                ("bound_either", 12, 3),
+                ("ordered", 28, 3),
+                ("either", 12, 19),
+                ("pattern", 12, 19),
+                ("negated", 19, 12),
+                ("chained", 19, 8),
+                ("bound", 12, 19),
+                ("bound_neg", 19, 12),
+                ("bound_either", 12, 19),
             ]
             let got: str = ""
             let want: str = ""
