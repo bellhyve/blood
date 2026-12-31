@@ -362,6 +362,7 @@ priv fn prepare_unit(
             // walk over-approximates them; `unit_runtime` then reads that helper's interface.
             needs_bits = needs_bits | blood.link.rt_op_bits(inst.op) | blood.link.rt_op_utf8_bits_open(lu.unit.types, f, inst.op)
             // compat: expires: 2027-01-25 (#8953) drop UNIT_FLAG_ENGINE_BOUND here once @intrinsic("buf_cap") lands
+            // compat: expires: 2027-01-28 (#8953, #3015) keep UNIT_FLAG_ENGINE_BOUND until both #8953 and PackageTrust.Std engine-bound marker + is_vm intrinsic land after seed bump
             let steps_exempt = (bits & (UNIT_FLAG_RUN_DEPENDENT | UNIT_FLAG_ENGINE_BOUND)) != 0
             if blood.link.rt_op_reads_host(inst.op) && !(steps_exempt && inst.op is .PerfCounter { counter: .Steps, .. }) {
                 flags = flags | UNIT_FLAG_PROCESS
@@ -862,10 +863,6 @@ priv fn unit_project_with<R: blood_core.Reads + FrontReads>(mut ctx: R, product:
     }
     let id = self_id ?? fail blood_core.ReadFault.Inconsistent
     let counted = product.phase is .CountedUnit
-    let signature = {
-        let abi = scope.env.callee_by_id.get_view(id) ?? fail blood_core.ReadFault.Inconsistent
-        blood.link.physical_signature(abi, scope.env.failure_by_id.get_cloned(id))
-    }
     // Only a direct image opens a unit's input. Release emission closes from the checked bodies
     // and verifies every unit it lowers, so a Release unit stamps its inputs and answers an empty
     // `DevInput` that `dev_input` refuses.
@@ -874,12 +871,23 @@ priv fn unit_project_with<R: blood_core.Reads + FrontReads>(mut ctx: R, product:
     let c_symbols: Vec<str> = []
     let checked_digest = if target.dev_image { blood.zero_hash() } else { blood.digest(CHECKED_UNIT_DOMAIN, checked_bytes.view_of()) }
     // `body` speaks for the decoded function only when it was read from these exact bytes.
-    let stamp = if stamp_only && checked_digest == body.checked_digest {
+    // On `target.dev_image`, compute `signature` after `own_cbs` joins `scope.env.nominal_by_id`
+    // and before `unit_dev_input` moves `scope.env`; Release passes `.None` so `stamp_only` and
+    // `.Full` agree.
+    let (stamp, signature) = if stamp_only && checked_digest == body.checked_digest {
         // Nothing here reads the decoded body: `checked_digest` binds `CheckedUnit`, `body.memo`,
         // `body.constants` and ref-count parity, so skip `unit_linked` and bind them directly.
         if checked_bytes.len() > QUERY_UNPACK_LIMIT { fail blood_core.ReadFault.Inconsistent }
         c_symbols = move body.c_symbols
-        release_unit_stamp_only(id, checked_digest, calls.view_of(), body.constants.view_of(), process, target, counted, scope)?
+        let sig = {
+            let abi = scope.env.callee_by_id.get_view(id) ?? fail blood_core.ReadFault.Inconsistent
+            blood.link.physical_signature(abi, scope.env.failure_by_id.get_cloned(id), .None)?
+        }
+        let st = release_unit_stamp_only(
+            id, checked_digest, calls.view_of(), body.constants.view_of(),
+            process, target, counted, scope,
+        )?
+        (st, sig)
     } else {
         let (dec, own_cbs) = unit_decoded(checked_bytes.view_of(), calls, body.memo, process, target)?
         for cb in own_cbs {
@@ -896,7 +904,16 @@ priv fn unit_project_with<R: blood_core.Reads + FrontReads>(mut ctx: R, product:
         }
         process = dec.process
         c_symbols = unit_c_symbols(dec.function)
-        if target.dev_image {
+        let sig = {
+            let abi = scope.env.callee_by_id.get_view(id) ?? fail blood_core.ReadFault.Inconsistent
+            let failure = scope.env.failure_by_id.get_cloned(id)
+            if target.dev_image {
+                blood.link.physical_signature(abi, failure, .Some(scope.env.nominal_by_id))?
+            } else {
+                blood.link.physical_signature(abi, failure, .None)?
+            }
+        }
+        let st = if target.dev_image {
             let steps = blood.link.step_count_flag(dec, counted)
             bytes = unit_dev_input(mut ctx, id, dec, steps, target, counted, move scope.env)?
             blood.digest(DEV_UNIT_DOMAIN, bytes.view_of())
@@ -907,6 +924,7 @@ priv fn unit_project_with<R: blood_core.Reads + FrontReads>(mut ctx: R, product:
             }
             lite
         }
+        (st, sig)
     }
     let digest = unit_stamp_digest(stamp, body.flags)
     // No link reader needs the ABI or failure payload: `signature` and the unit stamp already

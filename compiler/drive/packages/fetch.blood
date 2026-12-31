@@ -37,7 +37,9 @@ pub enum PkgRequest {
     Update { req: PkgUpdateRequest }
     Why { name: str }
     Info { name: str }
-    Search { query: str }
+    Search { query: str, sig: bool = false }
+    Show { name: str }
+    Graph
 }
 
 /// Ordered absolute `git.exe` candidates on Windows: an explicit absolute `BLOOD_GIT` override

@@ -501,8 +501,8 @@ pub fn QuerySession.inspect(move owner: blood.store_v2.Session, request: QueryRe
 /// block. Returns `false` when in-place extension is unavailable (for example `copy_answers`,
 /// `collect_dependencies`, `.Selection`, a `seed_std` / `seed_parent` session adding new roots,
 /// `.Cold` on a warm cache, an accepted-head catalog mismatch, a change in const-bake eligibility
-/// for the combined roots, a new `.Access` member root outside `bake_explicit_members` while
-/// `bake_library_skip` is active, an unclean session, or a mid-wave
+/// for the combined roots, a new `.Access` member root outside `bake.explicit_members` while
+/// `bake.library_skip` is active, an unclean session, or a mid-wave
 /// `QueryFault.Cache`). Precondition failures (`Unavailable`, `Invalid`, `Superseded`) leave `cs`
 /// unreleased; a mid-wave `QueryFault.Cache`, thrown mid-wave fault, or post-wave `Superseded`
 /// releases `cs` so later reads fail with `Unavailable`. Callers should close `cs` and reopen from
@@ -511,7 +511,7 @@ pub fn QuerySession.inspect_more(
     mut cs: QuerySession,
     extra: Vec<blood_core.Product>,
     request: QueryRequest,
-) -> bool needs { std.sys.Fs, std.sys.Process } fails { QueryFault } {
+) -> bool needs { std.sys.Fs } fails { QueryFault } {
     if cs.released is .Some(_) { fail QueryFault.Unavailable }
     if !(cs.reader.wave.publication is .ReadOnly) || !cs.reader.cache.read_only { fail QueryFault.Invalid }
     if !(cs.reader.scope is .Roots) || !(request.scope is .Roots) { fail QueryFault.Invalid }
@@ -525,6 +525,7 @@ pub fn QuerySession.inspect_more(
         fail QueryFault.Source(.Superseded)
     }
     if cs.reader.wave.copy_answers || request.copy_answers || request.collect_dependencies ||
+        (cs.reader.wave.access_units is .OnDemand && request.access_units is .Retain) ||
         cs.reader.wave.planner.pin is .Some(_) ||
         cs.reader.wave.selection || !(request.index is .BranchGreen) ||
         (request.mode is .Cold && (cs.reader.cache.parent is .Some(_) || !(cs.reader.cache.mode is .Cold))) ||
@@ -565,14 +566,14 @@ pub fn QuerySession.inspect_more(
     let combined_scope = QueryScope.Roots(move combined)
     // Decline in-place extension when the combined scope changes const-bake eligibility (for
     // example `.Check`-only extended with `.Access`, or an `exact_roots` hit that cleared
-    // `bake_consts`), or adds an `.Access` member root outside `bake_explicit_members` while
-    // `bake_library_skip` is active.
+    // `bake.mode` to `.Off`), or adds an `.Access` member root outside `bake.explicit_members`
+    // while `bake.library_skip` is active.
     let wants_bake = wave_bakes_consts_for_scope(combined_scope, cs.reader.wave)
-    if wants_bake != cs.reader.wave.bake_consts { return false }
-    if wants_bake && cs.reader.wave.bake_library_skip {
+    if wants_bake != !(cs.reader.wave.bake.mode is .Off) { return false }
+    if wants_bake && cs.reader.wave.bake.library_skip {
         for p in new_roots {
             if p.phase is .Access && p.subject is .Member(id) &&
-                !cs.reader.wave.bake_explicit_members.contains(id)
+                !cs.reader.wave.bake.explicit_members.contains(id)
             {
                 return false
             }
@@ -647,9 +648,9 @@ pub enum RefusalCauses {
     /// The member's `.Instance` and settled transitive `.Calls` closure reached no refusal or
     /// missing product.
     Clean
-    /// The member was unset, `cause_ids` was empty/duplicate/`>= 0xE000_0000` (below
-    /// `std.u32.MAX`, matching `std.Map` max load), or the cone reached an unverified, tainted,
-    /// specialized, ring, mixed-stage, or missing edge; callers must fail closed.
+    /// The member was unset, `cause_ids` was empty/duplicate/`>= std.Map.MAX_LOAD` (strictly
+    /// below `std.u32.MAX`), or the cone reached an unverified, tainted,
+    /// specialized, ring, mixed-stage, dead-only, or missing edge; callers must fail closed.
     Incomplete
 }
 
@@ -916,6 +917,9 @@ priv fn refusal_bake_instance(
 /// Distinct live refused-`.Instance` batches join to `.Incomplete` because a singleton `link_reach`
 /// stops expanding children once `wave.issues` becomes non-empty; `.Bake` sets union because
 /// `stage_link` demands every `.Unit` together only after the full `.Instance` closure is clean.
+/// `.Dead` tracks 1-hop target-dead refused callees so matching `.Live` + `.Dead` cones still join
+/// to `.Live`, while `.Dead`-only roots project to `.Incomplete` (they pass `link_reach` into the
+/// `.Unit`/`.Bake` barrier, which may hold unseen refusals).
 @derive(Eq)
 priv enum ReachRefusal {
     Clean
@@ -943,11 +947,13 @@ priv fn ReachRefusal.join(a: ReachRefusal, b: ReachRefusal) -> ReachRefusal {
 }
 
 /// Project a settled `ReachRefusal` into the public `RefusalCauses` verdict.
+/// `.Dead`-only cones fail closed to `.Incomplete` because `stage_unit` reads 1-hop target-dead
+/// callees in the same barrier as `.Bake` constants and sibling `.Unit` projections.
 priv fn ReachRefusal.into_causes(move r: ReachRefusal) -> RefusalCauses {
     match move r {
         .Clean => .Clean
-        .Live(xs) | .Dead(xs) | .Bake(xs) => .Refused(move xs)
-        .Incomplete => .Incomplete
+        .Live(xs) | .Bake(xs) => .Refused(move xs)
+        .Dead(_) | .Incomplete => .Incomplete
     }
 }
 
@@ -1255,15 +1261,13 @@ priv fn refusal_root_output_count(wave: Wave, p: blood_core.Product) -> u64 {
     count
 }
 
-/// Exclusive upper bound matching `std.Map`'s `MAP_MAX_LOAD` (strictly below `std.u32.MAX`), so
-/// neither `Map`/`Set.with_capacity` nor `u32` cause indices can trap or overflow.
-priv const REFUSAL_MAX_CAUSES: u64 = 0xE000_0000
-
 /// Validate `cause_ids` against `cs`, returning `.None` when empty, duplicate, or
-/// `>= REFUSAL_MAX_CAUSES`. Invalid, tainted, specialized, or multi-phase entries are omitted so
-/// picks touching only valid causes still attribute while picks reaching omitted ones fail closed.
+/// `>= std.Map.MAX_LOAD` (strictly below `std.u32.MAX`, so neither `Map`/`Set.with_capacity` nor
+/// `u32` cause indices can trap or overflow). Invalid, tainted, specialized, or multi-phase
+/// entries are omitted so picks touching only valid causes still attribute while picks reaching
+/// omitted ones fail closed.
 priv fn refusal_build_spec(cs: QuerySession, cause_ids: [blood_core.DefId]) -> Option<RefusalSpec> {
-    if cause_ids.len() == 0 || cause_ids.len() >= REFUSAL_MAX_CAUSES { return .None }
+    if cause_ids.len() == 0 || cause_ids.len() >= std.Map.MAX_LOAD { return .None }
     let issue_counts = Map.new<blood_core.DefId, u64>()
     for issue in cs.result.issues.view_of() {
         if issue.blocked { continue }
@@ -1304,10 +1308,10 @@ priv fn refusal_build_spec(cs: QuerySession, cause_ids: [blood_core.DefId]) -> O
 /// entire refusal cone during a dirty `QuerySession`. A member whose own `.Instance` is clean
 /// also checks its settled transitive `.Calls` closure (and, when any candidate is `.Bake` or
 /// unvalidated, each visited instance's settled `.Unit`/`.CountedUnit`). Fails closed to
-/// `.Incomplete` when `cause_ids` is empty, has duplicates, or reaches `REFUSAL_MAX_CAUSES`
-/// (`0xE000_0000`, `std.Map`'s max load, covering all lengths `> std.u32.MAX`), or on
-/// missing, unverified, tainted/ring, specialized, mixed-stage, `.Selection`, or runtime-blocked
-/// provenance. Returns `[]` when `ids` is empty.
+/// `.Incomplete` when `cause_ids` is empty, has duplicates, or reaches `std.Map.MAX_LOAD`
+/// (strictly below `std.u32.MAX`, covering all lengths `> std.u32.MAX`), or on
+/// missing, unverified, tainted/ring, specialized, mixed-stage, dead-only, `.Selection`, or
+/// runtime-blocked provenance. Returns `[]` when `ids` is empty.
 pub fn QuerySession.member_refusal_causes(
     mut cs: QuerySession,
     ids: [blood_core.DefId],
@@ -1451,9 +1455,12 @@ pub fn QuerySession.prefetch_bindings(mut cs: QuerySession, ids: [blood_core.Def
 priv fn output_memo_slot(mut cs: QuerySession, product: blood_core.Product, in_computed: bool) -> Option<(u64, u64)> needs { std.sys.Fs } fails { QueryFault } {
     let probe = blood_core.Probe { product, domain: cs.reader.wave.domains.at(product.phase) }
     let .Some((at, i)) = (try { read_memo_slot(mut cs.reader.cache, probe)? } catch { fault => fail QueryFault.Cache(fault) }) else { return .None }
+    let dirty_ok = cs.reader.cache.dirty.len() == 0 ||
+        (cs.reader.wave.publication is .WhenClean && cs.reader.cache.ancestor_subset &&
+            !cs.reader.cache.foreign && cs.reader.wave.removed.len() == 0 &&
+            !cs.reader.wave.produced.contains(product))
     let trusted = cs.reader.wave.trusted_roots.contains(product) &&
-        !cs.reader.wave.invalidated.contains(product) &&
-        cs.reader.cache.dirty.len() == 0
+        !cs.reader.wave.invalidated.contains(product) && dirty_ok
     if !workspace_roots(cs.reader.scope) && !in_computed && !trusted {
         let valid = try { memo_slot_holds(mut cs.reader.cache, mut cs.reader.wave, at, i)? } catch { fault => fail QueryFault.Cache(fault) }
         if !valid { return .None }
@@ -1473,6 +1480,9 @@ priv fn output_in(mut cs: QuerySession, product: blood_core.Product, facet: bloo
         for row in rows.view_of() {
             if row.facet == facet && row.answer is .Ready(bytes) { return .Some(bytes.clone()) }
         }
+        if facet is .CheckedUnit && cs.reader.wave.dropped_units.contains(product) {
+            fail QueryFault.MissingFacet
+        }
         if !cs.reader.wave.lazy_facets.contains(key) { return .None }
     }
     let .Some((at, i)) = output_memo_slot(mut cs, product, in_computed)? else { return .None }
@@ -1480,7 +1490,8 @@ priv fn output_in(mut cs: QuerySession, product: blood_core.Product, facet: bloo
     for j in 0..count {
         let saved = cs.reader.cache.rows[at].memos[i].outputs[j]
         if saved.facet != facet { continue }
-        let out = try { read_blob_in(mut cs.reader.cache, key, saved.blob, cache_object)? } catch { fault => fail QueryFault.Cache(fault) }
+        let retain: BlobRetain = if cache_object { .ObjectAndBlock } else { .BlockOnly }
+        let out = try { read_blob_in(mut cs.reader.cache, key, saved.blob, retain)? } catch { fault => fail QueryFault.Cache(fault) }
         match move out.answer {
             .Ready(bytes) => return .Some(bytes)
             _ => ()
@@ -1521,6 +1532,9 @@ pub fn QuerySession.output_digest(mut cs: QuerySession, product: blood_core.Prod
             if row.facet == facet && row.answer is .Ready(bytes) {
                 return .Some(cs.reader.wave.memo.digests.get_cloned(key) ?? blood_core.ready_digest(facet, bytes.view_of()))
             }
+        }
+        if facet is .CheckedUnit && cs.reader.wave.dropped_units.contains(product) {
+            return cs.reader.wave.memo.digests.get_cloned(key)
         }
         if !cs.reader.wave.lazy_facets.contains(key) { return .None }
         if cs.reader.wave.memo.digests.get_cloned(key) is .Some(d) { return .Some(d) }
@@ -1662,7 +1676,7 @@ pub fn QuerySession.prefetch_outputs(mut cs: QuerySession, products: [blood_core
 /// that `SigsView` loads into a recorded stage evaluation's local row space, here fed from
 /// already settled Contract rows: a rule that walks a field's own fields
 /// (`Wrap -> Outer -> Pt`) finds every hop. The caller pulls each definition once with
-/// `next_needed`, then answers with `supply_row` or `supply_missing`; the queue visits slots
+/// `next_needed`, then answers with `supply_row`, `supply_shared_row`, or `supply_missing`; the queue visits slots
 /// in order, then `own`, then edge targets breadth-first.
 pub struct RowsEnvBuilder {
     priv env: blood.Sigs
@@ -1702,10 +1716,18 @@ pub fn RowsEnvBuilder.next_needed(mut b: RowsEnvBuilder) -> Option<blood_core.De
     Option<blood_core.DefId>.None
 }
 
-/// Install `id`'s row with its slot edges still unresolved in `pending`, at the same index as
-/// the row, and queue each `Some` edge target in order. A duplicate id adds nothing.
-pub fn RowsEnvBuilder.supply_row(mut b: RowsEnvBuilder, id: blood_core.DefId, def_hash: blood.Hash, move sig: blood.Sig, edges: [Option<blood.ingest.Lineage>]) {
-    if b.at.contains(id) || b.missing.contains(id) { return }
+/// Lend `b` a shared signature pool (`std.rt.vec_backing`) for later `supply_shared_row` calls,
+/// returning how many leading pool entries may be borrowed (`0` when `backing` is empty, such as
+/// under the BIR VM, and capped at `SHARED_SIG_POOL_LIMIT`). The caller guarantees the backing
+/// `Vec` outlives the `Sigs` returned by `finish` and is neither moved nor written meanwhile.
+pub fn RowsEnvBuilder.attach_backing(mut b: RowsEnvBuilder, backing: std.rt.BorrowBacking<blood.Sig>) -> u64 {
+    let len = backing.len()
+    if len == 0u64 { return 0u64 }
+    b.env.attach_backing(backing)
+    std.num.min(len, SHARED_SIG_POOL_LIMIT)
+}
+
+priv fn RowsEnvBuilder.record_row(mut b: RowsEnvBuilder, id: blood_core.DefId, row: u32, edges: [Option<blood.ingest.Lineage>]) {
     let converted: Vec<Option<blood_core.DefId>> = [match e {
         .Some(l) => .Some(as_id(l))
         .None => .None
@@ -1713,10 +1735,27 @@ pub fn RowsEnvBuilder.supply_row(mut b: RowsEnvBuilder, id: blood_core.DefId, de
     for i in 0..converted.len() {
         if converted[i] is .Some(target) { b.queue.push(target) }
     }
+    b.at.insert(id, row)
+    b.pending.push(converted)
+}
+
+/// Install `id`'s row with its slot edges still unresolved in `pending`, at the same index as
+/// the row, and queue each `Some` edge target in order. A duplicate id adds nothing.
+pub fn RowsEnvBuilder.supply_row(mut b: RowsEnvBuilder, id: blood_core.DefId, def_hash: blood.Hash, move sig: blood.Sig, edges: [Option<blood.ingest.Lineage>]) {
+    if b.at.contains(id) || b.missing.contains(id) { return }
     let subject = blood.DefSubject.Definition { hi: id.hi, lo: id.lo }
     let r = b.env.push_owned_row(def_hash, subject, move sig, [])
-    b.at.insert(id, r)
-    b.pending.push(converted)
+    b.record_row(id, r, edges)
+}
+
+/// Like `supply_row`, borrowing the signature at `pool_idx` from the pool last passed to
+/// `attach_backing` instead of moving or cloning a `Sig`. `pool_idx` must be strictly below the
+/// count returned by that `attach_backing` call. A duplicate id adds nothing.
+pub fn RowsEnvBuilder.supply_shared_row(mut b: RowsEnvBuilder, id: blood_core.DefId, def_hash: blood.Hash, pool_idx: u32, edges: [Option<blood.ingest.Lineage>]) {
+    if b.at.contains(id) || b.missing.contains(id) { return }
+    let subject = blood.DefSubject.Definition { hi: id.hi, lo: id.lo }
+    let r = b.env.push_shared_row(def_hash, subject, pool_idx, [])
+    b.record_row(id, r, edges)
 }
 
 /// Record that no Contract row exists for `id`; a slot naming it resolves to `std.u32.MAX` in

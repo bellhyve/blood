@@ -20,13 +20,16 @@ struct DagSigRef { chunk: u64, idx: u32 }
 struct DagPooled<T> {
     pool_chunk: std.sync.Atomic<u64>
     pool_idx: std.sync.Atomic<u32>
+    /// Precomputed `sig_row_flags` when staged (`0` if pool refused); sits in padding.
+    flags: u8 = 0u8
     entry: T
 }
 
-priv fn dag_pooled_new<T>(move entry: T) -> DagPooled<T> {
+priv fn dag_pooled_new<T>(move entry: T, flags: u8) -> DagPooled<T> {
     DagPooled<T> {
         pool_chunk: std.sync.Atomic.new<u64>(0u64)
         pool_idx: std.sync.Atomic.new<u32>(0u32)
+        flags
         entry: move entry
     }
 }
@@ -123,45 +126,77 @@ priv fn ebr_fits(ok: bool) requires ok {}
 /// that published `view` is pinned (`DagSched.ep_live`). A caller copies a row out with a concrete
 /// `f` (`|v: T| -> T { v.clone() }`): a copy of an open `V` made here would keep its borrow of
 /// the box.
-fn ebr_with<K: std.Eq + std.Hash + std.Portable + std.Shareable, V: std.Portable + std.Shareable, R: std.Storable>(view: EbrView, k: K, f: |V| -> R from {}) -> Option<R> {
+fn ebr_with<
+    K: std.Eq + std.Hash + std.Portable + std.Shareable,
+    V: std.Portable + std.Shareable,
+    R: std.Storable,
+>(view: EbrView, k: K, f: |V| -> R from {}) -> Option<R> {
     if view.table == 0 { return .None }
     let h = ebr_mix(k.hash())
     let ver = view.ver
-    let (raw, row) = std.rt.shared_with_at<EbrTable, (u64, u64)>(view.table, |t: EbrTable| -> (u64, u64) { ebr_find<K, V>(t, k, h, ver) })
-    if raw == 0 { return .None }
+    // Resolve `(raw, row)` first so `f` runs directly inside `shared_with_at` instead of being
+    // forwarded into a nested `ebr_probe_at` callback (which `block_expand` refuses).
+    let hit = std.rt.shared_with_at<EbrTable, Option<(u64, u64, ())>>(
+        view.table,
+        |t: EbrTable| -> Option<(u64, u64, ())> {
+            ebr_probe_at<K, V, ()>(
+                t.slots.view_of(), t.chunks.view_of(), t.mask, h, ver,
+            ) { ek, _ => if ek == k { .Some(()) } else { .None } }
+        },
+    )
+    let .Some((raw, row, _)) = hit else { return .None }
     let result: Option<R> = .None
-    std.rt.shared_with_at<Vec<EbrEntry<K, V>>, ()>(raw, |es: Vec<EbrEntry<K, V>>| { result = .Some(f(es[row].val)) })
+    std.rt.shared_with_at<Vec<EbrEntry<K, V>>, ()>(
+        raw, |es: Vec<EbrEntry<K, V>>| { result = .Some(f(es[row].val)) },
+    )
     result
 }
 
-/// The raw chunk and entry index of the entry for `k` that version `ver` of `t` reads, or `(0, 0)`.
-/// At most one entry of a key is visible at any version, and every entry a version reads stays in
-/// the table it was read through.
-priv fn ebr_find<K: std.Eq + std.Portable + std.Shareable, V: std.Portable + std.Shareable>(t: EbrTable, k: K, h: u64, ver: u64) -> (u64, u64) {
-    let slots = t.slots.view_of()
-    let chunks = t.chunks.view_of()
-    let p = h & t.mask
+/// Probe an already-borrowed `EbrTable`'s `slots` and `chunks` for mixed hash `h` at version
+/// `ver`, borrowing the chunk of each tag-matching slot once and returning `(raw, row, out)` for
+/// the first `.Some(out)` from `visit` on a visible entry (`hash == h`, `born <= ver`, and
+/// `dead == 0 || ver < dead`). At most one entry of a key is visible at any version, and every
+/// entry a version reads stays in the table it was read through.
+@inline
+priv fn ebr_probe_at<
+    K: std.Portable + std.Shareable, V: std.Portable + std.Shareable, R: std.Storable,
+>(
+    slots: [std.sync.Atomic<u64>], chunks: [std.sync.Atomic<u64>],
+    mask: u64, h: u64, ver: u64, visit: |K, V| -> Option<R> from {},
+) -> Option<(u64, u64, R)> {
+    let p = h & mask
     let w = slots[p].load(.Acquire)
     while w != 0 {
         if (w >> 48) == (h >> 48) {
             let raw = chunks[ebr_chunk(w)].load(.Acquire)
             let row = ebr_row(w)
-            if ebr_sees<K, V>(raw, row, k, h, ver) { return (raw, row) }
+            let found = std.rt.shared_with_at<Vec<EbrEntry<K, V>>, Option<R>>(raw) { es =>
+                let ev = es.view_of()
+                if ev[row].hash == h && ev[row].born <= ver {
+                    let dead = ev[row].dead.load(.Acquire)
+                    if dead == 0 || ver < dead { visit(ev[row].key, ev[row].val) } else { .None }
+                } else { .None }
+            }
+            if move found is .Some(out) { return .Some((raw, row, move out)) }
         }
-        p = (p + 1) & t.mask
+        p = (p + 1) & mask
         w = slots[p].load(.Acquire)
     }
-    (0, 0)
+    .None
 }
 
-/// Whether entry `row` of the chunk at `raw` is `k`'s and version `ver` reads it.
-priv fn ebr_sees<K: std.Eq + std.Portable + std.Shareable, V: std.Portable + std.Shareable>(raw: u64, row: u64, k: K, h: u64, ver: u64) -> bool {
-    std.rt.shared_with_at<Vec<EbrEntry<K, V>>, bool>(raw, |es: Vec<EbrEntry<K, V>>| -> bool {
-        let ev = es.view_of()
-        if ev[row].hash != h || ev[row].born > ver { return false }
-        let dead = ev[row].dead.load(.Acquire)
-        (dead == 0 || ver < dead) && ev[row].key == k
-    })
+/// Like [[ebr_probe_at]], discarding the matching chunk pointer and row index.
+@inline
+priv fn ebr_probe_with<
+    K: std.Portable + std.Shareable, V: std.Portable + std.Shareable, R: std.Storable,
+>(
+    slots: [std.sync.Atomic<u64>], chunks: [std.sync.Atomic<u64>],
+    mask: u64, h: u64, ver: u64, visit: |K, V| -> Option<R> from {},
+) -> Option<R> {
+    match ebr_probe_at<K, V, R>(slots, chunks, mask, h, ver, visit) {
+        .Some((_, _, out)) => .Some(out)
+        .None => .None
+    }
 }
 
 /// The digest `view` holds for `key`, copied out of its box.
@@ -853,7 +888,10 @@ priv fn dag_shared_row_on(d: DagView, id: blood_core.DefId, want: SharedRowUse) 
             match dag_pooled_ref(p) {
                 .Some(at) => .Inline {
                     read: entry.0, at,
-                    row: dag_lent_row(row, row.sig.node is .Struct, entry.1.derived_companion, entry.1.derived_primary, entry.1.is_private),
+                    row: dag_lent_row(
+                        row, row.sig.node is .Struct, entry.1.derived_companion,
+                        entry.1.derived_primary, entry.1.is_private, p.flags,
+                    ),
                 }
                 .None => .Unpooled
             }
@@ -868,7 +906,10 @@ priv fn dag_shared_row_on(d: DagView, id: blood_core.DefId, want: SharedRowUse) 
     }
     let fields = ebr_with<blood_core.DefId, DagPooled<(blood_core.Read, FrontSigRow)>, Option<(blood_core.Read, DagSigRef, SharedSigRow)>>(d.fields, id) { p =>
         if dag_pooled_ref(p) is .Some(at) && header.matches(p.entry.1) {
-            .Some((p.entry.0, at, dag_lent_row(p.entry.1, header.is_struct, false, derived_primary, is_private)))
+            let lent = dag_lent_row(
+                p.entry.1, header.is_struct, false, derived_primary, is_private, p.flags,
+            )
+            .Some((p.entry.0, at, move lent))
         } else { .None }
     }
     let .Some(.Some((second, at, row))) = move fields else { return .None }
@@ -876,8 +917,15 @@ priv fn dag_shared_row_on(d: DagView, id: blood_core.DefId, want: SharedRowUse) 
 }
 
 /// Everything of `row` a `SharedSigRow` carries but its signature, whose pool `dag_lend_sig` fills.
-priv fn dag_lent_row(row: FrontSigRow, is_struct: bool, derived_companion: bool, derived_primary: Option<blood_core.DefId>, is_private: bool) -> SharedSigRow {
-    SharedSigRow { lin: row.lin, def_hash: row.def_hash, is_struct, derived_companion, derived_primary, is_private, pool_idx: 0u32, pool: std.rt.empty_backing<blood.Sig>(), edges: row.edges.clone() }
+priv fn dag_lent_row(
+    row: FrontSigRow, is_struct: bool, derived_companion: bool,
+    derived_primary: Option<blood_core.DefId>, is_private: bool, flags: u8,
+) -> SharedSigRow {
+    SharedSigRow {
+        lin: row.lin, def_hash: row.def_hash, is_struct, derived_companion, derived_primary,
+        is_private, flags, pool_idx: 0u32, pool: std.rt.empty_backing<blood.Sig>(),
+        edges: row.edges.clone(),
+    }
 }
 
 /// `row` lending its signature from slot `at.idx` of the sealed chunk `at.chunk`, or `.None` when

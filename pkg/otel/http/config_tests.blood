@@ -169,6 +169,29 @@ test "environment rejects out of range timeouts and malformed transport fields" 
             }
         }
     }
+    provide { std.sys.Env.Test } {
+        std.sys.Env.Test.set("OTEL_EXPORTER_OTLP_ENDPOINT", "https://example.org")
+        std.sys.Env.Test.set_bytes("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", [0xffu8])?
+        assert try { let _ = Config.from_env()?; false } catch {
+            otel.Error.InvalidConfig { detail } => detail == "invalid OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: not valid UTF-8",
+            err => fail err,
+        }
+        std.sys.Env.Test.set("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "https://example.org/v1/traces")
+        std.sys.Env.Test.set_bytes("OTEL_EXPORTER_OTLP_ENDPOINT", [0xffu8])?
+        assert Config.from_env()?.endpoint == .Exact("https://example.org/v1/traces")
+        std.sys.Env.Test.set("OTEL_EXPORTER_OTLP_TIMEOUT", "500")
+        std.sys.Env.Test.set_bytes("OTEL_EXPORTER_OTLP_TRACES_TIMEOUT", [0xffu8])?
+        assert try { let _ = Config.from_env()?; false } catch {
+            otel.Error.InvalidConfig { detail } => detail == "invalid OTEL_EXPORTER_OTLP_TRACES_TIMEOUT: not valid UTF-8",
+            err => fail err,
+        }
+        std.sys.Env.Test.unset("OTEL_EXPORTER_OTLP_TRACES_TIMEOUT")
+        std.sys.Env.Test.set_bytes("OTEL_EXPORTER_OTLP_HEADERS", b"Auth=secret\xff")?
+        assert try { let _ = Config.from_env()?; false } catch {
+            otel.Error.InvalidConfig { detail } => detail == "invalid OTEL_EXPORTER_OTLP_HEADERS: not valid UTF-8",
+            err => fail err,
+        }
+    }
 }
 
 priv fn deny(url: str) needs { std.test.Asserts } {
@@ -394,6 +417,20 @@ test "trace headers round trip through both sides of the 256 byte boundary" {
     let ctx = extract_trace_context(h).get()?
     assert ctx.span.flags == 1
     assert ctx.trace_state.to_header() == "a=1,b=2"
+}
+
+test "inject_trace_context clears stale tracestate entries when empty" {
+    let h = http.ClientHeaders.new()
+    h.append("TraceParent", "00-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbb-01")?
+    h.append("tracestate", "a=1")?
+    h.append("X-Keep", "ok")?
+    h.append("TraceState", "b=2")?
+    inject_trace_context(remote_context()?, mut h)?
+    assert h.get("traceparent") == .Some(TP)
+    assert !h.contains("tracestate")
+    assert h.get_all("tracestate").is_empty()
+    assert h.get("x-keep") == .Some("ok")
+    assert extract_trace_context(h).get()?.trace_state.is_empty()
 }
 
 test "exactly one traceparent is required regardless of header case or validity" {
