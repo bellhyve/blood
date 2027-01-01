@@ -43,6 +43,8 @@ for tests), `std.Log` (service; `log` provides sinks), `cli` (`cli.Command` CLI 
 | `epub` (early) | EPUB container reading and writing | pure |
 | `gguf` (early) | GGUF model headers, metadata and tensor tables | pure |
 | `html` (early) | entities and escaping | pure |
+| `jsonschema` (early) | JSON Schema Draft 2020-12 validation and codegen | pure |
+| `jsonschema.gen` (early) | JSON Schema Draft 2020-12 validation and codegen | pure |
 | `md` | Markdown and GFM to HTML or terminal text | pure |
 | `mermaid` | Mermaid diagrams, laid out and exported as SVG | pure |
 | `msgpack` (early) | MessagePack encoding and decoding | pure |
@@ -100,6 +102,7 @@ for tests), `std.Log` (service; `log` provides sinks), `cli` (`cli.Command` CLI 
 | `mcp.tasks` (early) | MCP server, client and extensions | pure |
 | `mcp.testing` (early) | MCP server, client and extensions | pure |
 | `quic` (early) | QUIC through ngtcp2 and OpenSSL | `Clock`, `Fs`, `Net`, `ffi` |
+| `s3` (early) | S3-compatible object storage client | `Clock`, `Fs`, `Net`, `Process`, `Random`, `Scheduler` |
 | `s3.sigv4` (early) | AWS SigV4 request signing | pure |
 | `tls` | TLS 1.3 service and certificate checks; only `tls.io` uses sockets | `Fs` |
 | `tls.io` | TLS 1.3 service and certificate checks; only `tls.io` uses sockets | `Fs`, `Net` |
@@ -113,6 +116,7 @@ for tests), `std.Log` (service; `log` provides sinks), `cli` (`cli.Command` CLI 
 | `diff` | diffs, patches and three-way merges | `ffi` |
 | `fuzzy` | scored fuzzy matching for pickers | pure |
 | `grammar` | constrains model output to a JSON Schema, regex or EBNF grammar | `ffi` |
+| `humanize` (early) | compact English dates, relative times, numbers and percentages | pure |
 | `regex` | regular expressions | pure |
 | `syntax` | a fast lexer for highlighting ten languages | pure |
 | `text.font` (early) | TrueType/OpenType parser | pure |
