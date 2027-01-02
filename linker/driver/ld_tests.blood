@@ -334,7 +334,12 @@ test "build-id sha256/sha1/fast are seed-independent and hot/cold .text tiers gr
     let r1 = link([.Object { obj: make_tier_obj() }], opt1)?
     let r2 = link([.Object { obj: make_tier_obj() }], opt2)?
     assert std.bytes.eq(r1.bytes.view_of(), r2.bytes.view_of())
-    let .Some(st) = r1.incr_state else { std.test.fail_msg("expected Some from r1.incr_state"); return }
+    assert r1.incr_state is .None
+    let opt_t = linker.core.Options.defaults()
+    opt_t.kind = .StaticExec
+    opt_t.pad = .Incremental
+    let rt = link([.Object { obj: make_tier_obj() }], opt_t)?
+    let .Some(st) = rt.incr_state else { std.test.fail_msg("expected Some from rt.incr_state"); return }
     assert st.slots.len() == 4
     // Order: hot -> normal -> startup -> cold/unlikely
     assert std.bytes.eq(st.slot_name(0), b".text.hot.loop")
@@ -342,6 +347,103 @@ test "build-id sha256/sha1/fast are seed-independent and hot/cold .text tiers gr
     assert std.bytes.eq(st.slot_name(2), b".text.startup.init")
     assert std.bytes.eq(st.slot_name(3), b".text.unlikely.err")
     assert st.slots[0].vaddr < st.slots[1].vaddr && st.slots[1].vaddr < st.slots[2].vaddr && st.slots[2].vaddr < st.slots[3].vaddr
+    // IncrSession.new rejects ineligible ELF options even when options_hash matches.
+    let opt_t0 = opt_t.clone()
+    opt_t0.threads = 0
+    assert (try IncrSession.new(st.clone(), opt_t0)) is .Err(.OptionsChanged)
+    let opt_sha = opt_t.clone()
+    opt_sha.build_id = .Sha256
+    let st_sha = st.clone()
+    st_sha.options_hash = options_hash(opt_sha)
+    assert (try IncrSession.new(move st_sha, opt_sha)) is .Err(.OptionsChanged)
+    let opt_wasm = opt_t.clone()
+    opt_wasm.wasm.no_entry = true
+    assert options_hash(opt_wasm) == options_hash(opt_t)
+    assert plan_incremental(st, [], opt_wasm) is .FullRelink { reason: .OptionsChanged }
+    assert (try IncrSession.new(st.clone(), opt_wasm)) is .Err(.OptionsChanged)
+    // ELF incremental preflight rejects max_sections_per_obj >= NIL even if options_hash matches.
+    let opt_lim = opt_t.clone()
+    opt_lim.limits.max_sections_per_obj = linker.core.NIL.to_u64()
+    let st_lim = st.clone()
+    st_lim.options_hash = options_hash(opt_lim)
+    assert plan_incremental(st_lim, [], opt_lim) is .FullRelink { reason: .OptionsChanged }
+    assert (try IncrSession.new(st_lim.clone(), opt_lim.clone())) is .Err(.OptionsChanged)
+    opt_lim.limits.max_sections_per_obj = std.u64.MAX
+    st_lim.options_hash = options_hash(opt_lim)
+    assert plan_incremental(st_lim, [], opt_lim) is .FullRelink { reason: .OptionsChanged }
+    assert (try IncrSession.new(st_lim.clone(), opt_lim.clone())) is .Err(.OptionsChanged)
+    opt_lim.limits.max_sections_per_obj = linker.core.NIL.to_u64() - 1
+    st_lim.options_hash = options_hash(opt_lim)
+    assert plan_incremental(st_lim, [], opt_lim) is .Patched
+    let sess_lim = IncrSession.new(st_lim.clone(), opt_lim.clone())?
+    // IncrSession.new and replace_state enforce every limits_in_bounds field.
+    let nil_u64 = linker.core.NIL.to_u64()
+    let bad_lims: Vec<linker.core.Limits> = []
+    let l_atoms = opt_t.limits.clone()
+    l_atoms.max_total_atoms = nil_u64
+    bad_lims.push(l_atoms)
+    let l_syms = opt_t.limits.clone()
+    l_syms.max_total_symbols = nil_u64
+    bad_lims.push(l_syms)
+    let l_rels = opt_t.limits.clone()
+    l_rels.max_total_relocs = nil_u64
+    bad_lims.push(l_rels)
+    let l_al0 = opt_t.limits.clone()
+    l_al0.max_align = 0
+    bad_lims.push(l_al0)
+    let l_alhi = opt_t.limits.clone()
+    l_alhi.max_align = linker.core.MAX_ALIGN + 1
+    bad_lims.push(l_alhi)
+    for bl in bad_lims {
+        let ob = opt_t.clone()
+        ob.limits = bl.clone()
+        let sb = st.clone()
+        sb.generation = st_lim.generation + 1
+        sb.options_hash = options_hash(ob)
+        assert (try IncrSession.new(sb.clone(), ob.clone())) is .Err(.OptionsChanged)
+        assert (try sess_lim.replace_state(move sb, move ob)) is .Err(.OptionsChanged)
+    }
+    assert !sess_lim.is_poisoned() && sess_lim.generation() == st_lim.generation
+    // Lowered limits report OptionsChanged before re-hashing, CorruptSidecar when hash matches.
+    let opt_low = opt_t.clone()
+    opt_low.limits.max_output_bytes = 0
+    assert plan_incremental(st, [], opt_low) is .FullRelink { reason: .OptionsChanged }
+    assert (try IncrSession.new(st.clone(), opt_low.clone())) is .Err(.OptionsChanged)
+    let st_low = st.clone()
+    st_low.generation = st_lim.generation + 1
+    st_low.options_hash = options_hash(opt_low)
+    assert plan_incremental(st_low, [], opt_low) is .FullRelink { reason: .CorruptSidecar }
+    assert (try IncrSession.new(st_low.clone(), opt_low.clone())) is .Err(.CorruptSidecar)
+    assert (try sess_lim.replace_state(move st_low, move opt_low)) is .Err(.CorruptSidecar)
+    assert !sess_lim.is_poisoned() && sess_lim.generation() == st_lim.generation
+    // State totals exceeding options.limits with matching options_hash fail with CorruptSidecar.
+    let opt_rel = opt_t.clone()
+    opt_rel.limits.max_total_relocs = st.totals.relocs
+    let st_rel = st.clone()
+    st_rel.options_hash = options_hash(opt_rel)
+    assert (try IncrSession.new(st_rel.clone(), opt_rel.clone())) is .Ok(_)
+    st_rel.totals.relocs = st.totals.relocs + 1
+    assert (try st_rel.check_header()) is .Ok(_)
+    assert plan_incremental(st_rel, [], opt_rel) is .FullRelink { reason: .CorruptSidecar }
+    assert (try IncrSession.new(move st_rel, move opt_rel)) is .Err(.CorruptSidecar)
+    let st_over: Vec<linker.incr.State> = []
+    let s_at = st.clone()
+    s_at.totals.atoms = opt_t.limits.max_total_atoms + 1
+    st_over.push(s_at)
+    let s_gm = st.clone()
+    s_gm.totals.group_members = opt_t.limits.max_total_atoms + 1
+    st_over.push(s_gm)
+    let s_sy = st.clone()
+    s_sy.totals.symbols = opt_t.limits.max_total_symbols + 1
+    st_over.push(s_sy)
+    let s_gl = st.clone()
+    s_gl.totals.globals = opt_t.limits.max_total_symbols + 1
+    st_over.push(s_gl)
+    for so in st_over {
+        assert (try so.check_header()) is .Ok(_)
+        assert plan_incremental(so, [], opt_t) is .FullRelink { reason: .CorruptSidecar }
+        assert (try IncrSession.new(so.clone(), opt_t.clone())) is .Err(.CorruptSidecar)
+    }
     // Explicit empty build-id is rejected.
     let bad = linker.core.Options.defaults()
     bad.kind = .StaticExec
@@ -506,6 +608,8 @@ test "parse_version_script handles quoted keywords, extern C, wildcards, and rej
     assert (try parse_version_script(b"{ global: a[0-9]; };", "cls.ver")) is .Err(_)
     assert (try parse_version_script(b"{ /* unterminated", "cmt.ver")) is .Err(_)
     assert (try parse_version_script(b"{ global: \"a\x00b\"; };", "nul.ver")) is .Err(_)
+    assert (try parse_version_script(b"{ # a\x00b\n global: a; };", "nul_lc.ver")) is .Err(_)
+    assert (try parse_version_script(b"{ /* a\x00b */ global: a; };", "nul_bc.ver")) is .Err(_)
     assert (try parse_version_script(b"{ global: a; }", "nosemi.ver")) is .Err(_)
     assert (try parse_version_script(b"{ global: a; }; trailing", "trail.ver")) is .Err(_)
     assert (try parse_version_script(b"{ extern \"C\" { local: *; }; };", "lbl.ver")) is .Err(_)
@@ -1252,7 +1356,7 @@ priv fn dso_drv_check() -> () needs { std.tasks.Tasks, std.test.Asserts } fails 
 }
 
 test "ELF __dso_handle 1T == 2T determinism and ldincr compatibility" {
-    provide { std.tasks.PoolTasks } { dso_drv_check()? }
+    provide { std.tasks.Tasks.Live } { dso_drv_check()? }
 }
 
 test "incr_ineligible_reason reports exact ELF and Mach-O option blockers" {
@@ -1285,6 +1389,9 @@ test "incr_ineligible_reason reports exact ELF and Mach-O option blockers" {
     assert (incr_ineligible_reason(ex_b1) ?? "") == "build-id"
     let ex_b2 = ex.clone(); ex_b2.build_id = .Sha256
     assert (incr_ineligible_reason(ex_b2) ?? "") == "build-id"
+    let ex_wa = ex.clone()
+    ex_wa.wasm.no_entry = true
+    assert (incr_ineligible_reason(ex_wa) ?? "") == "wasm"
 
     // Eligible ELF arm64 rejects non-baseline x86 ISA.
     let ea = linker.core.Options.for_target(.ElfArm64, .StaticPie)
@@ -1314,12 +1421,17 @@ test "incr_ineligible_reason reports exact ELF and Mach-O option blockers" {
     assert (incr_ineligible_reason(mo_rp) ?? "") == "rpath"
     let mo_dt = mo.clone(); mo_dt.new_dtags = false
     assert (incr_ineligible_reason(mo_dt) ?? "") == "dtags"
+    let mo_nd = mo.clone(); mo_nd.nodelete = true
+    assert (incr_ineligible_reason(mo_nd) ?? "") == "nodelete"
     let mo_isa = mo.clone(); mo_isa.isa = .V2
     assert (incr_ineligible_reason(mo_isa) ?? "") == "isa"
     let mo_loc = mo.clone(); mo_loc.strip = .Locals
     assert (incr_ineligible_reason(mo_loc) ?? "") == "strip-locals"
     let mo_t0 = mo.clone(); mo_t0.threads = 0
     assert (incr_ineligible_reason(mo_t0) ?? "") == "threads"
+    let mo_wa = mo.clone()
+    mo_wa.wasm.no_entry = true
+    assert (incr_ineligible_reason(mo_wa) ?? "") == "wasm"
 
     // Unsupported target.
     let wa = linker.core.Options.for_target(.Wasm32, .StaticExec)
